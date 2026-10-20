@@ -1,0 +1,22 @@
+node_modules
+dist
+dist-audit
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Tooling caches
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Local agent workspace (memory, scratch state) — not part of the product
+.workbuddy/
