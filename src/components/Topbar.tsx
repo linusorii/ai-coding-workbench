@@ -10,7 +10,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { fmtClock } from '@/lib/live';
+import { fmtClock, initials } from '@/lib/live';
+import { useCurrentUser } from '@/api/users';
 
 /** Sticky app topbar (design.md §6.2). In normal flow: sticky top-0. */
 
@@ -41,6 +42,7 @@ function LiveClock() {
 export default function Topbar({ onMenu, onOpenCommand }: { onMenu: () => void; onOpenCommand: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { data: user } = useCurrentUser();
   const [notifOpen, setNotifOpen] = useState(false);
   const [unread, setUnread] = useState(true);
   const crumb =
@@ -138,14 +140,14 @@ export default function Topbar({ onMenu, onOpenCommand }: { onMenu: () => void; 
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label="Account" className="rounded-full">
               <span className="v-brand-gradient grid h-9 w-9 place-items-center rounded-full text-[11px] font-semibold text-white ring-2 ring-brand-soft">
-                AR
+                {user ? initials(user.name) : '—'}
               </span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             <div className="px-2 py-1.5">
-              <div className="text-[13px] font-medium text-ink-1">Ava Reyes</div>
-              <div className="text-[11px] text-ink-3">ava@acme.io</div>
+              <div className="text-[13px] font-medium text-ink-1">{user?.name ?? 'Loading…'}</div>
+              <div className="text-[11px] text-ink-3">{user?.email ?? ''}</div>
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => navigate('/settings')}><UserRound size={15} className="mr-2" /> Profile</DropdownMenuItem>

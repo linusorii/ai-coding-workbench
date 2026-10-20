@@ -19,6 +19,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useCurrentUser } from '@/api/users';
+import { initials } from '@/lib/live';
 import { cn } from '@/lib/utils';
 
 /**
@@ -52,6 +54,11 @@ function SidebarBody({ collapsed, onToggleCollapse, onNavigate }: {
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { data: user } = useCurrentUser();
+
+  const displayName = user?.name ?? 'Loading…';
+  const roleLabel = user ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : '';
+
 
   return (
     <div className="flex h-full flex-col">
@@ -120,12 +127,14 @@ function SidebarBody({ collapsed, onToggleCollapse, onNavigate }: {
         {!collapsed && (
           <div className="mb-2 flex items-center justify-between rounded-md border border-line bg-surface-2 px-3 py-2">
             <div className="min-w-0">
-              <div className="truncate text-[13px] font-medium text-ink-1">Acme Inc.</div>
+              <div className="truncate text-[13px] font-medium text-ink-1">{user?.workspace.name ?? '—'}</div>
               <div className="text-[11px] text-ink-3">Workspace</div>
             </div>
-            <span className="rounded-sm bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand">
-              Scale
-            </span>
+            {user && (
+              <span className="rounded-sm bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand">
+                {user.workspace.plan}
+              </span>
+            )}
           </div>
         )}
         <DropdownMenu>
@@ -138,12 +147,12 @@ function SidebarBody({ collapsed, onToggleCollapse, onNavigate }: {
               )}
             >
               <span className="v-brand-gradient grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white ring-2 ring-brand-soft">
-                AR
+                {user ? initials(user.name) : '—'}
               </span>
               {!collapsed && (
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium text-ink-1">Ava Reyes</span>
-                  <span className="block text-[11px] text-ink-3">Admin</span>
+                  <span className="block truncate text-[13px] font-medium text-ink-1">{displayName}</span>
+                  <span className="block text-[11px] text-ink-3">{roleLabel}</span>
                 </span>
               )}
             </button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Calendar, ChevronDown, Download, Pause, Play } from 'lucide-react';
 import { toast } from 'sonner';
@@ -10,6 +10,7 @@ import TopPages from '@/components/overview/TopPages';
 import TrafficDonut from '@/components/overview/TrafficDonut';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useLiveMetrics } from '@/hooks/useLiveMetrics';
+import { useCurrentUser } from '@/api/users';
 import { fmtCurrency, fmtNumber } from '@/lib/live';
 import { cn } from '@/lib/utils';
 
@@ -45,15 +46,15 @@ export default function Overview() {
     sparkMrr, sparkUsers, sparkConv, sparkSession,
   } = useLiveMetrics();
   const [range, setRange] = useState<(typeof RANGES)[number]>('Last 30 days');
-  const [loading, setLoading] = useState(true);
 
-  // 800ms skeleton shimmer to simulate fetch, then content staggers in
-  useEffect(() => {
-    const id = window.setTimeout(() => setLoading(false), 800);
-    return () => window.clearTimeout(id);
-  }, []);
+  // The skeleton is now driven by the real /users/me query instead of a fake
+  // 800ms timer: first paint shows the shape, the query resolves, content mounts.
+  const userQuery = useCurrentUser();
+  const user = userQuery.data;
+  if (userQuery.isPending) return <OverviewSkeleton />;
 
-  if (loading) return <OverviewSkeleton />;
+  const firstName = user?.name.split(' ')[0] ?? 'there';
+  const workspaceName = user?.workspace.name ?? 'your workspace';
 
   const minutes = Math.floor(sessionSeconds / 60);
   const seconds = sessionSeconds % 60;
@@ -69,7 +70,7 @@ export default function Overview() {
         >
           <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.02em] text-ink-1">Overview</h1>
           <p className="mt-0.5 text-[13px] text-ink-2">
-            Welcome back, Ava — here's what's happening at Acme Inc.
+            Welcome back, {firstName} — here's what's happening at {workspaceName}
           </p>
         </motion.div>
 
