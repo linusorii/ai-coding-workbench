@@ -9,15 +9,32 @@ import './index.css'
 import '@/components/settings/prefs'
 import App from './App.tsx'
 import { ThemeProvider } from './hooks/useTheme'
+import { AuthProvider } from '@/cloud/auth'
 import ErrorBoundary from './components/ErrorBoundary'
 import { queryClient } from './lib/queryClient'
+
+/**
+ * 懒加载分块的预加载失败（发版后旧页面去取已经不存在的 chunk，或沙箱冷启动时那一下超时）
+ * 会被 Vite 抛成 `vite:preloadError`，默认后果是页面直接白屏/报错。
+ * 这里自动重载一次拿到最新产物；30 秒内只重载一次，避免产物真的缺失时来回刷。
+ */
+const PRELOAD_RELOAD_KEY = 'pd:preload-reloaded-at';
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  const last = Number(sessionStorage.getItem(PRELOAD_RELOAD_KEY) ?? 0);
+  if (Date.now() - last < 30_000) return;
+  sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
+  window.location.reload();
+});
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary scope="The app">
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ThemeProvider>
-          <App />
+          <AuthProvider>
+            <App />
+          </AuthProvider>
         </ThemeProvider>
       </BrowserRouter>
     </QueryClientProvider>

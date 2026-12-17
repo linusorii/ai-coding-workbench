@@ -1,73 +1,202 @@
-# React + TypeScript + Vite
+# PromptDesk · 提示词管理台
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+多租户 SaaS：把日常与 AI 协作时反复打磨的提示词，按项目沉淀下来。
+一个账号 = 一个租户，可创建多个项目；项目之间、租户之间由数据库行级安全（RLS）隔离。
 
-Currently, two official plugins are available:
+## 功能结构
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+| 区域 | 路径 | 说明 |
+|---|---|---|
+| 登录 / 注册 | `/login`、`/register` | 邮箱验证码 + 密码。注册即建立租户档案 |
+| 我的项目 | `/projects` | 项目列表：新建、编辑、删除、搜索、提示词计数 |
+| 项目详情 | `/projects/:id` | 提示词表格（卡片行，4px 间距）；双击单元格直接编辑 |
+| 平台总后台 | `/admin` | 运营概览 / 租户管理 / 项目总览 / 提示词总览 / 操作审计 |
+| 演示看板 | `/demo/*` | 原项目保留的 mock 数据页面，与真实业务分开 |
 
-## React Compiler
+提示词表列：`#`、`编号`、`模块`、`提示词内容`、`提炼总结`、`使用工具`、`使用模型`、`操作`。
+`提炼总结` 列用于存放从原始提示词提炼出的通用版本（不覆盖原文），详情弹窗里可单独复制。
+双击任意单元格会在该单元格上方浮出编辑弹窗（标题即列名，宽 880px）；长文本用富文本编辑器（加粗 / 斜体 / 代码 / 列表 / 引用），短字段用单行输入。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+弹窗**没有取消/保存按钮**，全部自动保存：停止输入 900ms 落库、每 10 秒兜底一次、关闭弹窗前强制 flush；标题旁显示「自动保存 / 未保存 / 保存中… / 已保存 HH:MM:SS / 保存失败」。
+标题右侧有最大化按钮，最大化后面板距浏览器四边各 44px，编辑区铺满，再次点击还原。
 
-## Expanding the ESLint configuration
+表格最下方左侧还有一个「新增提示词」按钮（与页头右上角同一个动作），长列表不用再滚回顶部。
+拖动行首的**序号列**可上下调整顺序（按住显示抓手图标）；搜索过滤时禁用拖拽，避免"过滤后的下标"与全量顺序串位。顺序通过一次 RPC 重写 `sort_order`，失败回滚并提示。
+富文本以 HTML 存储、DOMPurify 白名单渲染；历史纯文本按标签特征识别后转义，列表摘要/复制会转回纯文本。编辑器按需加载（Tiptap 独立 chunk 418 kB），详情页主包仅 39 kB。
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+**图片**：截图可直接粘贴（Ctrl/⌘+V）或拖入编辑区，自动压缩为 WebP 内联进正文（长边 ≤1400，单张 ≤320 KB，超限会明确提示而不是静默降质）。不走上对象存储——签名地址 1 小时过期，而 `shared/` 前缀对所有登录用户可读，会破坏租户隔离。
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+**附件**：PDF / Word / Excel / PPT / zip / rar / 7z / svg / psd / fig / 设计稿等可直接粘贴或拖入，插入为 `文件名 · 大小` 的胶囊，点击即下载。
+文件本体存在 `prompt_files` 表（单条 ≤5 MB），正文只存 id 与元信息——列表查询不会被附件拖慢。
+平台对象存储在本环境不可用（宿主注入的 `x-client-info` 头不在其 CORS 白名单里，预检直接失败），所以附件与图片都不走 COS。
+操作列 = 「详情」+「更多」；更多菜单含「编辑」「删除」，删除的二次确认**从删除项左侧**弹出。
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## 技术栈与数据层
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- React 19 + TypeScript + Vite 7 + Tailwind 3（工作台设计令牌沿用原项目）
+- 云服务：WorkBuddy Cloud Service（托管 PostgreSQL + Auth），前端直连数据面
+- 客户端：`@tencent-ai/workbuddy-cloud-sdk`，配置集中在 `src/cloud/config.ts`
+
+### 表结构（`public`）
+
+| 表 | 作用 | 隔离方式 |
+|---|---|---|
+| `profiles` | 租户档案（显示名 / 邮箱 / 状态 / 账号类型） | `owner_id = auth.uid()`；平台管理员可读 |
+| `projects` | 项目 | 读：本人或平台管理员；写：仅本人且租户为 `active` |
+| `prompts` | 提示词 | 同上，且写入时校验项目归属 |
+| `platform_admins` | 平台管理员名单 | 无策略、无授权，仅 `SECURITY DEFINER` 函数可读 |
+| `admin_audit` | 平台敏感操作留痕 | 仅平台管理员可读；只能由函数写入 |
+
+关键函数：`is_platform_admin()`、`is_active_tenant()`、`admin_overview()`、`admin_set_tenant_status(owner, status, reason)`。
+编号 `PM-0001` 由插入触发器生成，不依赖前端。
+
+### 认证
+
+- 登录：邮箱 + 密码（`signInWithPassword`）
+- 注册：邮箱验证码 → 设置密码（平台身份服务要求先验证邮箱归属，无纯用户名注册）
+- 租户被停用：登录被拒；已登录会话刷新后进入「账号已停用」拦截页；数据库写策略同时拒绝
+
+## 本地运行
+
+```bash
+npm install
+npm run dev     # http://localhost:42433
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+`一键启动.bat` 会挑一个满足 Vite 7 要求的 Node（≥20.19 / ≥22.12），缺 `dist/` 时自动构建，
+然后启动本地服务，并同时打开「工作台」与「管理系统」两个入口。
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 平台管理员
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+注册账号后，在云数据库执行一次（把 `<owner_id>` 换成该账号在 `profiles.owner_id` 的值）：
+
+```sql
+INSERT INTO platform_admins (user_id, name) VALUES ('<owner_id>', '<显示名>')
+ON CONFLICT (user_id) DO NOTHING;
 ```
+
+之后该账号即可访问 `/admin`。移除同一行即取消平台权限。
+
+**准入按账号判定，不按标签页**：登录态存在同源 localStorage，同一浏览器的所有标签共享同一份会话，
+所以在哪个标签打开 `/admin` 结果都一样——决定因素是该账号是否在 `platform_admins` 里。
+同一账号可以同时开「我的项目」与「平台总后台」两个标签，互不影响：
+工作台只查 `owner_id = 当前 uid`，后台才跨租户读取。一个浏览器只能有一个身份（见 D-26）。
+
+判定状态分三态（`src/cloud/auth.tsx` 的 `adminState`）：只有服务端明确返回非管理员才显示「没有平台权限」；
+校验中显示进度，校验失败显示可重试的说明——网络问题不会被说成权限问题。
+
+## 验证记录
+
+- 注册（真实邮箱验证码）、登录、会话刷新恢复：通过
+- 项目创建 / 打开 / 提示词新增：通过
+- 单元格双击编辑（模块 / 内容 / 提炼总结 / 工具 / 模型，富文本带加粗）+ 刷新后仍在：通过（数据库核对 `PM-0001`）
+- 自动保存：停顿后 1.9s 内落库、连续输入 12s 内产生 8 次 PATCH、按 Esc 关闭时把最后一次输入 flush 下去（实测）
+- 拖拽排序：序号列可抓（cursor: grab），拖动后 DOM 顺序与 `sort_order` 同步；`reorder_prompts` 一次 RPC 完成
+- 最大化：1600×900 视口下四边均为 44px；输入框聚焦无外发光（`box-shadow: none`）
+- 附件：一次粘贴 zip + svg + pdf，三枚胶囊全部插入（240 KB / 12 KB / 180 KB），1.8s 自动保存；下载回来 Blob 大小与源文件一致（245760 字节）
+- 底部新增按钮：位于最后一行下方 16px、与表格左缘对齐，点击后行数 1 → 2
+- 工作台只显示本人项目，后台可跨租户查看：通过（同一管理员账号两种范围分别断言）
+- 内容区横向铺满（1600 视口下表格 1264px = 内容区宽度）、行/按钮圆角 7px：通过
+- 首屏：冷启动 1.5s（两次云往返）、二次进入 0.46s（本地快照先渲染 + 后台校验）
+- 删除二次确认位于删除项左侧：`confirm.right(1228) ≤ item.left(1236)`：通过
+- 跨租户读取 / 修改 / 删除：`foreignVisible=false`、`affected=0/0`：通过
+- 停用租户：登录拦截、页面拦截、写入 0 行：通过
+- 平台后台：概览计数、租户停用 + 原因、审计落库：通过
+- `npm run build`：通过
+
+## 已知边界
+
+- 平台管理员没有 UI 授权入口，只能按上面的 SQL 维护（见 `docs/系统开发负债记录.md` D-20）
+- 演示看板仍使用 mock 数据（按需求保留），不要把其中的数字当真实指标
+- 前端未引入自动化测试框架；本轮验收使用 CDP 无头脚本，脚本未入库（D-24）
+
+## 我的项目（卡片看板）
+
+- 三列网格（`lg` 起三列，窄屏两列 / 单列），每张卡片显示名称、描述、提示词数量与更新时间。
+- **拖动卡片左上角的字母块**（hover 变抓手）可以调整项目顺序；拖进分组容器即完成分组，拖回「未分组」即取消分组。
+- **新建分组**会生成一个带标题栏的背景框；标题栏可拖动调整分组之间的先后，右侧菜单可重命名 / 删除。
+- 删除分组不会删项目：`projects.group_id` 由外键置空，项目回到「未分组」。
+- 所有拖拽结果一次提交（`arrange_projects` RPC 整表写 `group_id + sort_order`），失败整体回滚。
+- 搜索时列表变扁平、禁用拖拽——过滤后的下标与全量顺序不对应，放开必然串位。
+
+## 部署
+
+- **前端**：发布到 WorkBuddy 托管（同一个应用 `wbapp_NrYNXZWLGZywKo9qioYAp1`），
+  分享链接 <https://promptdesk-44591.app.workbuddy.host/>。
+- **后端**：WorkBuddy 云服务（数据库 / 认证 / RPC），与前端同域，无需另外部署；
+  表与函数（`profiles` / `projects` / `prompt_files` / `prompt_groups`、`arrange_projects` 等）随迁移脚本已经生效。
+
+云端启动命令：
+
+```
+npm install --include=dev
+npm run build && node scripts/serve.mjs
+```
+
+为什么需要 `scripts/serve.mjs`：平台的 startCmd **不经过 shell 展开**，
+`--port $PORT` 会退化成没有值的 `--port` 直接报错；而 `vite.config.ts` 的端口回退是本地用的 42433。
+这个脚本优先读 `PORT`、否则退回 3000，再显式传给 `vite preview`。
+
+`base` 必须是 `/`：相对 `./` 在 `/projects/1` 这类深层路由刷新时会把 assets 解析到 `/projects/assets`，直接 404。
+
+**懒加载失败的兜底**：`main.tsx` 监听 `vite:preloadError`，失败时自动整页重载一次（30 秒节流，避免产物真缺失时死循环）；
+`ErrorBoundary` 区分「分块加载失败」与「渲染报错」，前者主按钮是「重新加载页面」——对已失败的 `React.lazy` 按「重试」是无效的。
+
+**数据只有一份**：本地开发与线上连的是**同一个云数据库**（`src/cloud/config.ts` 的 endpoint 就是线上域名），
+不存在「本地库」与「云库」两套数据，本地建的项目刷新线上即见。
+
+## 项目详情页
+
+- 顶部只有项目名称与「新增提示词」按钮（面包屑与描述/时间等元信息已移除，集中到项目信息弹窗）。
+- **项目信息**：项目卡片「更多 → 项目信息」弹出，含描述、提示词数量、所属分组、创建/更新时间。
+- **记事本**：搜索框下方的分组式容器，可创建多个自定义命名的富文本便签；标签右侧三点菜单支持重命名/删除（删除连续三次确认），标签可拖动排序；点标签向下弹出编辑器，自动保存节拍与单元格弹窗一致（900ms 防抖 + 10s 心跳 + 关闭前 flush）。
+- 记事本分两类：**项目记事本**（属于某个项目）与**全局记事本**（`project_id = null`，入口在顶栏「全局记事本」）。
+  两者共用同一个组件与交互；项目内记事本的三点菜单可「转为全局记事本」。
+- 数据存在 `data/db.json` 的 `project_notebooks` 数组里；读取失败时容器会如实显示原因，不会静默失败。
+- 编辑弹窗固定为**页面水平居中、距顶 32px**（最大化时 inset 44px），自动保存节拍见 `src/lib/autosave.ts`。
+- 模块间距统一收紧（`space-y-3`），标题到搜索框实测 28px。
+
+## 运行方式：双模式（本地单机版 / 云端 SaaS 版）
+
+一套代码两种形态，开关在 `src/local-mode.ts`。详细对照见 `docs/双模式说明.md`。
+
+```ts
+export const LOCAL_MODE = true;   // true = 本机单机；false = 云端多租户 SaaS
+```
+
+### 本地单机版（当前默认）
+
+**数据存在本机 `data/db.json`，不依赖云服务、不依赖账号。**
+
+```
+双击 一键启动.bat        # 首次会构建，之后直接启动
+→ 工作台    http://127.0.0.1:42433/
+→ 管理系统  http://127.0.0.1:42433/admin
+```
+
+一个进程同时提供界面与数据（`server/local-server.mjs`）：
+
+| 部分 | 位置 | 说明 |
+|---|---|---|
+| 界面 | `dist/`（`npm run build` 产物） | 静态文件 + SPA fallback |
+| 数据 API | `server/local-api.mjs` | `/api/*`，JSON 文件存储 + 原子写 |
+| 数据文件 | `data/db.json` | 直接复制即完成备份 |
+| 每日快照 | `data/backups/db-YYYY-MM-DD.json` | 每天首次写入时自动生成，保留最近 14 份 |
+
+**身份**：`src/local-mode.ts` 的 `LOCAL_MODE = true` 时没有登录——会话固定为本机用户，
+侧边栏不再显示后台入口与退出登录，改为「导出数据备份 / 从云端导入数据」。
+
+**备份与恢复**：服务每天首次写入数据时自动生成一份按天快照（保留 14 份）。
+查看/恢复：`npm run restore-backup -- --list`、`npm run restore-backup -- --file db-2026-10-31.json`
+（恢复前会把当前数据另存为 `db.before-restore-<时间戳>.json`，恢复后需重启服务）。
+
+**迁移旧数据**：进入 `/import`（侧边栏头像菜单 →「从云端导入数据」），用原来的云端账号登录一次，
+把项目、提示词、分组、附件整包读入本机。导入是覆盖式的，页面会先警告。
+
+**开发**：`npm run dev` 会同时起数据服务（42435）与 Vite（42433，已把 `/api` 代理过去）。
+
+### 云端 SaaS 版
+
+把 `LOCAL_MODE` 改成 `false` 后重新 `npm run build` 即可——云端实现（`src/cloud/data.cloud.ts`、
+`data.types.ts`）一直随仓库维护，不需要还原任何文件。发布与商业化前置条件见
+`docs/双模式说明.md`（其中「建表 `project_notebooks`」与「应用归属账号」是当前两个硬阻塞）。

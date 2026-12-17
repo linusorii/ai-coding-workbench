@@ -1,0 +1,246 @@
+import { lazy, Suspense, useRef, useState } from 'react';
+import { Loader2, Save } from 'lucide-react';
+import { toast } from 'sonner';
+import { updatePrompt } from '@/cloud/data';
+import type { Prompt } from '@/cloud/types';
+import { normalizeRich, toEditorHtml } from '@/lib/richtext';
+import type { RichTextEditorHandle } from '@/components/editor/RichTextEditor';
+
+const RichTextEditor = lazy(() =>
+  import('@/components/editor/RichTextEditor').then((module) => ({ default: module.RichTextEditor })),
+);
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+
+/** 整条记录的编辑表单（菜单里的「编辑」入口）。单元格双击是另一条更快的路径。 */
+export function PromptEditDialog({
+  prompt,
+  onClose,
+  onSaved,
+}: {
+  prompt: Prompt | null;
+  onClose: () => void;
+  onSaved: (next: Prompt) => void;
+}) {
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const save = async (draft: {
+    code: string;
+    module: string;
+    content: string;
+    refined_summary: string;
+    tool: string;
+    model: string;
+  }): Promise<void> => {
+    if (!prompt) return;
+    setError('');
+    const content = normalizeRich(draft.content) ?? '';
+    if (!content.trim() && !draft.module.trim()) {
+      setError('提示词内容与模块至少填写一项');
+      return;
+    }
+    setSaving(true);
+    try {
+      const next = await updatePrompt(prompt.id, {
+        code: draft.code.trim() || prompt.code,
+        module: draft.module.trim() || null,
+        content,
+        refined_summary: normalizeRich(draft.refined_summary),
+        tool: draft.tool.trim() || null,
+        model: draft.model.trim() || null,
+      });
+      toast.success('提示词已保存');
+      onSaved(next);
+      onClose();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={prompt !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="max-h-[92vh] w-[min(920px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none">
+        <DialogHeader>
+          <DialogTitle className="text-[16px]">编辑提示词</DialogTitle>
+          <DialogDescription className="text-[12.5px] text-ink-3">
+            {prompt?.code} · 保存后立即生效，表格中的单元格会同步更新。
+          </DialogDescription>
+        </DialogHeader>
+
+        {prompt ? (
+          <PromptForm
+            key={prompt.id}
+            prompt={prompt}
+            error={error}
+            saving={saving}
+            onCancel={onClose}
+            onSubmit={(draft) => void save(draft)}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PromptForm({
+  prompt,
+  error,
+  saving,
+  onSubmit,
+  onCancel,
+}: {
+  prompt: Prompt;
+  error: string;
+  saving: boolean;
+  onSubmit: (draft: {
+    code: string;
+    module: string;
+    content: string;
+    refined_summary: string;
+    tool: string;
+    model: string;
+  }) => void;
+  onCancel: () => void;
+}) {
+  const [code, setCode] = useState(prompt.code);
+  const [moduleName, setModuleName] = useState(prompt.module ?? '');
+  const [content, setContent] = useState(prompt.content);
+  const [refined, setRefined] = useState(prompt.refined_summary ?? '');
+  const [tool, setTool] = useState(prompt.tool ?? '');
+  const [model, setModel] = useState(prompt.model ?? '');
+  /** 两个编辑区各自可能在处理图片，用计数避免"一个完成就把保存放开" */
+  const [busy, setBusy] = useState(0);
+  const contentRef = useRef<RichTextEditorHandle | null>(null);
+  const refinedRef = useRef<RichTextEditorHandle | null>(null);
+  const trackBusy = (active: boolean): void => setBusy((value) => Math.max(0, value + (active ? 1 : -1)));
+
+  const collect = () => ({
+    code,
+    module: moduleName,
+    content: contentRef.current?.getHTML() ?? content,
+    refined_summary: refinedRef.current?.getHTML() ?? refined,
+    tool,
+    model,
+  });
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(collect());
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">编号</span>
+          <Input
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            className="h-9 font-mono text-[12px]"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">模块</span>
+          <Input
+            value={moduleName}
+            maxLength={40}
+            onChange={(event) => setModuleName(event.target.value)}
+            placeholder="例如：需求澄清 / 代码评审"
+            className="h-9 text-[13px]"
+          />
+        </label>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div>
+          <div className="mb-1.5 text-[12px] font-medium text-ink-2">提示词内容</div>
+          <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-line bg-surface-2" />}>
+            <RichTextEditor
+              ref={contentRef}
+              promptId={prompt.id}
+              initialHtml={toEditorHtml(content)}
+              placeholder="粘贴完整提示词，支持加粗、列表、代码"
+              minHeight={260}
+              onChange={setContent}
+              onBusyChange={trackBusy}
+              onSubmit={() => onSubmit(collect())}
+            />
+          </Suspense>
+        </div>
+
+        <div>
+          <div className="mb-1.5 text-[12px] font-medium text-ink-2">
+            提炼总结 <span className="font-normal text-ink-3">（通用版，可单独复制）</span>
+          </div>
+          <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-line bg-surface-2" />}>
+            <RichTextEditor
+              ref={refinedRef}
+              promptId={prompt.id}
+              initialHtml={toEditorHtml(refined)}
+              placeholder="去掉具体项目信息，留下可复用的结构与约束"
+              minHeight={260}
+              onChange={setRefined}
+              onBusyChange={trackBusy}
+              onSubmit={() => onSubmit(collect())}
+            />
+          </Suspense>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">使用工具</span>
+          <Input
+            value={tool}
+            onChange={(event) => setTool(event.target.value)}
+            placeholder="如 Codex"
+            className="h-9 text-[13px]"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">使用模型</span>
+          <Input
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+            placeholder="如 GPT-6 Astra"
+            className="h-9 text-[13px]"
+          />
+        </label>
+      </div>
+
+      {error ? (
+        <div className="rounded-md border border-danger/25 bg-danger/[0.06] px-3 py-2 text-[12.5px] text-danger">
+          {error}
+        </div>
+      ) : null}
+
+      <DialogFooter className="gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="h-9 rounded-md border border-line-strong px-3.5 text-[13px] text-ink-1 hover:bg-surface-2"
+        >
+          取消
+        </button>
+        {busy > 0 ? <span className="mr-1 self-center text-[11.5px] text-ink-3">正在处理图片…</span> : null}
+        <button
+          type="submit"
+          disabled={saving || busy > 0}
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+        >
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+          保存
+        </button>
+      </DialogFooter>
+    </form>
+  );
+}

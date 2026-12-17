@@ -1,115 +1,140 @@
-import { motion } from 'framer-motion';
-import { Toaster } from 'sonner';
-import ThemeToggle from '@/components/ThemeToggle';
-import DashboardMock from '@/components/login/DashboardMock';
-import LoginForm from '@/components/login/LoginForm';
-import StatTicker from '@/components/login/StatTicker';
-import TestimonialCard from '@/components/login/TestimonialCard';
-import { EXPO } from '@/components/settings/bits';
-import { useTheme } from '@/hooks/useTheme';
-
-/** Faint 1px dot grid, 24px pitch (login.md §2). */
-function DotGrid() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0"
-      style={{
-        backgroundImage: 'radial-gradient(circle, var(--text-1) 1px, transparent 1px)',
-        backgroundSize: '24px 24px',
-        opacity: 0.05,
-      }}
-    />
-  );
-}
+import { useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
+import AuthShell from '@/components/auth/AuthShell';
+import { Navigate } from 'react-router';
+import { useAuth } from '@/cloud/auth';
+import { LOCAL_MODE } from '@/local-mode';
 
 /**
- * Split-screen auth gateway (login.md) — form left (44%), live product
- * diorama right (56%). Renders outside the app shell; fake auth routes to `/`.
- * Mobile (<1024px): right panel collapses to a 220px aurora banner on top.
+ * 登录：邮箱 + 密码。
+ *
+ * 错误一律就地展示（不弹 toast）：认证失败时用户需要看清楚"错在哪一项"，
+ * 三秒后消失的提示恰好把这条信息藏起来了。
  */
 export default function Login() {
-  const { resolvedTheme } = useTheme();
+  const { signIn, restoreError } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [params] = useSearchParams();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  const next = params.get('next') || (location.state as { from?: string } | null)?.from || '/projects';
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (pending) return;
+    setError('');
+
+    if (!email.trim() || !password) {
+      setError('请填写邮箱与密码');
+      return;
+    }
+
+    setPending(true);
+    try {
+      await signIn(email.trim(), password);
+      navigate(next, { replace: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '登录失败，请稍后重试');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  // 本地单机版没有登录：直接回工作台
+  if (LOCAL_MODE) return <Navigate to="/projects" replace />;
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-canvas lg:flex-row">
-      {/* Mobile banner — aurora + logo + ticker */}
-      <div className="v-aurora relative h-[220px] shrink-0 overflow-hidden lg:hidden">
-        <DotGrid />
-        <div className="relative flex h-full flex-col items-center justify-center gap-2">
-          <img src="/logo.svg" alt="Vantage" className="h-10 w-10" />
-          <span className="text-[15px] font-semibold tracking-[-0.01em] text-ink-1">Vantage</span>
+    <AuthShell
+      title="登录"
+      subtitle="使用注册邮箱与密码进入你的工作台。"
+      footer={
+        <span>
+          还没有账号？
+          <Link to="/register" className="ml-1 font-medium text-brand hover:underline">
+            注册一个
+          </Link>
+        </span>
+      }
+    >
+      {restoreError ? (
+        <div className="mb-4 rounded-md border border-warning/30 bg-warning/[0.07] px-3 py-2 text-[12px] leading-5 text-ink-2">
+          上次登录状态恢复超时（网络较慢），已按未登录处理。重新登录即可，账号数据不受影响。
         </div>
-        <StatTicker className="absolute inset-x-4 bottom-4" />
-      </div>
+      ) : null}
 
-      {/* Left — form (44%) */}
-      <section className="relative flex w-full flex-1 flex-col px-6 py-6 sm:px-10 lg:w-[44%] lg:flex-none lg:py-8">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-          className="flex items-center justify-between"
-        >
-          <div className="flex items-center gap-2.5">
-            <img src="/logo.svg" alt="Vantage" className="h-8 w-8" />
-            <span className="text-[15px] font-semibold tracking-[-0.01em] text-ink-1">Vantage</span>
-          </div>
-          <ThemeToggle />
-        </motion.div>
+      <form className="space-y-4" onSubmit={onSubmit} noValidate>
+        <label className="block">
+          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">邮箱</span>
+          <input
+            className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (error) setError('');
+            }}
+          />
+        </label>
 
-        <div className="flex flex-1 items-center py-8 lg:py-4">
-          <div className="mx-auto w-full max-w-[400px]">
-            <LoginForm />
-          </div>
-        </div>
+        <label className="block">
+          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">密码</span>
+          <span className="relative block">
+            <input
+              className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 pr-10 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="至少 8 位"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (error) setError('');
+              }}
+            />
+            <button
+              type="button"
+              className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-sm text-ink-3 hover:text-ink-1"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? '隐藏密码' : '显示密码'}
+            >
+              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </span>
+        </label>
 
-        <p className="text-center font-mono text-[11px] text-ink-3 lg:text-left">
-          © 2025 Vantage · fictional demo
-        </p>
-      </section>
-
-      {/* Right — live diorama (56%) */}
-      <aside className="v-aurora relative hidden w-[56%] overflow-hidden border-l border-line lg:flex lg:flex-col lg:items-center lg:justify-center">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.6 }}
-          className="absolute inset-0"
-        >
-          <DotGrid />
-        </motion.div>
-
-        <div className="relative flex w-full flex-1 flex-col items-center justify-center gap-6">
-          <DashboardMock />
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.5, ease: EXPO }}
-            className="w-[640px] max-w-[85%]"
+        {error ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-danger/25 bg-danger/[0.06] px-3 py-2 text-[12.5px] leading-5 text-danger"
           >
-            <StatTicker />
-          </motion.div>
-        </div>
+            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        ) : null}
 
-        <div className="absolute bottom-8 right-8">
-          <TestimonialCard />
-        </div>
-      </aside>
+        <button
+          type="submit"
+          disabled={pending}
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-brand text-[13.5px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {pending ? <Loader2 size={15} className="animate-spin" /> : null}
+          {pending ? '登录中…' : '登录'}
+          {!pending ? <ArrowRight size={15} /> : null}
+        </button>
+      </form>
 
-      <Toaster
-        theme={resolvedTheme}
-        position="bottom-right"
-        toastOptions={{
-          style: {
-            background: 'var(--surface)',
-            color: 'var(--text-1)',
-            border: '1px solid var(--border)',
-            borderLeft: '3px solid var(--accent)',
-            boxShadow: 'var(--shadow-pop)',
-          },
-        }}
-      />
-    </div>
+      <p className="mt-5 text-[11.5px] leading-5 text-ink-3">
+        登录即表示你同意本系统的数据使用约定：提示词内容仅用于你自己的项目管理，
+        平台管理员可在总后台查看租户与项目的归属信息。
+      </p>
+    </AuthShell>
   );
 }

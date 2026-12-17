@@ -1,0 +1,779 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Check,
+  ChevronDown,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  NotebookPen,
+  Plus,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  arrangeNotebooks,
+  createGlobalNotebook,
+  createNotebook,
+  deleteNotebook,
+  listGlobalNotebooks,
+  listNotebooks,
+  moveNotebook,
+  renameNotebook,
+  reorderGlobalNotebooks,
+  updateNotebookContent,
+} from '@/cloud/data';
+import type { ProjectNotebook } from '@/cloud/types';
+import { useAuth } from '@/cloud/auth';
+import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/autosave';
+import { normalizeRich, toEditorHtml } from '@/lib/richtext';
+import { cn } from '@/lib/utils';
+
+const RichTextEditor = lazy(() =>
+  import('@/components/editor/RichTextEditor').then((m) => ({ default: m.RichTextEditor })),
+);
+
+type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
+
+/**
+ * 记事本容器：搜索框下方的分组式容器，容纳多个可命名的富文本便签。
+ *
+ * - 标签可拖动排序（一次 RPC 整表提交，失败回滚）；
+ * - 三点菜单：重命名 / 删除；删除连续三次确认；
+ * - 点标签打开编辑器（向下弹出，样式与单元格弹窗一致，自动保存节拍相同）。
+ */
+export function NotebooksBar({
+  projectId,
+  onEditorOpenChange,
+}: {
+  projectId: number | null;
+  /** 供外层容器（如全局记事本弹窗）判断是否需要阻止"点击外部关闭" */
+  onEditorOpenChange?: (open: boolean) => void;
+}) {
+  /** null = 全局记事本（不属于任何项目） */
+  const isGlobal = projectId === null;
+  const { session } = useAuth();
+  const uid = session?.user.id ?? null;
+  const queryClient = useQueryClient();
+
+  const listQuery = useQuery({
+    queryKey: ['notebooks', uid, projectId ?? 'global'],
+    queryFn: () => (isGlobal ? listGlobalNotebooks() : listNotebooks(projectId as number)),
+    enabled: uid !== null && (isGlobal || Number.isFinite(projectId)),
+    staleTime: 5_000,
+    refetchOnWindowFocus: false,
+  });
+  const notebooks = listQuery.data ?? [];
+
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [menuId, setMenuId] = useState<number | null>(null);
+  const [renaming, setRenaming] = useState<ProjectNotebook | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<ProjectNotebook | null>(null);
+  const [deleteStep, setDeleteStep] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [dropAt, setDropAt] = useState<number | null>(null);
+
+  const cache = (rows: ProjectNotebook[]) =>
+    queryClient.setQueryData(['notebooks', uid, projectId ?? 'global'], rows);
+
+  const add = async (): Promise<void> => {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const defaultName = `记事本 ${notebooks.length + 1}`;
+      const created = await (isGlobal
+        ? createGlobalNotebook(defaultName)
+        : createNotebook(projectId as number, defaultName));
+      cache([...notebooks, created]);
+      setOpenId(created.id);
+      toast.success('已创建记事本');
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : '创建记事本失败');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const submitRename = async (): Promise<void> => {
+    if (!renaming) return;
+    const name = renameValue.trim();
+    if (!name) return;
+    try {
+      const updated = await renameNotebook(renaming.id, name);
+      cache(notebooks.map((n) => (n.id === updated.id ? updated : n)));
+      setRenaming(null);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : '重命名失败');
+    }
+  };
+
+  const confirmDelete = async (): Promise<void> => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteNotebook(deleteTarget.id);
+      cache(notebooks.filter((n) => n.id !== deleteTarget.id));
+      if (openId === deleteTarget.id) setOpenId(null);
+      setDeleteTarget(null);
+      setDeleteStep(0);
+      toast.success('记事本已删除');
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : '删除失败');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const reorder = async (fromId: number, toIndex: number): Promise<void> => {
+    const from = notebooks.findIndex((n) => n.id === fromId);
+    if (from < 0) return;
+    const next = [...notebooks];
+    const [moved] = next.splice(from, 1);
+    let target = toIndex;
+    if (from < target) target -= 1;
+    target = Math.max(0, Math.min(target, next.length));
+    next.splice(target, 0, moved);
+    if (next.every((n, i) => n.id === notebooks[i].id)) return;
+
+    const before = notebooks;
+    const renumbered = next.map((n, i) => ({ ...n, sort_order: i + 1 }));
+    cache(renumbered);
+    try {
+      if (isGlobal) await reorderGlobalNotebooks(renumbered.map((n) => n.id));
+      else await arrangeNotebooks(projectId as number, renumbered.map((n) => n.id));
+    } catch (cause) {
+      cache(before);
+      toast.error(cause instanceof Error ? cause.message : '调整顺序失败');
+    }
+  };
+
+  const openNotebook = notebooks.find((n) => n.id === openId) ?? null;
+
+  useEffect(() => {
+    onEditorOpenChange?.(openNotebook !== null);
+  }, [openNotebook, onEditorOpenChange]);
+
+  return (
+    <div data-notebooks-bar className="rounded-lg border border-line bg-surface">
+      {/* 标题栏：与项目页分组容器同款 */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-ink-2">
+          <NotebookPen size={13} className="text-ink-3" />
+          {isGlobal ? '全局记事本' : '项目记事本'}
+          {listQuery.isPending ? (
+            <Loader2 size={12} className="animate-spin text-ink-3" />
+          ) : notebooks.length > 0 ? (
+            <span className="text-ink-3">· {notebooks.length}</span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={() => void add()}
+          disabled={creating}
+          className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong px-2 text-[11.5px] text-ink-2 transition-colors hover:border-brand hover:text-brand disabled:opacity-60"
+        >
+          {creating ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
+          {isGlobal ? '新建全局记事本' : '新建项目记事本'}
+        </button>
+      </div>
+
+      <div className="border-t border-line/70 px-3 py-2">
+        {listQuery.isPending ? (
+          <div className="py-1 text-[12px] text-ink-3">正在加载记事本…</div>
+        ) : listQuery.error ? (
+          <div className="rounded-md border border-danger/25 bg-danger/[0.06] px-2.5 py-2 text-[11.5px] leading-5 text-ink-2">
+            <span className="inline-flex items-center gap-1.5 font-medium text-danger">
+              <TriangleAlert size={13} />
+              记事本加载失败
+            </span>
+            <p className="mt-1 text-ink-3">
+              {listQuery.error instanceof Error ? listQuery.error.message : '未知错误'}
+              —— 本地数据服务可能没有运行，请重新运行 一键启动.bat。
+            </p>
+          </div>
+        ) : notebooks.length === 0 ? (
+          <div className="py-1 text-[12px] text-ink-3">
+            {isGlobal
+              ? '还没有全局记事本。点右上角「新建全局记事本」创建，写在里面的内容不属于任何项目。'
+              : '还没有项目记事本。点右上角「新建项目记事本」创建第一个，用于记录该项目的账号、地址、部署信息等。'}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {notebooks.map((notebook, index) => (
+              <div key={notebook.id} className="flex items-center">
+                {dragId !== null && dropAt === index ? (
+                  <span data-drop-indicator className="mx-0.5 h-5 w-0.5 rounded-full bg-brand" />
+                ) : null}
+                <div
+                  draggable
+                  onDragStart={(event) => {
+                    setDragId(notebook.id);
+                    setDropAt(null);
+                    event.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setDropAt(null);
+                  }}
+                  onDragOver={(event) => {
+                    if (dragId === null) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setDropAt(event.clientX > rect.left + rect.width / 2 ? index + 1 : index);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const from = dragId;
+                    setDragId(null);
+                    setDropAt(null);
+                    if (from !== null) void reorder(from, index + 1);
+                  }}
+                  className={cn(
+                    'group/nb flex items-center gap-0.5 rounded-md border border-line bg-surface pl-2.5 pr-1 text-[12px] text-ink-1 transition-colors',
+                    dragId === notebook.id ? 'opacity-60' : 'hover:border-brand/60',
+                    openId === notebook.id && 'border-brand bg-brand-soft/40',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(notebook.id)}
+                    className="max-w-[200px] cursor-grab truncate py-1.5 active:cursor-grabbing"
+                    title={notebook.name}
+                  >
+                    {notebook.name}
+                    {notebook.content ? '' : <span className="ml-1 text-ink-3">（空）</span>}
+                  </button>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      aria-label={`记事本菜单：${notebook.name}`}
+                      aria-expanded={menuId === notebook.id}
+                      onClick={() => setMenuId(menuId === notebook.id ? null : notebook.id)}
+                      className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+                    >
+                      <ChevronDown size={12} />
+                    </button>
+                    {menuId === notebook.id ? (
+                      <>
+                        <div className="fixed inset-0 z-[60]" onClick={() => setMenuId(null)} />
+                        <div
+                          role="menu"
+                          className="absolute right-0 top-7 z-[61] w-32 rounded-lg border border-line bg-surface py-1 shadow-pop"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-surface-2"
+                            onClick={() => {
+                              setMenuId(null);
+                              setRenaming(notebook);
+                              setRenameValue(notebook.name);
+                            }}
+                          >
+                            重命名
+                          </button>
+                          {isGlobal ? null : (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-surface-2"
+                              onClick={() => {
+                                setMenuId(null);
+                                void (async () => {
+                                  try {
+                                    await moveNotebook(notebook.id, null);
+                                    cache(notebooks.filter((n) => n.id !== notebook.id));
+                                    await queryClient.invalidateQueries({
+                                      queryKey: ['notebooks', uid, 'global'],
+                                    });
+                                    if (openId === notebook.id) setOpenId(null);
+                                    toast.success(`「${notebook.name}」已转为全局记事本`);
+                                  } catch (cause) {
+                                    toast.error(cause instanceof Error ? cause.message : '转换失败');
+                                  }
+                                })();
+                              }}
+                            >
+                              转为全局记事本
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger/[0.06]"
+                            onClick={() => {
+                              setMenuId(null);
+                              setDeleteTarget(notebook);
+                              setDeleteStep(1);
+                            }}
+                          >
+                            删除
+                          </button>
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {dragId !== null && dropAt === notebooks.length ? (
+              <span data-drop-indicator className="h-5 w-0.5 rounded-full bg-brand" />
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      {/* 重命名 */}
+      {renaming ? (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/30 px-4" role="presentation">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="重命名记事本"
+            className="w-full max-w-[360px] rounded-xl border border-line bg-surface p-4 shadow-pop"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitRename();
+            }}
+          >
+            <div className="text-[13.5px] font-medium text-ink-1">重命名记事本</div>
+            <input
+              autoFocus
+              value={renameValue}
+              onChange={(event) => setRenameValue(event.target.value)}
+              className="mt-3 h-9 w-full rounded-md border border-line bg-surface px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRenaming(null)}
+                className="h-8 rounded-md border border-line-strong px-3 text-[12.5px] text-ink-1 hover:bg-surface-2"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={!renameValue.trim()}
+                className="h-8 rounded-md bg-brand px-3 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+              >
+                保存
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {/* 删除：连续三次确认，文案逐级加重 */}
+      {deleteTarget ? (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/30 px-4" role="presentation">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={`删除记事本：第 ${deleteStep} 次确认`}
+            className="w-full max-w-[400px] rounded-xl border border-line bg-surface p-4 shadow-pop"
+          >
+            <div className="flex items-center gap-2 text-[13.5px] font-medium text-ink-1">
+              <TriangleAlert
+                size={15}
+                className={deleteStep === 3 ? 'text-danger' : 'text-warning'}
+              />
+              {deleteStep === 1 && `删除记事本「${deleteTarget.name}」？`}
+              {deleteStep === 2 && '再次确认：删除后无法恢复'}
+              {deleteStep === 3 && '最后确认：永久删除'}
+            </div>
+            <p className="mt-1.5 text-[12.5px] leading-5 text-ink-2">
+              {deleteStep === 1 && '记事本里的全部内容会一并删除。'}
+              {deleteStep === 2 && '该记事本的内容不会被移动到其他记事本，删除后无法找回。'}
+              {deleteStep === 3 && `即将永久删除「${deleteTarget.name}」。此操作立即生效。`}
+            </p>
+            <div className="mt-2 flex gap-1">
+              {[1, 2, 3].map((step) => (
+                <span
+                  key={step}
+                  className={cn(
+                    'h-1 flex-1 rounded-full',
+                    step <= deleteStep ? 'bg-danger/70' : 'bg-line',
+                  )}
+                />
+              ))}
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteStep(0);
+                }}
+                className="h-8 rounded-md border border-line-strong px-3 text-[12.5px] text-ink-1 hover:bg-surface-2"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (deleteStep < 3) {
+                    setDeleteStep(deleteStep + 1);
+                    return;
+                  }
+                  void confirmDelete();
+                }}
+                disabled={deleting}
+                className={cn(
+                  'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-60',
+                  deleteStep === 3 ? 'bg-danger' : 'bg-brand',
+                )}
+              >
+                {deleting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                {deleteStep === 1 ? '继续' : deleteStep === 2 ? '继续删除' : '永久删除'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* 编辑器：向下弹出，样式与单元格弹窗一致 */}
+      {openNotebook ? (
+        <NotebookEditor
+          key={openNotebook.id}
+          notebook={openNotebook}
+          onClose={() => setOpenId(null)}
+          onSaved={async (updated) => {
+            const saved = await updateNotebookContent(updated.id, updated.content);
+            cache(notebooks.map((n) => (n.id === saved.id ? saved : n)));
+          }}
+          onRenamed={async (name) => {
+            const renamed = await renameNotebook(openNotebook.id, name);
+            cache(notebooks.map((n) => (n.id === renamed.id ? renamed : n)));
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+interface NotebookEditorProps {
+  notebook: ProjectNotebook;
+  onClose: () => void;
+  /** 落库并同步缓存；抛错时编辑器停在「保存失败」 */
+  onSaved: (notebook: ProjectNotebook) => Promise<void>;
+  /** 标题内联改名：空名不提交，失败抛错由这里回滚显示 */
+  onRenamed: (name: string) => Promise<void>;
+}
+
+/** 单个记事本的编辑弹窗：自动保存节拍与单元格弹窗一致（防抖 900ms / 心跳 10s / 关闭 flush）。 */
+function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEditorProps) {
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(notebook.name);
+  const [renaming, setRenaming] = useState(false);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  /** 进入编辑：光标放进输入框并全选，符合"点一下就能直接改"的直觉 */
+  useEffect(() => {
+    if (!editingTitle) return;
+    const input = titleInputRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }, [editingTitle]);
+
+  const commitTitle = async (): Promise<void> => {
+    const next = titleDraft.trim();
+    setEditingTitle(false);
+    if (!next || next === notebook.name) {
+      setTitleDraft(notebook.name);
+      return;
+    }
+    setRenaming(true);
+    try {
+      await onRenamed(next);
+    } catch {
+      // 失败保持原名（缓存没变，下次渲染仍是旧标题）
+      setTitleDraft(notebook.name);
+    } finally {
+      setRenaming(false);
+    }
+  };
+  const [expanded, setExpanded] = useState(false);
+  const [draft, setDraft] = useState(notebook.content ?? '');
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const editorRef = useRef<{ getHTML: () => string } | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const timerRef = useRef(0);
+  const inflightRef = useRef<Promise<unknown> | null>(null);
+  const dirtyRef = useRef(false);
+  const seqRef = useRef(0);
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+  const saveRef = useRef(onSaved);
+  saveRef.current = onSaved;
+
+  const runSave = async (): Promise<boolean> => {
+    if (inflightRef.current) await inflightRef.current;
+    if (!dirtyRef.current) return true;
+    if (busyRef.current) {
+      setSaveState('dirty');
+      return false;
+    }
+
+    const source = editorRef.current?.getHTML() ?? draft;
+    const normalized = normalizeRich(source);
+    const seq = seqRef.current;
+    dirtyRef.current = false;
+    setError('');
+    setSaveState('saving');
+
+    const task = Promise.resolve(saveRef.current({ ...notebook, content: normalized }));
+    inflightRef.current = task.then(
+      () => undefined,
+      () => undefined,
+    );
+
+    try {
+      await task;
+      if (seqRef.current !== seq) dirtyRef.current = true;
+      setSaveState(dirtyRef.current ? 'dirty' : 'saved');
+      setSavedAt(Date.now());
+      return true;
+    } catch (cause) {
+      dirtyRef.current = true;
+      setSaveState('error');
+      setError(cause instanceof Error ? cause.message : '自动保存失败');
+      return false;
+    } finally {
+      inflightRef.current = null;
+    }
+  };
+  const runSaveRef = useRef(runSave);
+  runSaveRef.current = runSave;
+
+  const scheduleSave = (): void => {
+    dirtyRef.current = true;
+    seqRef.current += 1;
+    setSaveState('dirty');
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      void runSaveRef.current();
+    }, SAVE_DEBOUNCE_MS);
+  };
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (dirtyRef.current) void runSaveRef.current();
+    }, AUTOSAVE_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const close = async (): Promise<void> => {
+    window.clearTimeout(timerRef.current);
+    if (busyRef.current) {
+      setSaveState('saving');
+      const deadline = Date.now() + 15_000;
+      while (busyRef.current && Date.now() < deadline) {
+        await new Promise((resolve) => window.setTimeout(resolve, 200));
+      }
+    }
+    if (inflightRef.current) await inflightRef.current.catch(() => undefined);
+    if (dirtyRef.current) {
+      const ok = await runSaveRef.current();
+      if (!ok) return; // 保存失败留在弹窗，关掉就看不到内容了
+    }
+    onClose();
+  };
+
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  const saveStateRef = useRef(saveState);
+  saveStateRef.current = saveState;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || saveStateRef.current === 'saving') return;
+      event.preventDefault();
+      void closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  /**
+   * 点击弹窗外部关闭。两条排除：
+   *   · 点在面板内 → 不关；
+   *   · 点在记事本容器（标签区）内 → 不关：那是切换另一个记事本，交给 setOpenId 处理，
+   *     否则 mousedown 先触发 close()，会把刚打开的新标签又关掉。
+   */
+  useEffect(() => {
+    if (expanded) return;
+    const onDown = (event: MouseEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (target.closest('[data-notebooks-bar]')) return;
+      void closeRef.current();
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [expanded]);
+
+  const status =
+    busy
+      ? '图片处理中…'
+      : saveState === 'saving'
+        ? '保存中…'
+        : saveState === 'dirty'
+          ? '未保存'
+          : saveState === 'error'
+            ? '保存失败'
+            : saveState === 'saved' && savedAt
+              ? `已保存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}`
+              : '自动保存';
+
+  const chrome = 44 + 24 + 36;
+  const avail = expanded ? Math.max(0, window.innerHeight - EXPANDED_MARGIN * 2) : undefined;
+  const editorMax = avail ? Math.max(96, Math.round(avail - chrome)) : 420;
+  const editorMin = expanded ? (editorMax ?? 260) : Math.min(260, editorMax);
+
+  const panel = (
+    <>
+      <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-1.5 pt-3">
+        <div className="flex min-w-0 items-baseline gap-2">
+          {editingTitle ? (
+            <input
+              ref={titleInputRef}
+              value={titleDraft}
+              onChange={(event) => setTitleDraft(event.target.value)}
+              onBlur={() => void commitTitle()}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void commitTitle();
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setTitleDraft(notebook.name);
+                  setEditingTitle(false);
+                }
+              }}
+              aria-label="记事本标题"
+              className="w-[min(320px,50vw)] rounded-sm border border-brand/60 bg-surface px-1 py-0 text-[13.5px] font-medium text-ink-1 outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setTitleDraft(notebook.name);
+                setEditingTitle(true);
+              }}
+              title="点击修改标题"
+              className="-mx-1 max-w-[320px] cursor-text truncate rounded-sm px-1 text-left text-[13.5px] font-medium text-ink-1 transition-colors hover:bg-surface-2"
+            >
+              {renaming ? '保存中…' : notebook.name}
+            </button>
+          )}
+          <span
+            className={cn(
+              'shrink-0 text-[11px]',
+              saveState === 'error' ? 'text-danger' : saveState === 'saved' ? 'text-success' : 'text-ink-3',
+            )}
+          >
+            {status}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setExpanded((value) => !value)}
+            aria-label={expanded ? '还原' : '最大化'}
+            title={expanded ? '还原' : '最大化'}
+            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+          >
+            {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void close()}
+            aria-label="关闭"
+            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
+        <Suspense
+          fallback={
+            <div className="animate-pulse rounded-md border border-line bg-surface-2" style={{ height: editorMin }} />
+          }
+        >
+          <RichTextEditor
+            ref={editorRef}
+            initialHtml={toEditorHtml(draft)}
+            placeholder="记录账号、地址、部署信息等重要内容，自动保存"
+            minHeight={editorMin}
+            maxHeight={editorMax}
+            onChange={(html) => {
+              setDraft(html);
+              scheduleSave();
+            }}
+            onBusyChange={setBusy}
+            onSubmit={() => void close()}
+          />
+        </Suspense>
+
+        {error ? (
+          <div className="mt-2 rounded-sm border border-danger/25 bg-danger/[0.06] px-2.5 py-1.5 text-[11.5px] text-danger">
+            {error}
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+
+  if (expanded) {
+    return createPortal(
+      <div className="fixed inset-0 z-[90] bg-black/25" role="presentation">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`编辑${notebook.name}`}
+          className="fixed flex flex-col overflow-hidden rounded-md border border-line bg-surface shadow-pop"
+          style={{ inset: EXPANDED_MARGIN }}
+        >
+          {panel}
+        </div>
+      </div>,
+      document.body,
+    );
+  }
+
+  // 未最大化：页面水平居中、距顶 32px
+  return createPortal(
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-modal="false"
+      aria-label={`编辑${notebook.name}`}
+      className="fixed z-[85] flex flex-col overflow-hidden rounded-md border border-line bg-surface shadow-pop"
+      style={{
+        top: 32,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: 'min(880px, calc(100vw - 32px))',
+        maxHeight: 'calc(100dvh - 32px - 24px)',
+      }}
+    >
+      {panel}
+    </div>,
+    document.body,
+  );
+}

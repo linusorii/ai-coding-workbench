@@ -20,3 +20,7 @@ Thumbs.db
 
 # Local agent workspace (memory, scratch state) — not part of the product
 .workbuddy/
+
+# Local single-machine data: db.json plus daily snapshots (~11 MB, grows forever).
+# Backups are made by copying the file, never through git.
+data/

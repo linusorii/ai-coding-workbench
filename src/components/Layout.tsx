@@ -4,8 +4,6 @@ import { motion } from 'framer-motion';
 import { Toaster } from 'sonner';
 import Navbar from '@/components/Navbar';
 import Topbar from '@/components/Topbar';
-import Footer from '@/components/Footer';
-import CommandPalette from '@/components/CommandPalette';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import RouteFallback from '@/components/RouteFallback';
 import { LiveProvider } from '@/hooks/useLiveMetrics';
@@ -35,7 +33,6 @@ export default function Layout() {
   const [drawerEntryKey, setDrawerEntryKey] = useState<string | null>(null);
   const mobileOpen = drawerEntryKey !== null && drawerEntryKey === location.key;
   const closeDrawer = useCallback(() => setDrawerEntryKey(null), []);
-  const [commandOpen, setCommandOpen] = useState(false);
 
   const persistCollapse = useCallback((v: boolean) => {
     setCollapsed(v);
@@ -75,14 +72,14 @@ export default function Layout() {
             collapsed ? 'md:pl-[68px]' : 'md:pl-[264px]',
           )}
         >
-          <Topbar onMenu={() => setDrawerEntryKey(location.key)} onOpenCommand={() => setCommandOpen(true)} />
+          <Topbar onMenu={() => setDrawerEntryKey(location.key)} />
 
           <motion.main
             key={location.pathname}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-6"
+            className="w-full flex-1 px-4 py-6 lg:px-6"
           >
             {/* Route-level boundary, keyed by path so navigating away clears a crash
                 without reloading the shell. Inner Suspense keeps the chrome mounted
@@ -93,11 +90,8 @@ export default function Layout() {
               </Suspense>
             </ErrorBoundary>
           </motion.main>
-
-          <Footer />
         </div>
 
-        <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
         <Toaster
           theme={resolvedTheme}
           position="bottom-right"

@@ -47,6 +47,15 @@ export default class ErrorBoundary extends Component<Props, State> {
     const { error } = this.state;
     if (!error) return this.props.children;
 
+    /**
+     * 分块加载失败和普通渲染错误的处理方式不同：
+     * 前者重试同一份缓存没有意义，必须整页重载才能拿到新的 chunk；
+     * 后者清掉错误状态重渲染通常就能恢复。
+     */
+    const chunkFailed = /preload|dynamically imported|Loading chunk|Importing a module|Failed to fetch/i.test(
+      `${error.name} ${error.message}`,
+    );
+
     return (
       <div className="flex min-h-[420px] items-center justify-center px-4 py-10">
         <div className="v-card flex w-full max-w-[520px] flex-col items-center gap-4 px-6 py-10 text-center">
@@ -59,10 +68,12 @@ export default class ErrorBoundary extends Component<Props, State> {
 
           <div>
             <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-1">
-              {this.props.scope ?? 'Something'} stopped rendering
+              {chunkFailed ? '页面资源加载失败' : '这一页渲染时出错了'}
             </h2>
             <p className="mt-1.5 text-[13px] leading-5 text-ink-2">
-              The rest of the app is unaffected. You can retry this view, or head back to the overview.
+              {chunkFailed
+                ? '通常是版本更新后，浏览器还在用旧的分块文件。重新加载一次即可载入新版本。'
+                : '其他页面不受影响，可以重试这一页，或回到「我的项目」。'}
             </p>
           </div>
 
@@ -73,17 +84,23 @@ export default class ErrorBoundary extends Component<Props, State> {
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
-              onClick={this.reset}
+              onClick={() => {
+                if (chunkFailed) {
+                  window.location.reload();
+                  return;
+                }
+                this.reset();
+              }}
               className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-1 transition-colors duration-150 hover:border-line-strong hover:bg-surface-2"
             >
               <RotateCcw size={14} className="text-ink-3" />
-              Try again
+              {chunkFailed ? '重新加载页面' : '重试'}
             </button>
             <a
-              href="./"
+              href="/"
               className="flex h-9 items-center rounded-md bg-brand px-3 text-[13px] font-medium text-white transition-opacity duration-150 hover:opacity-90"
             >
-              Back to overview
+              回到我的项目
             </a>
           </div>
         </div>

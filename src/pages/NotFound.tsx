@@ -3,8 +3,8 @@ import { ArrowLeft, Compass } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 /**
- * 404 surface — rendered inside the app shell so the sidebar, topbar and
- * command palette stay usable while the user recovers.
+ * 404 页面 —— 渲染在应用外壳内，侧边栏与顶栏保持可用，
+ * 用户可以就地跳到别的页面，不必回退。
  */
 export default function NotFound() {
   const location = useLocation();
@@ -24,15 +24,21 @@ export default function NotFound() {
 
         <div>
           <p className="tnum font-mono text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink-1">404</p>
-          <h1 className="mt-3 text-[17px] font-semibold tracking-[-0.01em] text-ink-1">This page does not exist</h1>
+          <h1 className="mt-3 text-[17px] font-semibold tracking-[-0.01em] text-ink-1">这个页面不存在</h1>
           <p className="mt-1.5 text-[13px] leading-5 text-ink-2">
-            Nothing is routed here. Check the address, or pick a surface from the sidebar.
+            地址可能不完整或已被改动。检查上面的路径，或从左侧菜单进入其它页面。
           </p>
         </div>
 
         <code className="max-w-full truncate rounded-md border border-line bg-surface-2 px-3 py-1.5 font-mono text-[12px] text-ink-3">
-          {location.pathname}
-          {location.search}
+          {(() => {
+            const raw = `${location.pathname}${location.search}`;
+            try {
+              return decodeURI(raw);
+            } catch {
+              return raw;
+            }
+          })()}
         </code>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -40,7 +46,7 @@ export default function NotFound() {
             to="/"
             className="flex h-9 items-center rounded-md bg-brand px-3.5 text-[13px] font-medium text-white transition-opacity duration-150 hover:opacity-90"
           >
-            Back to overview
+            回到我的项目
           </Link>
           <button
             type="button"
@@ -48,7 +54,7 @@ export default function NotFound() {
             className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-1 transition-colors duration-150 hover:border-line-strong hover:bg-surface-2"
           >
             <ArrowLeft size={14} className="text-ink-3" />
-            Go back
+            返回上一页
           </button>
         </div>
       </motion.div>
