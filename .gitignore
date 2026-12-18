@@ -29,3 +29,6 @@ data/
 release/
 desktop/node_modules/
 desktop/.release/
+
+# WorkBuddy project snapshot (not product source)
+*.miora
