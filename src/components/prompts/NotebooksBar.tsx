@@ -1,4 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,6 +32,8 @@ import {
   renameNotebook,
   reorderGlobalNotebooks,
   updateNotebookContent,
+  updateNotebookPanelSize,
+  type NotebookPanelSize,
 } from '@/cloud/data';
 import type { ProjectNotebook } from '@/cloud/types';
 import { useAuth } from '@/cloud/auth';
@@ -78,8 +88,14 @@ export function NotebooksBar({
   const [dragId, setDragId] = useState<number | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
 
-  const cache = (rows: ProjectNotebook[]) =>
-    queryClient.setQueryData(['notebooks', uid, projectId ?? 'global'], rows);
+  const cache = (
+    rows: ProjectNotebook[] | ((current: ProjectNotebook[]) => ProjectNotebook[]),
+  ): void => {
+    queryClient.setQueryData<ProjectNotebook[]>(
+      ['notebooks', uid, projectId ?? 'global'],
+      (current) => (typeof rows === 'function' ? rows(current ?? []) : rows),
+    );
+  };
 
   const add = async (): Promise<void> => {
     if (creating) return;
@@ -445,16 +461,49 @@ export function NotebooksBar({
           onClose={() => setOpenId(null)}
           onSaved={async (updated) => {
             const saved = await updateNotebookContent(updated.id, updated.content);
-            cache(notebooks.map((n) => (n.id === saved.id ? saved : n)));
+            cache((current) => current.map((n) => (n.id === saved.id ? saved : n)));
           }}
           onRenamed={async (name) => {
             const renamed = await renameNotebook(openNotebook.id, name);
-            cache(notebooks.map((n) => (n.id === renamed.id ? renamed : n)));
+            cache((current) => current.map((n) => (n.id === renamed.id ? renamed : n)));
+          }}
+          onResized={async (size) => {
+            const resized = await updateNotebookPanelSize(openNotebook.id, size);
+            cache((current) => current.map((n) => (n.id === resized.id ? resized : n)));
           }}
         />
       ) : null}
     </div>
   );
+}
+
+/** 记事本编辑弹窗的默认尺寸与拖动约束（与 server/local-api.mjs 的 PANEL_SIZE_LIMITS 对齐） */
+const PANEL_DEFAULT_WIDTH = 880;
+const PANEL_MIN_WIDTH = 420;
+const PANEL_MAX_WIDTH = 2400;
+const PANEL_MIN_HEIGHT = 240;
+const PANEL_MAX_HEIGHT = 2000;
+/** 弹窗与视口边缘的留白：顶部 32、底部 24、左右各 16 */
+const PANEL_TOP = 32;
+const PANEL_BOTTOM = 24;
+const PANEL_SIDE = 16;
+
+type ResizeEdge = 'e' | 's' | 'se';
+
+interface PanelSizeState {
+  width: number | null;
+  height: number | null;
+}
+
+interface ResizeSession {
+  pointerId: number;
+  edge: ResizeEdge;
+  startX: number;
+  startY: number;
+  startWidth: number;
+  startHeight: number;
+  width: number;
+  height: number;
 }
 
 interface NotebookEditorProps {
@@ -464,14 +513,28 @@ interface NotebookEditorProps {
   onSaved: (notebook: ProjectNotebook) => Promise<void>;
   /** 标题内联改名：空名不提交，失败抛错由这里回滚显示 */
   onRenamed: (name: string) => Promise<void>;
+  /** 拖拽调整大小后落库并同步缓存；抛错时回滚到调整前的尺寸 */
+  onResized: (size: NotebookPanelSize) => Promise<void>;
 }
 
 /** 单个记事本的编辑弹窗：自动保存节拍与单元格弹窗一致（防抖 900ms / 心跳 10s / 关闭 flush）。 */
-function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEditorProps) {
+function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: NotebookEditorProps) {
+  /** 最新 props 走 ref：关闭流程 / 定时器 / 指针事件里读到的始终是当前值 */
+  const notebookRef = useRef(notebook);
+  notebookRef.current = notebook;
+  const onRenamedRef = useRef(onRenamed);
+  onRenamedRef.current = onRenamed;
+  const onResizedRef = useRef(onResized);
+  onResizedRef.current = onResized;
+
+  /* ------------------------------------------------------------ 标题内联编辑 */
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(notebook.name);
   const [renaming, setRenaming] = useState(false);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const titleDraftRef = useRef(notebook.name);
+  const editingTitleRef = useRef(false);
+  const titleInflightRef = useRef<Promise<boolean> | null>(null);
 
   /** 进入编辑：光标放进输入框并全选，符合"点一下就能直接改"的直觉 */
   useEffect(() => {
@@ -482,22 +545,176 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
     input.select();
   }, [editingTitle]);
 
-  const commitTitle = async (): Promise<void> => {
-    const next = titleDraft.trim();
+  const beginEditTitle = (): void => {
+    const name = notebookRef.current.name;
+    titleDraftRef.current = name;
+    setTitleDraft(name);
+    editingTitleRef.current = true;
+    setEditingTitle(true);
+  };
+
+  const cancelEditTitle = (): void => {
+    editingTitleRef.current = false;
+    const name = notebookRef.current.name;
+    titleDraftRef.current = name;
+    setTitleDraft(name);
     setEditingTitle(false);
-    if (!next || next === notebook.name) {
-      setTitleDraft(notebook.name);
-      return;
+  };
+
+  /**
+   * 提交标题：失焦 / 回车 / 关闭前 flush 共用，串行去重。
+   * 空标题与未改动不提交；失败时恢复编辑态并保留草稿，返回 false 让关闭流程留在弹窗。
+   */
+  const flushTitle = async (): Promise<boolean> => {
+    if (titleInflightRef.current) {
+      const ok = await titleInflightRef.current;
+      if (!ok) return false;
+    }
+    if (!editingTitleRef.current) return true;
+    const next = titleDraftRef.current.trim();
+    const current = notebookRef.current.name;
+    editingTitleRef.current = false;
+    setEditingTitle(false);
+    if (!next || next === current) {
+      titleDraftRef.current = current;
+      setTitleDraft(current);
+      return true;
     }
     setRenaming(true);
-    try {
-      await onRenamed(next);
-    } catch {
-      // 失败保持原名（缓存没变，下次渲染仍是旧标题）
-      setTitleDraft(notebook.name);
-    } finally {
-      setRenaming(false);
+    const task = (async (): Promise<boolean> => {
+      try {
+        await onRenamedRef.current(next);
+        notebookRef.current = { ...notebookRef.current, name: next };
+        titleDraftRef.current = next;
+        setTitleDraft(next);
+        return true;
+      } catch (cause) {
+        // 失败：恢复编辑态与草稿，让用户看到输入并重试（不静默丢弃）
+        editingTitleRef.current = true;
+        titleDraftRef.current = next;
+        setTitleDraft(next);
+        setEditingTitle(true);
+        toast.error(cause instanceof Error ? cause.message : '标题保存失败');
+        return false;
+      } finally {
+        setRenaming(false);
+        titleInflightRef.current = null;
+      }
+    })();
+    titleInflightRef.current = task;
+    return task;
+  };
+
+  /* ------------------------------------------------------ 弹窗尺寸（后端持久化） */
+  const [size, setSize] = useState<PanelSizeState>({
+    width: notebook.panel_width ?? null,
+    height: notebook.panel_height ?? null,
+  });
+  /** 拖动过程中的临时尺寸：只覆盖本次被拖动的维度（拖宽不固定高度） */
+  const [resizing, setResizing] = useState<{ width?: number; height?: number } | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const resizeRef = useRef<ResizeSession | null>(null);
+  const resizeSeqRef = useRef(0);
+
+  /** 拖动期间锁住文本选择；卸载时兜底恢复，避免异常中断留下残留样式 */
+  useEffect(
+    () => () => {
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    },
+    [],
+  );
+
+  const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
+  const viewportMaxWidth = (): number =>
+    Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, window.innerWidth - PANEL_SIDE * 2));
+  const viewportMaxHeight = (): number =>
+    Math.max(PANEL_MIN_HEIGHT, Math.min(PANEL_MAX_HEIGHT, window.innerHeight - PANEL_TOP - PANEL_BOTTOM));
+
+  const beginResize =
+    (edge: ResizeEdge) =>
+    (event: ReactPointerEvent<HTMLDivElement>): void => {
+      if (event.button !== 0 || !panelRef.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = panelRef.current.getBoundingClientRect();
+      const startWidth = clamp(rect.width, PANEL_MIN_WIDTH, viewportMaxWidth());
+      const startHeight = clamp(rect.height, PANEL_MIN_HEIGHT, viewportMaxHeight());
+      resizeRef.current = {
+        pointerId: event.pointerId,
+        edge,
+        startX: event.clientX,
+        startY: event.clientY,
+        startWidth,
+        startHeight,
+        width: startWidth,
+        height: startHeight,
+      };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor =
+        edge === 'e' ? 'col-resize' : edge === 's' ? 'row-resize' : 'nwse-resize';
+      setResizing(
+        edge === 'e'
+          ? { width: startWidth }
+          : edge === 's'
+            ? { height: startHeight }
+            : { width: startWidth, height: startHeight },
+      );
+    };
+
+  const moveResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const session = resizeRef.current;
+    if (!session || event.pointerId !== session.pointerId) return;
+    const dx = event.clientX - session.startX;
+    const dy = event.clientY - session.startY;
+    if (session.edge === 'e' || session.edge === 'se') {
+      // 弹窗水平居中：宽度按中心对称变化，右边缘 1:1 跟随指针
+      session.width = clamp(session.startWidth + dx * 2, PANEL_MIN_WIDTH, viewportMaxWidth());
     }
+    if (session.edge === 's' || session.edge === 'se') {
+      session.height = clamp(session.startHeight + dy, PANEL_MIN_HEIGHT, viewportMaxHeight());
+    }
+    setResizing((current) => {
+      const nextWidth = session.edge !== 's' ? session.width : undefined;
+      const nextHeight = session.edge !== 'e' ? session.height : undefined;
+      if (current && current.width === nextWidth && current.height === nextHeight) return current;
+      return {
+        ...(nextWidth !== undefined ? { width: nextWidth } : {}),
+        ...(nextHeight !== undefined ? { height: nextHeight } : {}),
+      };
+    });
+  };
+
+  const finishResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const session = resizeRef.current;
+    if (!session || event.pointerId !== session.pointerId) return;
+    resizeRef.current = null;
+    document.body.style.userSelect = '';
+    document.body.style.cursor = '';
+    setResizing(null);
+
+    const widthMoved = session.edge !== 's' && Math.round(session.width) !== Math.round(session.startWidth);
+    const heightMoved = session.edge !== 'e' && Math.round(session.height) !== Math.round(session.startHeight);
+    if (!widthMoved && !heightMoved) return;
+
+    const previous = size;
+    const next: PanelSizeState = {
+      width: session.edge === 's' ? previous.width : Math.round(session.width),
+      height: session.edge === 'e' ? previous.height : Math.round(session.height),
+    };
+    if (next.width === previous.width && next.height === previous.height) return;
+
+    setSize(next);
+    const seq = ++resizeSeqRef.current;
+    void (async () => {
+      try {
+        await onResizedRef.current({ panel_width: next.width, panel_height: next.height });
+      } catch (cause) {
+        if (resizeSeqRef.current === seq) setSize(previous);
+        toast.error(cause instanceof Error ? cause.message : '弹窗尺寸保存失败');
+      }
+    })();
   };
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState(notebook.content ?? '');
@@ -507,7 +724,6 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
   const [error, setError] = useState('');
 
   const editorRef = useRef<{ getHTML: () => string } | null>(null);
-  const panelRef = useRef<HTMLDivElement | null>(null);
   const timerRef = useRef(0);
   const inflightRef = useRef<Promise<unknown> | null>(null);
   const dirtyRef = useRef(false);
@@ -574,6 +790,9 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
   }, []);
 
   const close = async (): Promise<void> => {
+    // 标题可能还在编辑中（未失焦就点了弹窗外）：先提交标题，避免草稿随弹窗卸载丢失
+    const titleOk = await flushTitle();
+    if (!titleOk) return; // 标题保存失败：留在弹窗，草稿仍在输入框里
     window.clearTimeout(timerRef.current);
     if (busyRef.current) {
       setSaveState('saving');
@@ -637,11 +856,6 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
               ? `已保存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}`
               : '自动保存';
 
-  const chrome = 44 + 24 + 36;
-  const avail = expanded ? Math.max(0, window.innerHeight - EXPANDED_MARGIN * 2) : undefined;
-  const editorMax = avail ? Math.max(96, Math.round(avail - chrome)) : 420;
-  const editorMin = expanded ? (editorMax ?? 260) : Math.min(260, editorMax);
-
   const panel = (
     <>
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-1.5 pt-3">
@@ -650,17 +864,20 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
             <input
               ref={titleInputRef}
               value={titleDraft}
-              onChange={(event) => setTitleDraft(event.target.value)}
-              onBlur={() => void commitTitle()}
+              onChange={(event) => {
+                titleDraftRef.current = event.target.value;
+                setTitleDraft(event.target.value);
+              }}
+              onBlur={() => void flushTitle()}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault();
-                  void commitTitle();
+                  void flushTitle();
                 }
                 if (event.key === 'Escape') {
                   event.preventDefault();
-                  setTitleDraft(notebook.name);
-                  setEditingTitle(false);
+                  event.stopPropagation();
+                  cancelEditTitle();
                 }
               }}
               aria-label="记事本标题"
@@ -669,10 +886,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
           ) : (
             <button
               type="button"
-              onClick={() => {
-                setTitleDraft(notebook.name);
-                setEditingTitle(true);
-              }}
+              onClick={beginEditTitle}
               title="点击修改标题"
               className="-mx-1 max-w-[320px] cursor-text truncate rounded-sm px-1 text-left text-[13.5px] font-medium text-ink-1 transition-colors hover:bg-surface-2"
             >
@@ -709,18 +923,18 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
         <Suspense
           fallback={
-            <div className="animate-pulse rounded-md border border-line bg-surface-2" style={{ height: editorMin }} />
+            <div className="min-h-[260px] flex-1 animate-pulse rounded-md border border-line bg-surface-2" />
           }
         >
           <RichTextEditor
             ref={editorRef}
             initialHtml={toEditorHtml(draft)}
             placeholder="记录账号、地址、部署信息等重要内容，自动保存"
-            minHeight={editorMin}
-            maxHeight={editorMax}
+            minHeight={260}
+            fill
             onChange={(html) => {
               setDraft(html);
               scheduleSave();
@@ -756,7 +970,26 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
     );
   }
 
-  // 未最大化：页面水平居中、距顶 32px
+  // 未最大化：页面水平居中、距顶 32px；宽高优先用后端记忆值，并受当前视口约束
+  const panelStyle: CSSProperties = {
+    top: PANEL_TOP,
+    left: '50%',
+    transform: 'translateX(-50%)',
+    width:
+      resizing?.width !== undefined
+        ? resizing.width
+        : size.width !== null
+          ? `min(${size.width}px, calc(100vw - ${PANEL_SIDE * 2}px))`
+          : `min(${PANEL_DEFAULT_WIDTH}px, calc(100vw - ${PANEL_SIDE * 2}px))`,
+    height:
+      resizing?.height !== undefined
+        ? resizing.height
+        : size.height !== null
+          ? `min(${size.height}px, calc(100dvh - ${PANEL_TOP + PANEL_BOTTOM}px))`
+          : undefined,
+    maxHeight: `calc(100dvh - ${PANEL_TOP + PANEL_BOTTOM}px)`,
+  };
+
   return createPortal(
     <div
       ref={panelRef}
@@ -764,15 +997,31 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed }: NotebookEdito
       aria-modal="false"
       aria-label={`编辑${notebook.name}`}
       className="fixed z-[85] flex flex-col overflow-hidden rounded-md border border-line bg-surface shadow-pop"
-      style={{
-        top: 32,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: 'min(880px, calc(100vw - 32px))',
-        maxHeight: 'calc(100dvh - 32px - 24px)',
-      }}
+      style={panelStyle}
+      onPointerMove={moveResize}
+      onPointerUp={finishResize}
+      onPointerCancel={finishResize}
     >
       {panel}
+      {/* 透明拖拽热区：右边 / 下边 / 右下角，不改动弹窗边框与圆角 */}
+      <div
+        data-resize-handle="e"
+        onPointerDown={beginResize('e')}
+        aria-hidden
+        className="absolute bottom-2 right-0 top-2 z-20 w-2 cursor-col-resize touch-none"
+      />
+      <div
+        data-resize-handle="s"
+        onPointerDown={beginResize('s')}
+        aria-hidden
+        className="absolute bottom-0 left-2 right-3.5 z-20 h-2 cursor-row-resize touch-none"
+      />
+      <div
+        data-resize-handle="se"
+        onPointerDown={beginResize('se')}
+        aria-hidden
+        className="absolute bottom-0 right-0 z-30 h-3.5 w-3.5 cursor-nwse-resize touch-none"
+      />
     </div>,
     document.body,
   );

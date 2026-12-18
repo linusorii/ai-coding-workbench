@@ -57,6 +57,11 @@ interface RichTextEditorProps {
   minHeight?: number;
   /** 可视区上限：窗口矮时让编辑区内部滚动，而不是把弹窗顶出屏幕 */
   maxHeight?: number;
+  /**
+   * 填充模式：编辑器铺满父容器（父级须是确定高度的 flex 容器）。
+   * 用于可拖动调整大小的记事本弹窗——弹窗被拉高时编辑区跟着铺满，而不是停在固定上限。
+   */
+  fill?: boolean;
   onSubmit?: () => void;
   /** 图片处理中=true：调用方据此拦住保存，避免图片还没插入就提交 */
   onBusyChange?: (busy: boolean) => void;
@@ -90,7 +95,7 @@ function filesFrom(data: DataTransfer | null): File[] {
 const INLINE_IMAGE = /^image\/(png|jpeg|webp|gif|bmp|avif)$/i;
 
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor(
-  { promptId, initialHtml, placeholder, onChange, minHeight = 240, maxHeight, onSubmit, onBusyChange },
+  { promptId, initialHtml, placeholder, onChange, minHeight = 240, maxHeight, fill = false, onSubmit, onBusyChange },
   ref,
 ) {
   const [, force] = useReducer((value: number) => value + 1, 0);
@@ -234,7 +239,10 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
 
   return (
     <div
-      className="overflow-hidden rounded-md border border-line-strong bg-surface transition-colors focus-within:border-brand"
+      className={cn(
+        'overflow-hidden rounded-md border border-line-strong bg-surface transition-colors focus-within:border-brand',
+        fill && 'flex min-h-0 flex-1 flex-col',
+      )}
       onClick={(event) => {
         // 点附件节点直接下载：正文里只存路径，签名地址在这里现签
         const chip = (event.target as HTMLElement).closest('[data-attachment]');
@@ -247,7 +255,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         });
       }}
     >
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface-2/50 px-1.5 py-1">
+      <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-line bg-surface-2/50 px-1.5 py-1">
         {tool('加粗', editor.isActive('bold'), false, () => editor.chain().focus().toggleBold().run(), <Bold size={14} />)}
         {tool('斜体', editor.isActive('italic'), false, () => editor.chain().focus().toggleItalic().run(), <Italic size={14} />)}
         {tool(
@@ -304,8 +312,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       </div>
 
       <div
-        className="overflow-y-auto px-3 py-2.5"
-        style={maxHeight ? { maxHeight } : undefined}
+        className={cn('overflow-y-auto px-3 py-2.5', fill && 'min-h-0 flex-1')}
+        style={!fill && maxHeight ? { maxHeight } : undefined}
         onKeyDown={(event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault();
