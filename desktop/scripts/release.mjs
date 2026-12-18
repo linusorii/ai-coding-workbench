@@ -77,7 +77,8 @@ const config = {
   asar: true,
   npmRebuild: false,
   publish: null,
-  files: ['package.json', 'main.mjs', 'preload.cjs', 'product.json', 'icon.png', 'server/**/*', 'dist/**/*'],
+  /* 打包内容完全以 stageApp() 的暂存目录为准：新增主进程模块无需再维护第二份文件清单 */
+  files: ['**/*'],
   ...(electronMirror
     ? { electronDownload: { mirror: electronMirror.endsWith('/') ? electronMirror : `${electronMirror}/`, customDir: electronVersion() } }
     : {}),

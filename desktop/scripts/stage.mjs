@@ -1,12 +1,15 @@
 /**
  * 把桌面端运行所需的文件整理到暂存目录（desktop/.release/stage）：
  *
- *   package.json      electron-builder 读取的元数据（main = main.mjs，version 跟随根 package.json）
- *   main.mjs          Electron 主进程
- *   server/*.mjs      本地宿主（paths / local-api / host-api / local-server）
- *   dist/**           前端构建产物（Vite 输出，含 native-web.js）
- *   icon.png          窗口图标（Linux 窗口 / 打包资源）
+ *   package.json            electron-builder 读取的元数据（main = main.mjs，version 跟随根 package.json）
+ *   main.mjs                Electron 主进程
+ *   website-browser.mjs     内嵌浏览器模块（主进程直接 import，必须随包分发）
+ *   preload.cjs             预加载脚本
+ *   server/*.mjs            本地宿主（paths / local-api / host-api / local-server）
+ *   dist/**                 前端构建产物（Vite 输出，含 native-web.js）
+ *   icon.png                窗口图标（Linux 窗口 / 打包资源）
  *
+ * 暂存目录是打包内容的唯一真源（release.mjs 以 `**\/*` 整目录入包）；
  * 暂存目录里没有 node_modules：宿主与主进程只用 Node 内置模块，页面是静态产物，
  * 打包时不需要在暂存目录里再安装任何运行时依赖。
  */

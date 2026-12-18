@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T20:00:37.431Z",
+  "startedAt": "2026-12-18T20:25:42.432Z",
   "mode": "source",
   "assertions": [
     {
@@ -31,7 +31,7 @@
       "name": "获取邮箱验证码后直接回显并自动填入验证码输入框",
       "pass": true,
       "detail": {
-        "code": "992450",
+        "code": "059920",
         "hint": "验证码已发送，并已回显到下方输入框（演示模式）。"
       }
     },
@@ -40,11 +40,11 @@
       "name": "桌面窗口加载本机页面：标题/窗口顶栏为「AI创作工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏",
       "pass": true,
       "detail": {
-        "href": "http://127.0.0.1:42434/projects",
+        "href": "http://127.0.0.1:42433/projects",
         "title": "AI创作工作栈 — AI创作资源管理",
         "theme": "light",
         "hasKeyInUrl": false,
-        "origin": "http://127.0.0.1:42434",
+        "origin": "http://127.0.0.1:42433",
         "visible": "visible",
         "viewport": [
           1320,
@@ -68,7 +68,7 @@
           "maximized": false
         },
         "desktopBridge": "object",
-        "runtimeOrigin": "http://127.0.0.1:42434",
+        "runtimeOrigin": "http://127.0.0.1:42433",
         "expectedOverlay": "rgba(0,0,0,0)",
         "productName": "AI创作工作栈"
       }
@@ -79,8 +79,8 @@
       "pass": true,
       "detail": {
         "flavor": "desktop",
-        "version": "0.9.0",
-        "port": 42434,
+        "version": "0.10.0",
+        "port": 42433,
         "homeMatches": true
       }
     },
@@ -448,7 +448,7 @@
           "创建时间",
           "操作"
         ],
-        "row": "owner u1 owner@example.com 正常 14 17 2026-12-18 12:00 查看 停用",
+        "row": "owner u1 owner@example.com 正常 14 17 2026-12-18 12:25 查看 停用",
         "search": {
           "paddingLeft": 34,
           "iconRight": 1126.3333740234375,
@@ -498,8 +498,8 @@
       "name": "「立即备份」通过宿主写入当日快照并在页面提示",
       "pass": true,
       "detail": {
-        "beforeMtime": 1797624039101.1929,
-        "afterMtime": 1797624049394.8032,
+        "beforeMtime": 1797625544044.3757,
+        "afterMtime": 1797625554481.2742,
         "backups": [
           "db-2026-12-18.json"
         ],
@@ -524,7 +524,7 @@
       "detail": {
         "picked": true,
         "name": "export-test.json",
-        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-SmAcPk\\home\\export-test.json",
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-yCtKMt\\home\\export-test.json",
         "size": 1825235,
         "counts": {
           "projects": 14,
@@ -546,7 +546,7 @@
           "notebooks": 11,
           "groups": 3
         },
-        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-SmAcPk\\home\\export-test.json"
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-yCtKMt\\home\\export-test.json"
       }
     },
     {
@@ -571,7 +571,7 @@
   ],
   "fatal": null,
   "consoleErrors": [],
-  "finishedAt": "2026-12-18T20:00:50.067Z",
+  "finishedAt": "2026-12-18T20:25:55.515Z",
   "summary": {
     "total": 29,
     "passed": 29,
