@@ -7,6 +7,8 @@ import './index.css'
 // stay eager or stored appearance preferences would only apply after visiting
 // the Settings page once. (Color tokens live in index.css only.)
 import '@/components/settings/prefs'
+// Side-effect import: applies persisted language before first paint (default zh-CN).
+import '@/lib/i18n'
 import App from './App.tsx'
 import { ThemeProvider } from './hooks/useTheme'
 import { AuthProvider } from '@/cloud/auth'

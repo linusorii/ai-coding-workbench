@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { Check, Languages, Monitor, Moon, Sun } from 'lucide-react';
 import SectionCard from '@/components/settings/SectionCard';
 import { EXPO } from '@/components/settings/bits';
 import { Switch } from '@/components/ui/switch';
 import { useTheme } from '@/hooks/useTheme';
 import type { Theme } from '@/hooks/useTheme';
 import { setDensity, setInterfacePref, usePrefs } from '@/components/settings/prefs';
+import { useI18n } from '@/lib/i18n';
+import type { Language } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /* ------------------------- mini dashboard previews ------------------------ */
@@ -77,14 +79,21 @@ function MiniDash({ t }: { t: MockTokens }) {
   );
 }
 
-const MODES: ReadonlyArray<{ id: Theme; label: string; caption: string; icon: typeof Sun }> = [
-  { id: 'light', label: 'Light', caption: 'Crisp and bright', icon: Sun },
-  { id: 'dark', label: 'Dark', caption: 'Easy on the eyes', icon: Moon },
-  { id: 'system', label: 'System', caption: 'Follows your OS', icon: Monitor },
+const MODES: ReadonlyArray<{
+  id: Theme;
+  labelKey: 'light' | 'dark' | 'system';
+  captionKey: 'lightCaption' | 'darkCaption' | 'systemCaption';
+  icon: typeof Sun;
+}> = [
+  { id: 'light', labelKey: 'light', captionKey: 'lightCaption', icon: Sun },
+  { id: 'dark', labelKey: 'dark', captionKey: 'darkCaption', icon: Moon },
+  { id: 'system', labelKey: 'system', captionKey: 'systemCaption', icon: Monitor },
 ];
 
 function ModeCard({ mode, index }: { mode: (typeof MODES)[number]; index: number }) {
   const { theme, setTheme } = useTheme();
+  const { t } = useI18n();
+  const a = t.settings.appearance;
   const selected = theme === mode.id;
   const Icon = mode.icon;
 
@@ -135,10 +144,69 @@ function ModeCard({ mode, index }: { mode: (typeof MODES)[number]; index: number
       </div>
       <div className="mt-2 flex items-center gap-1.5">
         <Icon size={14} className={selected ? 'text-brand' : 'text-ink-3'} />
-        <span className={cn('text-[13px] font-medium', selected ? 'text-ink-1' : 'text-ink-2')}>{mode.label}</span>
-        <span className="text-[11px] text-ink-3">· {mode.caption}</span>
+        <span className={cn('text-[13px] font-medium', selected ? 'text-ink-1' : 'text-ink-2')}>{a[mode.labelKey]}</span>
+        <span className="text-[11px] text-ink-3">· {a[mode.captionKey]}</span>
       </div>
     </motion.button>
+  );
+}
+
+/* ------------------------------ language toggle --------------------------- */
+
+const LANGUAGES: ReadonlyArray<{ id: Language; labelKey: 'zhLabel' | 'enLabel'; captionKey: 'zhCaption' | 'enCaption' }> = [
+  { id: 'zh', labelKey: 'zhLabel', captionKey: 'zhCaption' },
+  { id: 'en', labelKey: 'enLabel', captionKey: 'enCaption' },
+];
+
+function LanguageSection() {
+  const { language, setLanguage, t } = useI18n();
+  const a = t.settings.appearance;
+
+  return (
+    <SectionCard title={a.languageTitle} description={a.languageDesc} index={1}>
+      <div data-language-section className="grid gap-3 sm:grid-cols-2">
+        {LANGUAGES.map((item) => {
+          const selected = language === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-language-option={item.id}
+              aria-pressed={selected}
+              onClick={() => setLanguage(item.id)}
+              className={cn(
+                'flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors duration-150',
+                selected
+                  ? 'border-brand bg-brand-soft text-ink-1'
+                  : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-hover hover:text-ink-1',
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <span
+                  className={cn(
+                    'grid h-9 w-9 shrink-0 place-items-center rounded-md',
+                    selected ? 'bg-surface text-brand' : 'bg-surface-2 text-ink-3',
+                  )}
+                >
+                  <Languages size={16} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-medium">{a[item.labelKey]}</span>
+                  <span className="block truncate text-[11.5px] text-ink-3">{a[item.captionKey]}</span>
+                </span>
+              </span>
+              {selected ? (
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand text-on-accent">
+                  <Check size={12} strokeWidth={3} />
+                </span>
+              ) : (
+                <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong" aria-hidden />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </SectionCard>
   );
 }
 
@@ -146,6 +214,8 @@ function ModeCard({ mode, index }: { mode: (typeof MODES)[number]; index: number
 
 function DensityToggle() {
   const { density } = usePrefs();
+  const { t } = useI18n();
+  const a = t.settings.appearance;
   const compact = density === 'compact';
   const rows = [
     { name: 'Nimbus Labs', plan: 'Scale' },
@@ -175,7 +245,7 @@ function DensityToggle() {
                   className="absolute inset-0 rounded-pill border border-line bg-surface shadow-card"
                 />
               )}
-              <span className="relative z-10">{d}</span>
+              <span className="relative z-10">{d === 'comfortable' ? a.comfortable : a.compact}</span>
             </button>
           );
         })}
@@ -184,8 +254,8 @@ function DensityToggle() {
       {/* sample table — row heights tween with density */}
       <div className="mt-3 overflow-hidden rounded-md border border-line">
         <div className="flex h-8 items-center gap-3 border-b border-line bg-surface-2 px-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-3">
-          <span className="w-24">Customer</span>
-          <span>Plan</span>
+          <span className="w-24">{a.customer}</span>
+          <span>{a.plan}</span>
         </div>
         {rows.map((r) => (
           <motion.div
@@ -202,9 +272,7 @@ function DensityToggle() {
           </motion.div>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-ink-3">
-        Compact trims table rows 44→36px and card padding 20→14px across the app.
-      </p>
+      <p className="mt-2 text-[11px] text-ink-3">{a.densityHint}</p>
     </div>
   );
 }
@@ -213,20 +281,16 @@ function DensityToggle() {
 
 const INTERFACE_SWITCHES: ReadonlyArray<{
   key: 'reduceMotion' | 'liveIndicators' | 'weekStartsMonday';
-  title: string;
-  description: string;
-}> = [
-  { key: 'reduceMotion', title: 'Reduce motion', description: 'Minimises animations and live pulses app-wide.' },
-  { key: 'liveIndicators', title: 'Show live indicators', description: 'Pulsing dots on real-time tiles and feeds.' },
-  { key: 'weekStartsMonday', title: 'Week starts on Monday', description: 'Used by calendars and weekly reports.' },
-];
+}> = [{ key: 'reduceMotion' }, { key: 'liveIndicators' }, { key: 'weekStartsMonday' }];
 
 export default function AppearancePanel() {
   const prefs = usePrefs();
+  const { t } = useI18n();
+  const a = t.settings.appearance;
 
   return (
     <div className="flex flex-col gap-5">
-      <SectionCard title="Theme" description="Instantly re-themes the entire app — try it." index={0}>
+      <SectionCard title={a.themeTitle} description={a.themeDesc} index={0}>
         <div className="flex flex-wrap gap-4">
           {MODES.map((m, i) => (
             <ModeCard key={m.id} mode={m} index={i} />
@@ -234,25 +298,31 @@ export default function AppearancePanel() {
         </div>
       </SectionCard>
 
-      <SectionCard title="Density" description="How much data fits on a screen." index={1}>
+      <LanguageSection />
+
+      <SectionCard title={a.densityTitle} description={a.densityDesc} index={2}>
         <DensityToggle />
       </SectionCard>
 
-      <SectionCard title="Interface" description="Fine-tune how the app behaves." index={2}>
+      <SectionCard title={a.interfaceTitle} description={a.interfaceDesc} index={3}>
         <div className="flex flex-col divide-y divide-line">
-          {INTERFACE_SWITCHES.map((row) => (
-            <div key={row.key} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-              <div>
-                <div className="text-[13px] font-medium text-ink-1">{row.title}</div>
-                <div className="text-[12px] text-ink-3">{row.description}</div>
+          {INTERFACE_SWITCHES.map((row) => {
+            const title = a[row.key];
+            const description = a[`${row.key}Desc` as const];
+            return (
+              <div key={row.key} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                <div>
+                  <div className="text-[13px] font-medium text-ink-1">{title}</div>
+                  <div className="text-[12px] text-ink-3">{description}</div>
+                </div>
+                <Switch
+                  checked={prefs.iface[row.key]}
+                  onCheckedChange={(v) => setInterfacePref(row.key, v)}
+                  aria-label={title}
+                />
               </div>
-              <Switch
-                checked={prefs.iface[row.key]}
-                onCheckedChange={(v) => setInterfacePref(row.key, v)}
-                aria-label={row.title}
-              />
-            </div>
-          ))}
+            );
+          })}
         </div>
       </SectionCard>
     </div>

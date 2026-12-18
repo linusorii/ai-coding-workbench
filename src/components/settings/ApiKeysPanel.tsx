@@ -31,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { fmt, useI18n } from '@/lib/i18n';
 
 interface ApiKey {
   id: number;
@@ -59,6 +60,8 @@ let nextId = 4;
 
 /** API Keys tab — create / reveal / regenerate / revoke (settings.md §5). */
 export default function ApiKeysPanel() {
+  const { t } = useI18n();
+  const k = t.settings.apiKeys;
   const [keys, setKeys] = useState<ApiKey[]>(INITIAL_KEYS);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [flashId, setFlashId] = useState<number | null>(null);
@@ -98,10 +101,10 @@ export default function ApiKeysPanel() {
   const createKey = () => {
     const key: ApiKey = {
       id: nextId++,
-      name: newName.trim() || 'Untitled key',
+      name: newName.trim() || k.untitledKey,
       secret: randomSecret(),
-      created: 'Just now',
-      lastUsed: 'Never',
+      created: k.justNow,
+      lastUsed: k.never,
     };
     setKeys((ks) => [key, ...ks]);
     setCreatedKey(key);
@@ -115,7 +118,7 @@ export default function ApiKeysPanel() {
       /* clipboard unavailable — demo */
     }
     setCopied(true);
-    toast.success('API key copied to clipboard');
+    toast.success(k.copiedToast);
     window.clearTimeout(copyTimer.current);
     copyTimer.current = window.setTimeout(() => setCopied(false), 1500);
   };
@@ -126,17 +129,17 @@ export default function ApiKeysPanel() {
     setRegenTarget(null);
     setSpinningId(id);
     window.setTimeout(() => {
-      setKeys((ks) => ks.map((k) => (k.id === id ? { ...k, secret: randomSecret(), lastUsed: 'Never' } : k)));
+      setKeys((ks) => ks.map((item) => (item.id === id ? { ...item, secret: randomSecret(), lastUsed: k.never } : item)));
       setSpinningId(null);
       flashRow(id);
-      toast.success('Key regenerated — update your integrations');
+      toast.success(k.regeneratedToast);
     }, 400);
   };
 
   const revoke = () => {
     if (!revokeTarget) return;
-    setKeys((ks) => ks.filter((k) => k.id !== revokeTarget.id));
-    toast.success(`"${revokeTarget.name}" revoked`);
+    setKeys((ks) => ks.filter((item) => item.id !== revokeTarget.id));
+    toast.success(fmt(k.revokedToast, { name: revokeTarget.name }));
     setRevokeTarget(null);
   };
 
@@ -150,18 +153,16 @@ export default function ApiKeysPanel() {
 
   return (
     <div className="flex flex-col gap-5">
-      <SectionCard
-        title="API keys"
-        description="Programmatic access to the Vantage API. Keys are shown in full only once, at creation."
-        index={0}
-      >
+      <SectionCard title={k.title} description={k.desc} index={0}>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface-2 p-3">
           <div className="flex items-center gap-2.5 text-[12px] text-ink-2">
             <KeyRound size={15} className="shrink-0 text-brand" />
-            Authenticate with an <span className="font-mono text-[11px] text-ink-1">Authorization: Bearer</span> header.
+            {k.authBefore}
+            <span className="font-mono text-[11px] text-ink-1">{k.authCode}</span>
+            {k.authAfter}
           </div>
           <button type="button" onClick={() => setCreateOpen(true)} className={btnPrimary}>
-            <Plus size={15} /> Create key
+            <Plus size={15} /> {k.createKey}
           </button>
         </div>
 
@@ -169,65 +170,65 @@ export default function ApiKeysPanel() {
           <table className="w-full min-w-[560px] text-left">
             <thead>
               <tr className="border-b border-line bg-surface-2 text-[11px] font-medium uppercase tracking-[0.04em] text-ink-3">
-                <th className="px-3 py-2.5">Name</th>
-                <th className="px-3 py-2.5">Key</th>
-                <th className="px-3 py-2.5">Created</th>
-                <th className="px-3 py-2.5">Last used</th>
+                <th className="px-3 py-2.5">{k.colName}</th>
+                <th className="px-3 py-2.5">{k.colKey}</th>
+                <th className="px-3 py-2.5">{k.colCreated}</th>
+                <th className="px-3 py-2.5">{k.colLastUsed}</th>
                 <th className="w-10 px-3 py-2.5" />
               </tr>
             </thead>
             <tbody>
               <AnimatePresence initial={false}>
-                {keys.map((k) => (
+                {keys.map((item) => (
                   <motion.tr
-                    key={k.id}
+                    key={item.id}
                     layout
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     className={cn(
                       'border-b border-line text-[13px] text-ink-1 transition-colors duration-1000 last:border-b-0 hover:bg-surface-2',
-                      flashId === k.id && 'bg-[color-mix(in_srgb,var(--success)_14%,transparent)]',
+                      flashId === item.id && 'bg-[color-mix(in_srgb,var(--success)_14%,transparent)]',
                     )}
                   >
-                    <td className="px-3 py-2.5 font-medium">{k.name}</td>
+                    <td className="px-3 py-2.5 font-medium">{item.name}</td>
                     <td className="px-3 py-2.5">
                       <span className="flex items-center gap-1.5 font-mono text-[12px] text-ink-2">
-                        {revealed.has(k.id) ? k.secret : mask(k.secret)}
+                        {revealed.has(item.id) ? item.secret : mask(item.secret)}
                         <button
                           type="button"
-                          onClick={() => toggleReveal(k.id)}
-                          aria-label={revealed.has(k.id) ? 'Hide key' : 'Reveal key'}
+                          onClick={() => toggleReveal(item.id)}
+                          aria-label={revealed.has(item.id) ? k.hideKey : k.revealKey}
                           className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-surface-3 hover:text-ink-1"
                         >
-                          {revealed.has(k.id) ? <EyeOff size={13} /> : <Eye size={13} />}
+                          {revealed.has(item.id) ? <EyeOff size={13} /> : <Eye size={13} />}
                         </button>
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-[12px] text-ink-3">{k.created}</td>
-                    <td className="px-3 py-2.5 font-mono text-[12px] text-ink-3">{k.lastUsed}</td>
+                    <td className="px-3 py-2.5 text-[12px] text-ink-3">{item.created}</td>
+                    <td className="px-3 py-2.5 font-mono text-[12px] text-ink-3">{item.lastUsed}</td>
                     <td className="px-3 py-2.5">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <button
                             type="button"
-                            aria-label={`Actions for ${k.name}`}
+                            aria-label={fmt(k.actionsFor, { name: item.name })}
                             className="grid h-7 w-7 place-items-center rounded-md text-ink-3 transition-colors duration-150 hover:bg-surface-3 hover:text-ink-1"
                           >
                             <MoreHorizontal size={15} />
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-44">
-                          <DropdownMenuItem onSelect={() => setRegenTarget(k)}>
-                            <RefreshCw size={14} className={cn('mr-2', spinningId === k.id && 'animate-spin')} />
-                            Regenerate
+                          <DropdownMenuItem onSelect={() => setRegenTarget(item)}>
+                            <RefreshCw size={14} className={cn('mr-2', spinningId === item.id && 'animate-spin')} />
+                            {k.regenerate}
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            onSelect={() => setRevokeTarget(k)}
+                            onSelect={() => setRevokeTarget(item)}
                             className="text-danger focus:text-danger"
                           >
-                            <Trash2 size={14} className="mr-2" /> Revoke
+                            <Trash2 size={14} className="mr-2" /> {k.revoke}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -246,12 +247,12 @@ export default function ApiKeysPanel() {
           {createdKey ? (
             <>
               <DialogHeader>
-                <DialogTitle>Key created</DialogTitle>
-                <DialogDescription>Copy it now — you won't be able to see it again.</DialogDescription>
+                <DialogTitle>{k.keyCreated}</DialogTitle>
+                <DialogDescription>{k.copyNow}</DialogDescription>
               </DialogHeader>
               <div className="flex items-start gap-2 rounded-md border border-[color-mix(in_srgb,var(--warning)_40%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] p-3 text-[12px] text-ink-2">
                 <TriangleAlert size={15} className="mt-px shrink-0 text-warning" />
-                Store this somewhere safe. Vantage only displays a key once.
+                {k.storeSafe}
               </div>
               <div className="mt-3 flex items-center gap-2">
                 <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-line bg-surface-2 px-3 py-2.5 font-mono text-[12px] text-ink-1">
@@ -260,7 +261,7 @@ export default function ApiKeysPanel() {
                 <button
                   type="button"
                   onClick={() => copyKey(createdKey.secret)}
-                  aria-label="Copy API key"
+                  aria-label={k.copyAria}
                   className={btnSecondary + ' h-9 w-9 shrink-0 px-0'}
                 >
                   {copied ? <Check size={15} className="text-success" /> : <Copy size={15} />}
@@ -268,7 +269,7 @@ export default function ApiKeysPanel() {
               </div>
               <DialogFooter className="mt-4">
                 <button type="button" onClick={() => closeCreate(false)} className={btnPrimary}>
-                  Done
+                  {k.done}
                 </button>
               </DialogFooter>
             </>
@@ -280,16 +281,16 @@ export default function ApiKeysPanel() {
               }}
             >
               <DialogHeader>
-                <DialogTitle>Create API key</DialogTitle>
-                <DialogDescription>Name the key and choose its scopes.</DialogDescription>
+                <DialogTitle>{k.createTitle}</DialogTitle>
+                <DialogDescription>{k.createDesc}</DialogDescription>
               </DialogHeader>
               <div className="mt-4">
-                <FieldLabel>Key name</FieldLabel>
+                <FieldLabel>{k.keyName}</FieldLabel>
                 <input
                   autoFocus
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g. Warehouse sync"
+                  placeholder={k.keyNamePlaceholder}
                   className={inputCls}
                 />
               </div>
@@ -306,10 +307,10 @@ export default function ApiKeysPanel() {
               </div>
               <DialogFooter className="mt-5">
                 <button type="button" onClick={() => closeCreate(false)} className={btnSecondary}>
-                  Cancel
+                  {k.cancel}
                 </button>
                 <button type="submit" className={btnPrimary}>
-                  Create key
+                  {k.confirmCreate}
                 </button>
               </DialogFooter>
             </form>
@@ -321,14 +322,14 @@ export default function ApiKeysPanel() {
       <AlertDialog open={!!regenTarget} onOpenChange={(o) => !o && setRegenTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Regenerate "{regenTarget?.name}"?</AlertDialogTitle>
+            <AlertDialogTitle>{fmt(k.regenerateTitle, { name: regenTarget?.name ?? '' })}</AlertDialogTitle>
             <AlertDialogDescription>
-              The current key stops working immediately. Any integration using it will need the new key.
+              {k.regenerateDesc}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={regenerate}>Regenerate</AlertDialogAction>
+            <AlertDialogCancel>{k.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={regenerate}>{k.regenerate}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -337,18 +338,18 @@ export default function ApiKeysPanel() {
       <AlertDialog open={!!revokeTarget} onOpenChange={(o) => !o && setRevokeTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Revoke "{revokeTarget?.name}"?</AlertDialogTitle>
+            <AlertDialogTitle>{fmt(k.revokeTitle, { name: revokeTarget?.name ?? '' })}</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently disables the key. This action cannot be undone.
+              {k.revokeDesc}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{k.cancel}</AlertDialogCancel>
             <AlertDialogAction
               onClick={revoke}
               className="bg-destructive text-white hover:bg-destructive/90"
             >
-              Revoke key
+              {k.revokeKey}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

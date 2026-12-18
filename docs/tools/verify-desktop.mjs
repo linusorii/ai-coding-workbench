@@ -163,9 +163,15 @@ async function main() {
     });
     const desktopShortcut = join(process.env.USERPROFILE ?? '', 'Desktop', `${PRODUCT.name}.lnk`);
     const startMenuShortcut = join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${PRODUCT.name}.lnk`);
+    /* 个别机器上安装器返回后快捷方式落盘略滞后，等待最多 6 秒再判定 */
+    await waitFor(() => existsSync(desktopShortcut) && existsSync(startMenuShortcut), 6000, 200, '快捷方式创建').catch(() => {});
     assert('D-02b', `桌面与开始菜单快捷方式名为「${PRODUCT.name}」`,
       existsSync(desktopShortcut) && existsSync(startMenuShortcut),
-      { desktopShortcut: existsSync(desktopShortcut), startMenuShortcut: existsSync(startMenuShortcut) },
+      {
+        desktopShortcut: existsSync(desktopShortcut),
+        startMenuShortcut: existsSync(startMenuShortcut),
+        desktopLinks: existsSync(join(process.env.USERPROFILE ?? '', 'Desktop')) ? readdirSync(join(process.env.USERPROFILE ?? '', 'Desktop')).filter((n) => n.endsWith('.lnk')) : [],
+      },
     );
     launchExe = installedExe;
   } else if (EXE_ARG) {
@@ -348,17 +354,142 @@ async function main() {
 
   /* D-05f 主题切换同步窗口按钮配色；浅色截图 */
   await shot(`${PREFIX}-01-我的项目.png`);
-  await ev(`document.querySelector('button[aria-label="Switch to dark mode"]').click()`);
+  await ev(`document.querySelector('[data-theme-toggle]').click()`);
   await waitFor(() => ev(`document.documentElement.dataset.theme === 'dark'`), 5000, 100, '深色主题');
   await sleep(250);
   const darkInfo = await evJson(`window.promptdeskDesktop.info()`);
   await shot(`${PREFIX}-03-深色我的项目.png`);
-  await ev(`document.querySelector('button[aria-label="Switch to light mode"]').click()`);
+  await ev(`document.querySelector('[data-theme-toggle]').click()`);
   await waitFor(() => ev(`document.documentElement.dataset.theme === 'light'`), 5000, 100, '浅色主题');
   assert('D-05f', '页面主题切换后窗口按钮配色同步（深色 #141414/#f0f0f0）',
     darkInfo?.overlay?.color === '#141414' && darkInfo?.overlay?.symbolColor === '#f0f0f0',
     darkInfo,
   );
+
+  /* D-05g 设置从页面模版移出为一级独立菜单 */
+  await ev(`(() => { const b = [...document.querySelectorAll('[data-nav-group]')].find((x) => x.innerText.trim() === '页面模版'); b?.click(); return !!b; })()`);
+  await waitFor(() => ev(`[...document.querySelectorAll('[data-nav-group]')].find((x) => x.innerText.trim() === '页面模版')?.parentElement.querySelectorAll('a').length === 4`), 4000, 100, '页面模版展开 4 项');
+  const settingsNav = await evJson(`({
+    direct: (() => { const a = document.querySelector('[data-nav-direct="settings"]'); if (!a) return null; return { text: a.textContent.trim(), href: a.getAttribute('href'), svg: a.querySelectorAll('svg').length, topLevel: !a.closest('[data-nav-group]') }; })(),
+    demoSettingsLink: !!document.querySelector('[data-nav-group="demo"]')?.parentElement.querySelector('a[href="/settings"], a[href="/demo/settings"]'),
+    demoChildren: [...document.querySelectorAll('[data-nav-group="demo"]')].flatMap((b) => [...b.parentElement.querySelectorAll('a')].map((a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() }))),
+    groupLabels: [...document.querySelectorAll('[data-nav-group]')].map((b) => b.innerText.trim()),
+  })`);
+  assert('D-05g', '设置是独立一级菜单：页面模版下只有 4 项且无设置，一级入口无图标、无折叠箭头',
+    settingsNav.direct?.text === '设置' &&
+      settingsNav.direct?.href === '/settings' &&
+      settingsNav.direct?.svg === 0 &&
+      settingsNav.direct?.topLevel === true &&
+      settingsNav.demoSettingsLink === false &&
+      settingsNav.demoChildren.length === 4 &&
+      !settingsNav.demoChildren.some((item) => item.href === '/settings' || item.href === '/demo/settings'),
+    settingsNav,
+  );
+
+  /* D-05h 点击进入 /settings：面包屑只有设置；/demo/settings 重定向 */
+  await ev(`document.querySelector('[data-nav-direct="settings"]').click()`);
+  await waitFor(() => ev(`location.pathname === '/settings' && !!document.querySelector('[data-settings-page]')`), 12000, 150, '/settings 页面');
+  const settingsHead = await evJson(`({
+    path: location.pathname,
+    h1: document.querySelector('[data-settings-page] h1')?.textContent ?? null,
+    crumbs: [...document.querySelectorAll('nav[aria-label="面包屑"] > span')].map((s) => s.textContent.trim()),
+    tabs: [...document.querySelectorAll('[data-settings-tab]')].map((b) => ({ id: b.dataset.settingsTab, text: b.textContent.trim() })),
+    lang: document.documentElement.lang,
+    dataLang: document.documentElement.dataset.language,
+  })`);
+  assert('D-05h', '设置页为独立一级：面包屑只有「设置」，默认中文（zh-CN）',
+    settingsHead.path === '/settings' &&
+      settingsHead.h1 === '设置' &&
+      settingsHead.crumbs.length === 1 &&
+      settingsHead.crumbs[0] === '设置' &&
+      settingsHead.lang === 'zh-CN' &&
+      settingsHead.dataLang === 'zh' &&
+      settingsHead.tabs.length === 5,
+    settingsHead,
+  );
+
+  /* D-05i Appearance：Theme 下方 Language，仅中文 / English 两项，默认中文 */
+  await ev(`document.querySelector('[data-settings-tab="appearance"]').click()`);
+  await waitFor(() => ev(`!!document.querySelector('[data-language-section]')`), 6000, 120, 'Appearance 语言模块');
+  const langModule = await evJson(`({
+    titles: [...document.querySelectorAll('[data-settings-page] section h2')].map((h) => h.textContent.trim()),
+    options: [...document.querySelectorAll('[data-language-option]')].map((b) => ({ id: b.dataset.languageOption, pressed: b.getAttribute('aria-pressed'), text: b.innerText.trim() })),
+    stored: localStorage.getItem('vantage-language'),
+    lang: document.documentElement.lang,
+    dataLang: document.documentElement.dataset.language,
+  })`);
+  assert('D-05i', 'Language 紧接 Theme 下方，仅有中文 / English 两个选项，默认选中中文',
+    langModule.titles.length === 4 &&
+      langModule.titles[0] === '主题' &&
+      langModule.titles[1] === '语言' &&
+      langModule.titles[2] === '密度' &&
+      langModule.titles[3] === '界面' &&
+      langModule.options.length === 2 &&
+      langModule.options[0].id === 'zh' &&
+      langModule.options[0].pressed === 'true' &&
+      langModule.options[1].id === 'en' &&
+      langModule.options[1].pressed === 'false' &&
+      langModule.stored === null &&
+      langModule.lang === 'zh-CN',
+    { ...langModule, optionTexts: langModule.options.map((o) => o.text) },
+  );
+  await sleep(450);
+  await shot(`${PREFIX}-05-设置中文.png`);
+
+  /* D-05j 切英文：页面与导航即时切换，localStorage 持久化，刷新后保持 */
+  await ev(`document.querySelector('[data-language-option="en"]').click()`);
+  await waitFor(() => ev(`document.documentElement.lang === 'en' && document.querySelector('[data-settings-page] h1')?.textContent === 'Settings'`), 5000, 120, '切换英文');
+  const enState = await evJson(`({
+    lang: document.documentElement.lang,
+    dataLang: document.documentElement.dataset.language,
+    stored: localStorage.getItem('vantage-language'),
+    h1: document.querySelector('[data-settings-page] h1')?.textContent,
+    tabs: [...document.querySelectorAll('[data-settings-tab]')].map((b) => b.textContent.trim()),
+    titles: [...document.querySelectorAll('[data-settings-page] section h2')].map((h) => h.textContent.trim()),
+    optionPressed: [...document.querySelectorAll('[data-language-option]')].map((b) => ({ id: b.dataset.languageOption, pressed: b.getAttribute('aria-pressed') })),
+    navTexts: [...document.querySelectorAll('[data-app-sidebar]')].map((s) => s.innerText).join(' '),
+  })`);
+  await shot(`${PREFIX}-06-设置英文.png`);
+  assert('D-05j', '切英文后设置页 / 导航即时变英文并写入 vantage-language=en',
+    enState.lang === 'en' &&
+      enState.dataLang === 'en' &&
+      enState.stored === 'en' &&
+      enState.h1 === 'Settings' &&
+      enState.tabs.includes('Appearance') &&
+      enState.titles[0] === 'Theme' &&
+      enState.titles[1] === 'Language' &&
+      enState.optionPressed.find((o) => o.id === 'en')?.pressed === 'true' &&
+      enState.navTexts.includes('Settings') &&
+      enState.navTexts.includes('Page Templates'),
+    enState,
+  );
+
+  await send('Page.reload', { ignoreCache: true });
+  await waitFor(() => ev(`!!document.querySelector('[data-settings-page]') && document.documentElement.lang === 'en'`), 12000, 150, '刷新后保持英文');
+  await ev(`document.querySelector('[data-settings-tab="appearance"]').click()`);
+  await waitFor(() => ev(`!!document.querySelector('[data-language-section]')`), 6000, 120, '刷新后 Appearance');
+  const persisted = await evJson(`({
+    h1: document.querySelector('[data-settings-page] h1')?.textContent,
+    stored: localStorage.getItem('vantage-language'),
+    selected: document.querySelector('[data-language-option="en"]')?.getAttribute('aria-pressed'),
+    titles: [...document.querySelectorAll('[data-settings-page] section h2')].map((h) => h.textContent.trim()),
+  })`);
+  assert('D-05k', '刷新后保持英文：标题 Settings、Language 选中 English、localStorage 仍为 en',
+    persisted.h1 === 'Settings' && persisted.stored === 'en' && persisted.selected === 'true' && persisted.titles[1] === 'Language',
+    persisted,
+  );
+
+  /* 切回中文并检查 /demo/settings 重定向 */
+  await ev(`document.querySelector('[data-language-option="zh"]').click()`);
+  await waitFor(() => ev(`document.documentElement.lang === 'zh-CN' && document.querySelector('[data-settings-page] h1')?.textContent === '设置'`), 5000, 120, '切回中文');
+  const backZh = await evJson(`({ stored: localStorage.getItem('vantage-language'), selected: document.querySelector('[data-language-option="zh"]')?.getAttribute('aria-pressed'), titles: [...document.querySelectorAll('[data-settings-page] section h2')].map((h) => h.textContent.trim()) })`);
+  assert('D-05l', '切回中文后恢复中文标题与模块顺序，localStorage 写 zh', backZh.stored === 'zh' && backZh.selected === 'true' && backZh.titles[1] === '语言', backZh);
+
+  await ev(`location.href = '/demo/settings'`);
+  await sleep(1200);
+  await waitFor(() => ev(`location.pathname === '/settings' && !!document.querySelector('[data-settings-page]')`), 15000, 200, '/demo/settings 重定向');
+  const redirectState = await evJson(`({ path: location.pathname, h1: document.querySelector('[data-settings-page] h1')?.textContent, lang: document.documentElement.lang })`);
+  assert('D-05m', '旧地址 /demo/settings 重定向到 /settings，语言保持中文', redirectState.path === '/settings' && redirectState.h1 === '设置' && redirectState.lang === 'zh-CN', redirectState);
 
   /* D-06 进入 /data 数据与备份页（客户端信息为桌面形态） */
   await ev(`(() => { const link = [...document.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/data'); if (!link) return false; link.click(); return true; })()`);

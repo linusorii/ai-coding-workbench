@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /**
@@ -9,13 +10,15 @@ import { cn } from '@/lib/utils';
  */
 export default function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, toggle } = useTheme();
+  const { t } = useI18n();
   const dark = resolvedTheme === 'dark';
 
   return (
     <button
       type="button"
+      data-theme-toggle
       onClick={toggle}
-      aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={dark ? t.theme.switchLight : t.theme.switchDark}
       className={cn(
         'relative grid h-9 w-9 place-items-center rounded-md border border-line bg-surface text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink-1',
         className,

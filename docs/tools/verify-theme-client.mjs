@@ -427,10 +427,10 @@ try {
   const oldHitsLight = await scanOld();
 
   /* 主题切换按钮（浅 → 深 → 浅） */
-  await click('button[aria-label="Switch to dark mode"]');
+  await click('[data-theme-toggle]');
   await waitFor(() => ev(`document.documentElement.classList.contains('dark') && document.documentElement.dataset.theme === 'dark'`), 4000, 100, '切换深色');
   const toggledDark = await evJson(`({ isDark: document.documentElement.classList.contains('dark'), dataTheme: document.documentElement.dataset.theme, stored: localStorage.getItem('vantage-theme') })`);
-  await click('button[aria-label="Switch to light mode"]');
+  await click('[data-theme-toggle]');
   await waitFor(() => ev(`!document.documentElement.classList.contains('dark') && document.documentElement.dataset.theme === 'light'`), 4000, 100, '切换浅色');
   assert(
     'T-03d',

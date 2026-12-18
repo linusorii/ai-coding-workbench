@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T12:36:59.609Z",
+  "startedAt": "2026-12-18T13:20:50.981Z",
   "assertions": [
     {
       "id": "T-03c",
@@ -371,7 +371,7 @@
       "name": "/data 展示客户端版本、端口、数据文件与备份目录（来自 client:hello）",
       "pass": true,
       "detail": {
-        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.4.0\n版本\n0.4.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-U1E5bv\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-U1E5bv\\home\\data\\backups\n启动时间\n2026-12-18 04:36\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-U1E5bv\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
+        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.5.0\n版本\n0.5.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-SLOfqw\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-SLOfqw\\home\\data\\backups\n启动时间\n2026-12-18 05:20\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-SLOfqw\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
       }
     },
     {
@@ -523,7 +523,7 @@
   ],
   "fatal": null,
   "finalUrl": "http://127.0.0.1:42733/data",
-  "finishedAt": "2026-12-18T12:37:10.719Z",
+  "finishedAt": "2026-12-18T13:21:02.091Z",
   "summary": {
     "total": 45,
     "passed": 45,

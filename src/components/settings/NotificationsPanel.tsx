@@ -7,10 +7,10 @@ import { EXPO } from '@/components/settings/bits';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n';
 
 type Channel = 'email' | 'push' | 'slack';
 const CHANNELS: readonly Channel[] = ['email', 'push', 'slack'];
-const CHANNEL_LABEL: Record<Channel, string> = { email: 'Email', push: 'Push', slack: 'Slack' };
 
 interface Row {
   id: string;
@@ -20,15 +20,6 @@ interface Row {
   locked?: boolean;
   badge?: string;
 }
-
-const ROWS: readonly Row[] = [
-  { id: 'product', icon: Megaphone, title: 'Product updates', description: 'New features and improvements, roughly monthly.' },
-  { id: 'digest', icon: Mail, title: 'Weekly digest', description: 'A summary of your workspace metrics every Monday.' },
-  { id: 'mentions', icon: AtSign, title: 'Mentions & comments', description: 'When a teammate mentions you or comments on your reports.' },
-  { id: 'security', icon: ShieldAlert, title: 'Security alerts', description: 'Sign-ins from new devices and key changes.', locked: true },
-  { id: 'usage', icon: Gauge, title: 'Usage limit warnings', description: 'Heads-up at 80% and 95% of plan limits.' },
-  { id: 'customers', icon: UserPlus, title: 'New customer alerts', description: 'Real-time ping when a customer signs up.', badge: 'Real-time' },
-];
 
 interface RowState {
   enabled: boolean;
@@ -44,11 +35,26 @@ const INITIAL: Record<string, RowState> = {
   customers: { enabled: false, channels: { email: false, push: true, slack: true } },
 };
 
-const saved = () => toast.success('Preference saved', { duration: 1500 });
-
 /** Notifications tab — toggle rows with per-row channel chips (settings.md §4). */
 export default function NotificationsPanel() {
+  const { t } = useI18n();
+  const n = t.settings.notifications;
   const [state, setState] = useState(INITIAL);
+
+  const CHANNEL_LABEL: Record<Channel, string> = {
+    email: n.channelEmail,
+    push: n.channelPush,
+    slack: n.channelSlack,
+  };
+  const ROWS: readonly Row[] = [
+    { id: 'product', icon: Megaphone, title: n.productTitle, description: n.productDesc },
+    { id: 'digest', icon: Mail, title: n.digestTitle, description: n.digestDesc },
+    { id: 'mentions', icon: AtSign, title: n.mentionsTitle, description: n.mentionsDesc },
+    { id: 'security', icon: ShieldAlert, title: n.securityTitle, description: n.securityDesc, locked: true },
+    { id: 'usage', icon: Gauge, title: n.usageTitle, description: n.usageDesc },
+    { id: 'customers', icon: UserPlus, title: n.customersTitle, description: n.customersDesc, badge: n.badgeRealtime },
+  ];
+  const saved = () => toast.success(n.saved, { duration: 1500 });
 
   const toggleRow = (id: string, enabled: boolean) => {
     setState((s) => ({ ...s, [id]: { ...s[id], enabled } }));
@@ -64,7 +70,7 @@ export default function NotificationsPanel() {
   };
 
   return (
-    <SectionCard title="Notifications" description="Choose what Acme Inc. hears about, and where." index={0}>
+    <SectionCard title={n.title} description={n.desc} index={0}>
       <div className="flex flex-col divide-y divide-line">
         {ROWS.map((row, i) => {
           const st = state[row.id];
@@ -109,7 +115,7 @@ export default function NotificationsPanel() {
                     <TooltipTrigger asChild>
                       <div className="cursor-not-allowed">{rowBody}</div>
                     </TooltipTrigger>
-                    <TooltipContent side="left">Required</TooltipContent>
+                    <TooltipContent side="left">{n.required}</TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
               ) : (

@@ -1104,7 +1104,7 @@ try {
   await setViewport(1600, 900);
   await reloadAndWait();
   // 深色模式
-  await click('button[aria-label="Switch to dark mode"]');
+  await click('[data-theme-toggle]');
   await sleep(450);
   const dark = await evJson(`(() => {
     const content = document.querySelector('[data-app-content]');
@@ -1112,7 +1112,7 @@ try {
     return { isDark: document.documentElement.classList.contains('dark'), contentBg: getComputedStyle(content).backgroundColor, sidebarBg: getComputedStyle(sidebar).backgroundColor, contentBorder: getComputedStyle(content).borderTopColor };
   })()`);
   await shot('验收-07-深色模式.png');
-  await click('button[aria-label="Switch to light mode"]');
+  await click('[data-theme-toggle]');
   await sleep(450);
   const lightBg = await evJson(`getComputedStyle(document.querySelector('[data-app-content]')).backgroundColor`);
   assert('T6.7', '深色模式下地面/侧栏/内容卡片使用 openfilm 深色令牌（panel / raised），浅色内容卡仍为 raised', (

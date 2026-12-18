@@ -8,11 +8,11 @@
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.4.0） | 当前状态 |
+| 系统 | 安装包（v0.5.0） | 当前状态 |
 |---|---|---|
-| Windows x64 | `release/AI编程工作栈-Setup-0.4.0-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载**；安装后为 `AI编程工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
-| Linux x64 | `release/AI编程工作栈-0.4.0-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
-| macOS（Apple 芯片 / Intel） | `AI编程工作栈-0.4.0-arm64.dmg` / `AI编程工作栈-0.4.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
+| Windows x64 | `release/AI编程工作栈-Setup-0.5.0-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载**；安装后为 `AI编程工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
+| Linux x64 | `release/AI编程工作栈-0.5.0-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
+| macOS（Apple 芯片 / Intel） | `AI编程工作栈-0.5.0-arm64.dmg` / `AI编程工作栈-0.5.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
   之后从开始菜单或桌面图标启动的是独立桌面窗口，不再打开浏览器。
@@ -167,7 +167,14 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
-- **2026-12-18 UI 精修与品牌改名（v0.4.0）**：
+- **2026-12-18 设置独立一级菜单与语言模块（v0.5.0）**：
+  - 「设置」从「页面模版」移出成为一级独立菜单（`/settings`，旧地址 `/demo/settings` 重定向），页面模版只剩 4 个模板页；面包屑只有「设置」；
+  - Appearance 中 Theme 下方新增 Language 模块，仅中文 / English 两项，默认中文（`<html lang="zh-CN">`、未写存储也是中文）；切换即时生效并持久化到 `localStorage['vantage-language']`，刷新保持；
+  - 设置页 5 个标签页与全部面板、侧栏导航、面包屑、顶栏动作随语言切换（业务页固定中文暂未逐句英文化，见验收文档边界）；
+  - `verify-desktop.mjs` 源码 22/22、安装包 26/26；回归 `verify-client` 19/19、`verify-theme-client` 45/45、`verify-project-detail` 52/52；
+  - 产物：`release/AI编程工作栈-Setup-0.5.0-x64.exe`（116.5 MB，sha256 7975c3cb…f210b0）、`release/AI编程工作栈-0.5.0-amd64.deb`（120.6 MB，sha256 9ea4af71…6b9970）；
+  - 证据：`docs/验收/验收结果-2026-12-18-设置与语言-*.json`、`设置-05/06-*.png`、`docs/验收/2026-12-18-设置独立菜单与语言切换-验收文档.md`。
+- **2026-12-18 UI 精修与品牌改名（v0.4.0，历史）**：
   - 产品名统一为「AI编程工作栈」，副标题「AI创作资源管理」；窗口改为 OpenFilm 同款自绘顶栏（36px、只显示产品名、与内容区无间距、系统按钮按主题着色），侧栏、登录页、后台与安装包 / 快捷方式 / PE ProductName 全部对齐；
   - 侧栏：宽度 185/48（原 264/68），去掉一级分组图标与选中项左侧青绿竖条；顶级「工作区」标题移除；二级菜单「AI编程项目」、一级「页面模版」；
   - 顶栏收起按钮改为 shadcn `Button ghost icon-sm` + `PanelLeft`；面包屑去掉租户名，`AI项目 › AI编程项目`（详情页多一级 `项目详情`），可点击、悬停提亮；

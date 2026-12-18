@@ -7,6 +7,8 @@ import { LOCAL_MODE } from '@/local-mode';
 import { NotebooksBar } from '@/components/prompts/NotebooksBar';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useI18n } from '@/lib/i18n';
+import type { Messages } from '@/lib/i18n';
 
 /**
  * 顶栏：面包屑 + 全局动作。
@@ -20,42 +22,42 @@ interface Crumb {
   to?: string;
 }
 
-function crumbsFor(pathname: string): Crumb[] {
+function crumbsFor(pathname: string, t: Messages): Crumb[] {
   if (pathname.startsWith('/projects/')) {
     return [
-      { label: 'AI项目', to: '/projects' },
-      { label: 'AI编程项目', to: '/projects' },
-      { label: '项目详情' },
+      { label: t.nav.ai, to: '/projects' },
+      { label: t.nav.aiProjects, to: '/projects' },
+      { label: t.crumbs.projectDetail },
     ];
   }
   if (pathname.startsWith('/projects')) {
     return [
-      { label: 'AI项目', to: '/projects' },
-      { label: 'AI编程项目', to: '/projects' },
+      { label: t.nav.ai, to: '/projects' },
+      { label: t.nav.aiProjects, to: '/projects' },
     ];
   }
   if (pathname.startsWith('/data')) {
-    return [{ label: '本机', to: '/data' }, { label: '数据与备份' }];
+    return [{ label: t.nav.local, to: '/data' }, { label: t.nav.dataBackup }];
   }
   if (pathname.startsWith('/import')) {
-    return [{ label: '本机', to: '/data' }, { label: '从云端导入数据' }];
+    return [{ label: t.nav.local, to: '/data' }, { label: t.crumbs.importCloud }];
+  }
+  if (pathname.startsWith('/settings')) {
+    return [{ label: t.nav.settings }];
   }
   if (pathname.startsWith('/demo/overview')) {
-    return [{ label: '页面模版', to: '/demo/overview' }, { label: '运营概览' }];
+    return [{ label: t.nav.templates, to: '/demo/overview' }, { label: t.nav.overview }];
   }
   if (pathname.startsWith('/demo/analytics')) {
-    return [{ label: '页面模版', to: '/demo/overview' }, { label: '分析' }];
+    return [{ label: t.nav.templates, to: '/demo/overview' }, { label: t.nav.analytics }];
   }
   if (pathname.startsWith('/demo/reports')) {
-    return [{ label: '页面模版', to: '/demo/overview' }, { label: '报表' }];
+    return [{ label: t.nav.templates, to: '/demo/overview' }, { label: t.nav.reports }];
   }
   if (pathname.startsWith('/demo/customers')) {
-    return [{ label: '页面模版', to: '/demo/overview' }, { label: '客户' }];
+    return [{ label: t.nav.templates, to: '/demo/overview' }, { label: t.nav.customers }];
   }
-  if (pathname.startsWith('/demo/settings')) {
-    return [{ label: '页面模版', to: '/demo/overview' }, { label: '设置' }];
-  }
-  return [{ label: '工作区' }];
+  return [{ label: t.crumbs.workspace }];
 }
 
 export default function Topbar({
@@ -70,7 +72,8 @@ export default function Topbar({
   const location = useLocation();
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
-  const crumbs = crumbsFor(location.pathname);
+  const { t } = useI18n();
+  const crumbs = crumbsFor(location.pathname, t);
   const [globalOpen, setGlobalOpen] = useState(false);
   const [notebookEditing, setNotebookEditing] = useState(false);
 
@@ -83,7 +86,7 @@ export default function Topbar({
       <button
         type="button"
         onClick={onMenu}
-        aria-label="打开菜单"
+        aria-label={t.topbar.openMenu}
         className="grid h-8 w-8 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-hover hover:text-ink-1 md:hidden"
       >
         <Menu size={16} />
@@ -92,14 +95,14 @@ export default function Topbar({
         variant="ghost"
         size="icon-sm"
         onClick={onToggleCollapse}
-        aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
-        title={collapsed ? '展开侧边栏' : '收起侧边栏'}
+        aria-label={collapsed ? t.topbar.expandSidebar : t.topbar.collapseSidebar}
+        title={collapsed ? t.topbar.expandSidebar : t.topbar.collapseSidebar}
         className="hidden shrink-0 text-ink-3 md:inline-flex"
       >
         <PanelLeft size={16} />
       </Button>
 
-      <nav className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2" aria-label="面包屑">
+      <nav className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2" aria-label={t.topbar.breadcrumb}>
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;
           return (
@@ -131,12 +134,12 @@ export default function Topbar({
           <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label="全局记事本"
-              title="全局记事本"
+              aria-label={t.topbar.globalNotes}
+              title={t.topbar.globalNotes}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 data-[state=open]:border-brand data-[state=open]:text-ink-1"
             >
               <NotebookPen size={13} />
-              <span className="hidden sm:inline">全局记事本</span>
+              <span className="hidden sm:inline">{t.topbar.globalNotes}</span>
             </button>
           </PopoverTrigger>
           <PopoverContent
@@ -163,7 +166,7 @@ export default function Topbar({
             className="hidden h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 sm:inline-flex"
           >
             {LOCAL_MODE ? <Database size={13} /> : <ShieldCheck size={13} />}
-            {LOCAL_MODE ? '数据与备份' : '平台总后台'}
+            {LOCAL_MODE ? t.topbar.dataBackup : t.topbar.admin}
           </button>
         ) : null}
         <ThemeToggle />

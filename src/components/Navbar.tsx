@@ -27,6 +27,8 @@ import {
 import { useAuth } from '@/cloud/auth';
 import { errorText, getClientBridge } from '@/lib/native';
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from '@/lib/product';
+import { useI18n } from '@/lib/i18n';
+import type { Messages } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /**
@@ -39,15 +41,17 @@ import { cn } from '@/lib/utils';
 export const SIDEBAR_WIDTH = 185;
 export const SIDEBAR_RAIL = 48;
 
+type NavLabelKey = keyof Messages['nav'];
+
 interface NavChild {
   to: string;
-  label: string;
+  labelKey: NavLabelKey;
   icon: typeof FolderKanban;
 }
 
 interface NavGroup {
   key: string;
-  label: string;
+  labelKey: NavLabelKey;
   children: NavChild[];
   defaultOpen?: boolean;
 }
@@ -55,33 +59,35 @@ interface NavGroup {
 const GROUPS: NavGroup[] = [
   {
     key: 'ai',
-    label: 'AI项目',
+    labelKey: 'ai',
     defaultOpen: true,
-    children: [{ to: '/projects', label: 'AI编程项目', icon: FolderKanban }],
+    children: [{ to: '/projects', labelKey: 'aiProjects', icon: FolderKanban }],
   },
   // 本地客户端：统一在工作台里管理数据与备份（旧的 /admin 数据总览入口重定向到 /data）
   ...(LOCAL_MODE
     ? [
         {
           key: 'client',
-          label: '本机',
+          labelKey: 'local',
           defaultOpen: true,
-          children: [{ to: '/data', label: '数据与备份', icon: Database }],
+          children: [{ to: '/data', labelKey: 'dataBackup', icon: Database }],
         } satisfies NavGroup,
       ]
     : []),
   {
     key: 'demo',
-    label: '页面模版',
+    labelKey: 'templates',
     children: [
-      { to: '/demo/overview', label: '运营概览', icon: LayoutDashboard },
-      { to: '/demo/analytics', label: '分析', icon: BarChart3 },
-      { to: '/demo/reports', label: '报表', icon: FileBarChart2 },
-      { to: '/demo/customers', label: '客户', icon: Users },
-      { to: '/demo/settings', label: '设置', icon: Settings },
+      { to: '/demo/overview', labelKey: 'overview', icon: LayoutDashboard },
+      { to: '/demo/analytics', labelKey: 'analytics', icon: BarChart3 },
+      { to: '/demo/reports', labelKey: 'reports', icon: FileBarChart2 },
+      { to: '/demo/customers', labelKey: 'customers', icon: Users },
     ],
   },
 ];
+
+/** 一级独立入口（不属于任何分组，直接进页面）：设置 */
+const DIRECT_LINKS: NavChild[] = [{ to: '/settings', labelKey: 'settings', icon: Settings }];
 
 const OPEN_KEY = 'promptdesk-nav-groups';
 
@@ -111,6 +117,7 @@ function SidebarBody({
   const location = useLocation();
   const navigate = useNavigate();
   const { profile, session, isAdmin, signOut } = useAuth();
+  const { t } = useI18n();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => readOpen());
 
   const isOpen = (group: NavGroup): boolean => openGroups[group.key] ?? Boolean(group.defaultOpen);
@@ -148,17 +155,19 @@ function SidebarBody({
       <nav className={cn('flex-1 overflow-y-auto py-3', collapsed ? 'px-2' : 'px-3')}>
         {collapsed ? (
           <ul className="flex flex-col items-center gap-1">
-            {GROUPS.flatMap((group) => group.children).map((child) => {
+            {[...GROUPS.flatMap((group) => group.children), ...DIRECT_LINKS].map((child) => {
               const Icon = child.icon;
+              const label = t.nav[child.labelKey];
               const childActive = location.pathname.startsWith(child.to);
               return (
                 <li key={child.to} className="w-full">
                   <NavLink
                     to={child.to}
                     onClick={onNavigate}
-                    title={child.label}
-                    aria-label={child.label}
+                    title={label}
+                    aria-label={label}
                     data-nav-active={childActive ? 'true' : undefined}
+                    data-nav-direct={child.to === '/settings' ? 'settings' : undefined}
                     className={cn(
                       'flex h-9 w-full items-center justify-center rounded-md transition-colors',
                       childActive
@@ -189,7 +198,7 @@ function SidebarBody({
                     )}
                     aria-expanded={open}
                   >
-                    <span className="flex-1 truncate text-left">{group.label}</span>
+                    <span className="flex-1 truncate text-left">{t.nav[group.labelKey]}</span>
                     <svg
                       width="12"
                       height="12"
@@ -227,7 +236,7 @@ function SidebarBody({
                                 )}
                               >
                                 <ChildIcon size={15} className={cn('shrink-0', childActive ? 'opacity-90' : 'opacity-70')} />
-                                <span className="truncate">{child.label}</span>
+                                <span className="truncate">{t.nav[child.labelKey]}</span>
                               </NavLink>
                             </li>
                           );
@@ -235,6 +244,27 @@ function SidebarBody({
                       </motion.ul>
                     ) : null}
                   </AnimatePresence>
+                </li>
+              );
+            })}
+            {DIRECT_LINKS.map((item) => {
+              const directActive = location.pathname.startsWith(item.to);
+              return (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    onClick={onNavigate}
+                    data-nav-direct={item.to === '/settings' ? 'settings' : undefined}
+                    data-nav-active={directActive ? 'true' : undefined}
+                    className={cn(
+                      'flex h-9 w-full items-center rounded-md px-3 text-[13.5px] font-medium transition-colors',
+                      directActive
+                        ? 'bg-selected text-ink-1'
+                        : 'text-ink-2 hover:bg-hover hover:text-ink-1',
+                    )}
+                  >
+                    <span className="truncate">{t.nav[item.labelKey]}</span>
+                  </NavLink>
                 </li>
               );
             })}

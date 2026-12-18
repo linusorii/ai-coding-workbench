@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useI18n } from '@/lib/i18n';
 
 const TIMEZONES = [
   { value: 'pt', label: '(UTC−08:00) Pacific Time' },
@@ -22,6 +23,8 @@ const TIMEZONES = [
 
 /** General tab — workspace + profile cards + danger zone (settings.md §2, §7). */
 export default function GeneralPanel() {
+  const { t } = useI18n();
+  const g = t.settings.general;
   const [savedWs, setSavedWs] = useState({ name: 'Acme Inc.', slug: 'acme.vantage.app' });
   const [ws, setWs] = useState(savedWs);
   const wsDirty = ws.name !== savedWs.name || ws.slug !== savedWs.slug;
@@ -33,7 +36,7 @@ export default function GeneralPanel() {
 
   return (
     <div className="flex flex-col gap-5">
-      <SectionCard title="Workspace" description="How your team sees this workspace across Vantage." index={0}>
+      <SectionCard title={g.workspaceTitle} description={g.workspaceDesc} index={0}>
         <div className="flex items-start gap-4">
           <img
             src="/logo.svg"
@@ -42,7 +45,7 @@ export default function GeneralPanel() {
           />
           <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
             <label className="block">
-              <FieldLabel>Workspace name</FieldLabel>
+              <FieldLabel>{g.workspaceName}</FieldLabel>
               <input
                 value={ws.name}
                 onChange={(e) => setWs((s) => ({ ...s, name: e.target.value }))}
@@ -50,7 +53,7 @@ export default function GeneralPanel() {
               />
             </label>
             <label className="block">
-              <FieldLabel>Slug</FieldLabel>
+              <FieldLabel>{g.slug}</FieldLabel>
               <input
                 value={ws.slug}
                 onChange={(e) => setWs((s) => ({ ...s, slug: e.target.value }))}
@@ -65,33 +68,33 @@ export default function GeneralPanel() {
             disabled={!wsDirty}
             onClick={() => {
               setSavedWs(ws);
-              toast.success('Workspace updated');
+              toast.success(g.workspaceUpdated);
             }}
             className={btnPrimary}
           >
-            Save changes
+            {g.save}
           </button>
         </div>
       </SectionCard>
 
-      <SectionCard title="Profile" description="Your personal details inside the Acme Inc. workspace." index={1}>
+      <SectionCard title={g.profileTitle} description={g.profileDesc} index={1}>
         <div className="flex items-start gap-4">
           <button
             type="button"
-            onClick={() => toast('Avatar upload is disabled in this demo')}
+            onClick={() => toast(g.avatarToast)}
             className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-full"
-            aria-label="Change avatar"
+            aria-label={g.avatarChange}
           >
             <span className="v-brand-gradient grid h-full w-full place-items-center text-[16px] font-semibold text-[#04241c]">
               AR
             </span>
             <span className="absolute inset-0 grid place-items-center bg-black/55 text-[11px] font-semibold text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-              Change
+              {g.avatarChange}
             </span>
           </button>
           <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
             <label className="block">
-              <FieldLabel>Full name</FieldLabel>
+              <FieldLabel>{g.fullName}</FieldLabel>
               <input
                 value={profile.name}
                 onChange={(e) => setProfile((s) => ({ ...s, name: e.target.value }))}
@@ -99,7 +102,7 @@ export default function GeneralPanel() {
               />
             </label>
             <label className="block">
-              <FieldLabel>Email</FieldLabel>
+              <FieldLabel>{g.email}</FieldLabel>
               <input
                 type="email"
                 value={profile.email}
@@ -108,10 +111,10 @@ export default function GeneralPanel() {
               />
             </label>
             <div className="sm:col-span-2">
-              <FieldLabel>Timezone</FieldLabel>
+              <FieldLabel>{g.timezone}</FieldLabel>
               <Select value={profile.tz} onValueChange={(v) => setProfile((s) => ({ ...s, tz: v }))}>
                 <SelectTrigger className="w-full border-line bg-surface-2 text-[13px] text-ink-1">
-                  <SelectValue placeholder="Select timezone" />
+                  <SelectValue placeholder={g.timezonePlaceholder} />
                 </SelectTrigger>
                 <SelectContent>
                   {TIMEZONES.map((tz) => (
@@ -130,11 +133,11 @@ export default function GeneralPanel() {
             disabled={!profileDirty}
             onClick={() => {
               setSavedProfile(profile);
-              toast.success('Profile updated');
+              toast.success(g.profileUpdated);
             }}
             className={btnPrimary}
           >
-            Save changes
+            {g.save}
           </button>
         </div>
       </SectionCard>

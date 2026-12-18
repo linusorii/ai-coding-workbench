@@ -114,13 +114,13 @@ export default function App() {
         <Route path="demo/analytics" element={<Analytics />} />
         <Route path="demo/reports" element={<Reports />} />
         <Route path="demo/customers" element={<Customers />} />
-        <Route path="demo/settings" element={<Settings />} />
+        <Route path="settings" element={<Settings />} />
 
         <Route path="overview" element={<Navigate to="/demo/overview" replace />} />
         <Route path="analytics" element={<Navigate to="/demo/analytics" replace />} />
         <Route path="reports" element={<Navigate to="/demo/reports" replace />} />
         <Route path="customers" element={<Navigate to="/demo/customers" replace />} />
-        <Route path="settings" element={<Navigate to="/demo/settings" replace />} />
+        <Route path="demo/settings" element={<Navigate to="/settings" replace />} />
 
         <Route path="*" element={<NotFound />} />
       </Route>

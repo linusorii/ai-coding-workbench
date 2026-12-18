@@ -11,12 +11,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { EXPO, btnDestructive, btnSecondary, inputCls } from '@/components/settings/bits';
+import { useI18n } from '@/lib/i18n';
 
 /**
  * Danger zone — delete workspace behind a typed-confirm dialog (settings.md §7).
  * Demo only: confirm just fires a toast.
  */
 export default function DangerZone({ index = 0 }: { index?: number }) {
+  const { t } = useI18n();
+  const g = t.settings.general;
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [shake, setShake] = useState(0);
@@ -32,7 +35,7 @@ export default function DangerZone({ index = 0 }: { index?: number }) {
       setShake((s) => s + 1);
       return;
     }
-    toast('This is a demo — nothing was deleted');
+    toast(g.dangerDemoToast);
     close(false);
   };
 
@@ -49,24 +52,25 @@ export default function DangerZone({ index = 0 }: { index?: number }) {
             <TriangleAlert size={16} />
           </span>
           <div>
-            <h2 className="text-[16px] font-semibold leading-6 tracking-[-0.01em] text-ink-1">Delete workspace</h2>
+            <h2 className="text-[16px] font-semibold leading-6 tracking-[-0.01em] text-ink-1">{g.dangerTitle}</h2>
             <p className="mt-0.5 max-w-md text-[12px] leading-4 text-ink-2">
-              Permanently removes Acme Inc., all reports, customers and API keys. This cannot be undone.
+              {g.dangerDesc}
             </p>
           </div>
         </div>
         <button type="button" onClick={() => setOpen(true)} className={btnDestructive}>
-          Delete Acme Inc.
+          {g.dangerButton}
         </button>
       </div>
 
       <Dialog open={open} onOpenChange={close}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete Acme Inc.?</DialogTitle>
+            <DialogTitle>{g.dangerDialogTitle}</DialogTitle>
             <DialogDescription>
-              This permanently deletes the workspace and all of its data. Type{' '}
-              <span className="font-mono font-semibold text-ink-1">ACME</span> to confirm.
+              {g.dangerDialogPrefix}
+              <span className="font-mono font-semibold text-ink-1">ACME</span>
+              {g.dangerDialogSuffix}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -84,17 +88,17 @@ export default function DangerZone({ index = 0 }: { index?: number }) {
                 autoFocus
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                placeholder="Type ACME"
-                aria-label="Type ACME to confirm deletion"
+                placeholder={g.dangerPlaceholder}
+                aria-label={g.dangerInputAria}
                 className={inputCls + ' font-mono'}
               />
             </motion.div>
             <DialogFooter className="mt-4">
               <button type="button" onClick={() => close(false)} className={btnSecondary}>
-                Cancel
+                {g.cancel}
               </button>
               <button type="submit" disabled={!matches} className={btnDestructive}>
-                Delete workspace
+                {g.dangerConfirm}
               </button>
             </DialogFooter>
           </form>

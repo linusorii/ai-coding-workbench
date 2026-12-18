@@ -9,15 +9,17 @@ import ApiKeysPanel from '@/components/settings/ApiKeysPanel';
 import BillingPanel from '@/components/settings/BillingPanel';
 import { EXPO } from '@/components/settings/bits';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n';
+import type { Messages } from '@/lib/i18n';
 
 type TabId = 'general' | 'appearance' | 'notifications' | 'api-keys' | 'billing';
 
-const TABS: ReadonlyArray<{ id: TabId; label: string; icon: typeof Bell }> = [
-  { id: 'general', label: 'General', icon: SlidersHorizontal },
-  { id: 'appearance', label: 'Appearance', icon: Palette },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'api-keys', label: 'API Keys', icon: KeyRound },
-  { id: 'billing', label: 'Billing', icon: CreditCard },
+const TABS: ReadonlyArray<{ id: TabId; labelKey: keyof Messages['settings']['tabs']; icon: typeof Bell }> = [
+  { id: 'general', labelKey: 'general', icon: SlidersHorizontal },
+  { id: 'appearance', labelKey: 'appearance', icon: Palette },
+  { id: 'notifications', labelKey: 'notifications', icon: Bell },
+  { id: 'api-keys', labelKey: 'apiKeys', icon: KeyRound },
+  { id: 'billing', labelKey: 'billing', icon: CreditCard },
 ];
 
 const PANELS: Record<TabId, ComponentType> = {
@@ -34,34 +36,34 @@ const PANELS: Record<TabId, ComponentType> = {
  */
 export default function Settings() {
   const [tab, setTab] = useState<TabId>('general');
+  const { t } = useI18n();
   const Panel = PANELS[tab];
 
   return (
-    <div>
+    <div data-settings-page>
       <header>
-        <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.02em] text-ink-1">Settings</h1>
-        <p className="mt-1 text-[13px] text-ink-3">
-          Manage your workspace, appearance, notifications, API keys and billing.
-        </p>
+        <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.02em] text-ink-1">{t.settings.title}</h1>
+        <p className="mt-1 text-[13px] text-ink-3">{t.settings.subtitle}</p>
       </header>
 
       <div className="mt-6 flex flex-col gap-6 md:flex-row md:items-start">
         {/* Tab nav — vertical on md+, horizontal scroll chips below */}
         <nav
-          aria-label="Settings sections"
+          aria-label={t.settings.title}
           className="-mx-4 flex shrink-0 gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:w-[200px] md:flex-col md:overflow-visible md:px-0 md:pb-0"
         >
-          {TABS.map((t, i) => {
-            const active = t.id === tab;
-            const Icon = t.icon;
+          {TABS.map((tabItem, i) => {
+            const active = tabItem.id === tab;
+            const Icon = tabItem.icon;
             return (
               <motion.button
-                key={t.id}
+                key={tabItem.id}
                 type="button"
                 initial={{ opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.04, duration: 0.25 }}
-                onClick={() => setTab(t.id)}
+                onClick={() => setTab(tabItem.id)}
+                data-settings-tab={tabItem.id}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'relative flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors duration-150',
@@ -76,7 +78,7 @@ export default function Settings() {
                   />
                 )}
                 <Icon size={16} className="relative z-10 shrink-0" />
-                <span className="relative z-10">{t.label}</span>
+                <span className="relative z-10">{t.settings.tabs[tabItem.labelKey]}</span>
               </motion.button>
             );
           })}
