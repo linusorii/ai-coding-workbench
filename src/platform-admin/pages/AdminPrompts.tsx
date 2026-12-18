@@ -64,7 +64,7 @@ export default function AdminPrompts() {
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               placeholder="搜索编号、内容、项目"
-              className="input h-9 w-[260px] pl-8"
+              className="input input-icon-left h-9 w-[260px]"
             />
           </div>
         }

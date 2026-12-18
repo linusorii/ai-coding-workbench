@@ -81,6 +81,10 @@
   .padmin-root .input {
     @apply px-2.5 py-[7px] border border-gray-200 rounded-lg text-[13px] bg-white outline-none focus:border-brand w-full;
   }
+  /* 左侧带绝对定位图标的输入框：覆盖 .input 的 px 简写，避免图标压住占位文字 */
+  .padmin-root .input.input-icon-left {
+    padding-left: 34px;
+  }
   .padmin-root .flabel {
     @apply text-xs text-ink-2 flex flex-col gap-1;
   }

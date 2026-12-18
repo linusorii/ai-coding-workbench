@@ -45,7 +45,7 @@ export default function AdminProjects() {
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               placeholder="搜索项目或账号"
-              className="input h-9 w-[240px] pl-8"
+              className="input input-icon-left h-9 w-[240px]"
             />
           </div>
         }

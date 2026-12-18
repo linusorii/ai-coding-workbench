@@ -571,16 +571,28 @@ async function main() {
   await waitFor(() => ev(`document.body.innerText.includes('owner@example.com') && !!document.querySelector('.padmin-root table')`), 10000, 150, '后台用户账号列表');
   const accountsPage = await evJson(`({
     headers: [...document.querySelectorAll('.padmin-root thead th')].map((th) => th.textContent.trim()),
-    row: (() => { const tr = document.querySelector('.padmin-root tbody tr'); return tr ? tr.innerText.replace(/\s+/g, ' ').trim() : null; })(),
+    row: (() => { const tr = document.querySelector('.padmin-root tbody tr'); return tr ? tr.innerText.replace(/\\s+/g, ' ').trim() : null; })(),
+    search: (() => {
+      const input = document.querySelector('.padmin-root input[placeholder="搜索账号名或邮箱"]');
+      if (!input) return null;
+      const icon = input.parentElement?.querySelector('svg');
+      const ir = icon?.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(input).paddingLeft);
+      return { paddingLeft: pad, iconRight: ir ? ir.right : null, textStart: input.getBoundingClientRect().left + pad };
+    })(),
   })`);
-  assert('D-05o', '后台用户账号列表显示账号、邮箱、状态、项目数、提示词数',
+  assert('D-05o', '后台用户账号列表显示账号、邮箱、状态、项目数、提示词数；搜索图标不压占位文字',
     accountsPage.headers.includes('账号') &&
       accountsPage.headers.includes('邮箱') &&
       accountsPage.headers.includes('项目数') &&
       accountsPage.headers.includes('提示词数') &&
       (accountsPage.row || '').includes('owner@example.com') &&
       /\b14\b/.test(accountsPage.row || '') &&
-      /\b17\b/.test(accountsPage.row || ''),
+      /\b17\b/.test(accountsPage.row || '') &&
+      accountsPage.search &&
+      accountsPage.search.paddingLeft >= 30 &&
+      accountsPage.search.iconRight !== null &&
+      accountsPage.search.textStart >= accountsPage.search.iconRight + 2,
     accountsPage,
   );
   await ev(`(() => { const b = [...document.querySelectorAll('.padmin-root tbody button')].find((x) => x.textContent.trim() === '查看'); b?.click(); })()`);

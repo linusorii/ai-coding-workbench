@@ -90,7 +90,7 @@ export default function AdminTenants() {
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               placeholder="搜索账号名或邮箱"
-              className="input h-9 w-[240px] pl-8"
+              className="input input-icon-left h-9 w-[240px]"
             />
           </div>
         }
