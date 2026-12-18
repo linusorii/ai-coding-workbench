@@ -40,7 +40,7 @@ import { useAuth } from '@/cloud/auth';
 import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/autosave';
 import { normalizeRich, toEditorHtml } from '@/lib/richtext';
 import { cn } from '@/lib/utils';
-import { usePhrase } from '@/lib/i18n';
+import { usePhrase, tr } from '@/lib/i18n';
 
 const RichTextEditor = lazy(() =>
   import('@/components/editor/RichTextEditor').then((m) => ({ default: m.RichTextEditor })),
@@ -522,7 +522,6 @@ interface NotebookEditorProps {
 
 /** 单个记事本的编辑弹窗：自动保存节拍与单元格弹窗一致（防抖 900ms / 心跳 10s / 关闭 flush）。 */
 function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: NotebookEditorProps) {
-  const tr = usePhrase();
   /** 最新 props 走 ref：关闭流程 / 定时器 / 指针事件里读到的始终是当前值 */
   const notebookRef = useRef(notebook);
   notebookRef.current = notebook;

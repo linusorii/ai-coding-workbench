@@ -5,6 +5,7 @@ import AuthShell from '@/components/auth/AuthShell';
 import { Navigate } from 'react-router';
 import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
+import { tr } from '@/lib/i18n';
 
 /**
  * 登录：邮箱 + 密码。
@@ -31,7 +32,7 @@ export default function Login() {
     setError('');
 
     if (!email.trim() || !password) {
-      setError('请填写邮箱与密码');
+      setError(tr('请填写邮箱与密码'));
       return;
     }
 
@@ -40,7 +41,7 @@ export default function Login() {
       await signIn(email.trim(), password);
       navigate(next, { replace: true });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '登录失败，请稍后重试');
+      setError(cause instanceof Error ? cause.message : tr('登录失败，请稍后重试'));
     } finally {
       setPending(false);
     }
@@ -51,26 +52,26 @@ export default function Login() {
 
   return (
     <AuthShell
-      title="登录"
-      subtitle="使用注册邮箱与密码进入你的工作台。"
+      title={tr('登录')}
+      subtitle={tr('使用注册邮箱与密码进入你的工作台。')}
       footer={
         <span>
-          还没有账号？
+          {tr('还没有账号？')}
           <Link to="/register" className="ml-1 font-medium text-brand hover:underline">
-            注册一个
+            {tr('注册一个')}
           </Link>
         </span>
       }
     >
       {restoreError ? (
         <div className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-[12px] leading-5 text-ink-2">
-          上次登录状态恢复超时（网络较慢），已按未登录处理。重新登录即可，账号数据不受影响。
+          {tr('上次登录状态恢复超时（网络较慢），已按未登录处理。重新登录即可，账号数据不受影响。')}
         </div>
       ) : null}
 
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         <label className="block">
-          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">邮箱</span>
+          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('邮箱')}</span>
           <input
             className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
             type="email"
@@ -86,13 +87,13 @@ export default function Login() {
         </label>
 
         <label className="block">
-          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">密码</span>
+          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('密码')}</span>
           <span className="relative block">
             <input
               className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 pr-10 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
-              placeholder="至少 8 位"
+              placeholder={tr('至少 8 位')}
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
@@ -103,7 +104,7 @@ export default function Login() {
               type="button"
               className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-sm text-ink-3 hover:text-ink-1"
               onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? '隐藏密码' : '显示密码'}
+              aria-label={showPassword ? tr('隐藏密码') : tr('显示密码')}
             >
               {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
@@ -126,14 +127,14 @@ export default function Login() {
           className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-[13.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending ? <Loader2 size={15} className="animate-spin" /> : null}
-          {pending ? '登录中…' : '登录'}
+          {pending ? tr('登录中…') : tr('登录')}
           {!pending ? <ArrowRight size={15} /> : null}
         </button>
       </form>
 
       <p className="mt-5 text-[11.5px] leading-5 text-ink-3">
-        登录即表示你同意本系统的数据使用约定：提示词内容仅用于你自己的项目管理，
-        平台管理员可在总后台查看租户与项目的归属信息。
+        {tr('登录即表示你同意本系统的数据使用约定：提示词内容仅用于你自己的项目管理，')}
+        {tr('平台管理员可在总后台查看租户与项目的归属信息。')}
       </p>
     </AuthShell>
   );

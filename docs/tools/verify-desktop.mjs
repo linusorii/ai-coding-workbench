@@ -273,7 +273,8 @@ async function main() {
     windowInfo: await window.promptdeskDesktop?.info(),
     desktopBridge: typeof window.promptdeskDesktop,
   })`);
-  const expectedOverlay = page.theme === 'dark' ? '#141414' : '#ededed';
+  /* 窗口按钮底色恒为透明，让页面（含毛玻璃）透上来 */
+  const expectedOverlay = 'rgba(0,0,0,0)';
   assert('D-03', '桌面窗口加载本机页面：标题/窗口顶栏为「AI创作工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏',
     page.title.includes(PRODUCT.name) &&
       !page.hasKeyInUrl &&
@@ -287,7 +288,8 @@ async function main() {
       !page.titlebar?.text.includes(PRODUCT.tagline) &&
       page.desktopBridge === 'object' &&
       page.windowInfo?.titleBarStyle === 'hidden' &&
-      page.windowInfo?.overlay?.color === expectedOverlay,
+      page.windowInfo?.overlay?.color === expectedOverlay &&
+      page.windowInfo?.overlay?.symbolColor === (page.theme === 'dark' ? '#f0f0f0' : '#1c1c1c'),
     { ...page, runtimeOrigin: runtime.origin, expectedOverlay, productName: PRODUCT.name },
   );
 
@@ -400,8 +402,8 @@ async function main() {
   await shot(`${PREFIX}-03-深色我的项目.png`);
   await ev(`document.querySelector('[data-theme-toggle]').click()`);
   await waitFor(() => ev(`document.documentElement.dataset.theme === 'light'`), 5000, 100, '浅色主题');
-  assert('D-05f', '页面主题切换后窗口按钮配色同步（深色 #141414/#f0f0f0）',
-    darkInfo?.overlay?.color === '#141414' && darkInfo?.overlay?.symbolColor === '#f0f0f0',
+  assert('D-05f', '页面主题切换后窗口按钮符号色同步（深色透明底 + #f0f0f0）',
+    darkInfo?.overlay?.color === 'rgba(0,0,0,0)' && darkInfo?.overlay?.symbolColor === '#f0f0f0',
     darkInfo,
   );
 
@@ -557,7 +559,7 @@ async function main() {
     };
   })()`);
   assert('D-05n', '后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台仅概览/用户账号/项目统计 3 项',
-    admin.overlay?.color === '#ffffff' &&
+    admin.overlay?.color === 'rgba(0,0,0,0)' &&
       admin.overlay?.symbolColor === '#1c1c1c' &&
       admin.headerBg === 'rgb(255, 255, 255)' &&
       JSON.stringify(admin.nav) === JSON.stringify(['运营概览', '用户账号', '项目统计']) &&
@@ -609,7 +611,7 @@ async function main() {
   await ev(`location.href = '/projects'`);
   await waitFor(() => ev(`location.pathname === '/projects' && !!document.querySelector('[data-project-card]')`), 15000, 200, '从后台返回工作台');
   const restoreOverlay = await evJson(`(await window.promptdeskDesktop.info()).overlay?.color`);
-  assert('D-05q', '离开后台回到工作台后窗口按钮区域恢复主题色 #ededed', restoreOverlay === '#ededed', { restoreOverlay });
+  assert('D-05q', '离开后台回到工作台后窗口按钮区域保持透明底（不残留后台纯白）', restoreOverlay === 'rgba(0,0,0,0)', { restoreOverlay });
 
   /* D-06 进入 /data 数据与备份页（客户端信息为桌面形态） */
   await ev(`(() => { const link = [...document.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/data'); if (!link) return false; link.click(); return true; })()`);

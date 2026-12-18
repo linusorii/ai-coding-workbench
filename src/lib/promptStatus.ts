@@ -1,4 +1,5 @@
 import type { PromptStatus } from '@/cloud/types';
+import { tr } from '@/lib/i18n';
 
 /**
  * 提示词状态的展示口径（唯一来源）。
@@ -39,5 +40,5 @@ export function promptStatusOption(value: unknown): PromptStatusOption {
 }
 
 export function promptStatusLabel(value: unknown): string {
-  return promptStatusOption(value).label;
+  return tr(promptStatusOption(value).label);
 }

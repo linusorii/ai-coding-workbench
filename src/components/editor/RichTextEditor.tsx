@@ -29,6 +29,7 @@ import { Separator } from '@/components/ui/separator';
 import { prepareImage } from '@/lib/image';
 import { downloadAttachment, isAttachmentAllowed, uploadAttachment } from '@/cloud/attachments';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 /**
  * 提示词富文本编辑器（Tiptap + shadcn 按钮）。
@@ -117,7 +118,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     editorProps: {
       attributes: {
         class: 'rt-content',
-        'aria-label': '富文本编辑区',
+        'aria-label': tr('富文本编辑区'),
         style: `min-height: ${minHeight}px`,
       },
       /**
@@ -172,14 +173,14 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
               type: 'image',
               attrs: {
                 src: prepared.dataUrl,
-                alt: file.name || '粘贴的图片',
+                alt: file.name || tr('粘贴的图片'),
                 title: `${prepared.width}×${prepared.height}`,
               },
             })
             .run();
         } else {
           if (promptId === undefined) {
-            throw new Error('这里不支持添加附件；请把文件放进提示词正文，图片仍可直接粘贴');
+            throw new Error(tr('这里不支持添加附件；请把文件放进提示词正文，图片仍可直接粘贴'));
           }
           if (!isAttachmentAllowed(file)) {
             throw new Error(`不支持 ${file.name} 这种文件，请换用 PDF / 文档 / 压缩包 / 图片`);
@@ -199,7 +200,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         }
         cursor = instance.state.selection.to;
       } catch (cause) {
-        toast.error(cause instanceof Error ? cause.message : '文件插入失败');
+        toast.error(cause instanceof Error ? cause.message : tr('文件插入失败'));
       } finally {
         setUploading((value) => {
           const next = value - 1;
@@ -249,24 +250,24 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         if (!chip) return;
         event.preventDefault();
         const id = Number(chip.getAttribute('data-file') ?? 0);
-        const name = chip.getAttribute('data-name') ?? '附件';
+        const name = chip.getAttribute('data-name') ?? tr('附件');
         void downloadAttachment(id, name).catch((cause) => {
-          toast.error(cause instanceof Error ? cause.message : '附件下载失败');
+          toast.error(cause instanceof Error ? cause.message : tr('附件下载失败'));
         });
       }}
     >
       <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-line-soft bg-panel px-1.5 py-1">
-        {tool('加粗', editor.isActive('bold'), false, () => editor.chain().focus().toggleBold().run(), <Bold size={14} />)}
-        {tool('斜体', editor.isActive('italic'), false, () => editor.chain().focus().toggleItalic().run(), <Italic size={14} />)}
+        {tool(tr('加粗'), editor.isActive('bold'), false, () => editor.chain().focus().toggleBold().run(), <Bold size={14} />)}
+        {tool(tr('斜体'), editor.isActive('italic'), false, () => editor.chain().focus().toggleItalic().run(), <Italic size={14} />)}
         {tool(
-          '删除线',
+          tr('删除线'),
           editor.isActive('strike'),
           false,
           () => editor.chain().focus().toggleStrike().run(),
           <Strikethrough size={14} />,
         )}
         {tool(
-          '行内代码',
+          tr('行内代码'),
           editor.isActive('code'),
           false,
           () => editor.chain().focus().toggleCode().run(),
@@ -274,21 +275,21 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         )}
         <Separator orientation="vertical" className="mx-1 h-4" />
         {tool(
-          '无序列表',
+          tr('无序列表'),
           editor.isActive('bulletList'),
           false,
           () => editor.chain().focus().toggleBulletList().run(),
           <List size={14} />,
         )}
         {tool(
-          '有序列表',
+          tr('有序列表'),
           editor.isActive('orderedList'),
           false,
           () => editor.chain().focus().toggleOrderedList().run(),
           <ListOrdered size={14} />,
         )}
         {tool(
-          '引用',
+          tr('引用'),
           editor.isActive('blockquote'),
           false,
           () => editor.chain().focus().toggleBlockquote().run(),
@@ -296,18 +297,18 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         )}
         <Separator orientation="vertical" className="mx-1 h-4" />
         {tool(
-          '清除格式',
+          tr('清除格式'),
           false,
           false,
           () => editor.chain().focus().unsetAllMarks().clearNodes().run(),
           <Eraser size={14} />,
         )}
         {uploading > 0 ? (
-          <span className="ml-2 text-[11px] text-ink-3">正在处理文件…</span>
+          <span className="ml-2 text-[11px] text-ink-3">{tr('正在处理文件…')}</span>
         ) : null}
         <span className="ml-auto flex items-center gap-0.5">
-          {tool('撤销', false, !editor.can().chain().focus().undo().run(), () => editor.chain().focus().undo().run(), <Undo2 size={14} />)}
-          {tool('重做', false, !editor.can().chain().focus().redo().run(), () => editor.chain().focus().redo().run(), <Redo2 size={14} />)}
+          {tool(tr('撤销'), false, !editor.can().chain().focus().undo().run(), () => editor.chain().focus().undo().run(), <Undo2 size={14} />)}
+          {tool(tr('重做'), false, !editor.can().chain().focus().redo().run(), () => editor.chain().focus().redo().run(), <Redo2 size={14} />)}
         </span>
       </div>
 

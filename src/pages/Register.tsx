@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 import AuthShell from '@/components/auth/AuthShell';
 import { useAuth } from '@/cloud/auth';
+import { tr } from '@/lib/i18n';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -61,7 +62,7 @@ export default function Register() {
     setNotice('');
     const target = email.trim();
     if (!EMAIL_RE.test(target)) {
-      setError('请输入正确的邮箱地址');
+      setError(tr('请输入正确的邮箱地址'));
       return;
     }
     setSending(true);
@@ -71,11 +72,11 @@ export default function Register() {
       startCooldown();
       setNotice(
         result.isExistingUser
-          ? '该邮箱已注册，请直接登录；如需重置密码请联系平台管理员。'
-          : '验证码已发送，请查收邮箱（含垃圾邮件目录）。',
+          ? tr('该邮箱已注册，请直接登录；如需重置密码请联系平台管理员。')
+          : tr('验证码已发送，请查收邮箱（含垃圾邮件目录）。'),
       );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '验证码发送失败');
+      setError(cause instanceof Error ? cause.message : tr('验证码发送失败'));
     } finally {
       setSending(false);
     }
@@ -87,12 +88,12 @@ export default function Register() {
     setError('');
 
     const target = email.trim();
-    if (!EMAIL_RE.test(target)) return setError('请输入正确的邮箱地址');
-    if (!challenge || challenge.email !== target) return setError('请先获取当前邮箱的验证码');
-    if (challenge.isExistingUser) return setError('该邮箱已注册，请直接登录');
-    if (!/^\d{6}$/.test(code.trim())) return setError('请输入 6 位验证码');
-    if (password.length < 8) return setError('密码至少 8 位');
-    if (password !== confirm) return setError('两次输入的密码不一致');
+    if (!EMAIL_RE.test(target)) return setError(tr('请输入正确的邮箱地址'));
+    if (!challenge || challenge.email !== target) return setError(tr('请先获取当前邮箱的验证码'));
+    if (challenge.isExistingUser) return setError(tr('该邮箱已注册，请直接登录'));
+    if (!/^\d{6}$/.test(code.trim())) return setError(tr('请输入 6 位验证码'));
+    if (password.length < 8) return setError(tr('密码至少 8 位'));
+    if (password !== confirm) return setError(tr('两次输入的密码不一致'));
 
     setPending(true);
     try {
@@ -106,7 +107,7 @@ export default function Register() {
       });
       navigate('/projects', { replace: true });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '注册失败，请稍后重试');
+      setError(cause instanceof Error ? cause.message : tr('注册失败，请稍后重试'));
     } finally {
       setPending(false);
     }
@@ -114,13 +115,13 @@ export default function Register() {
 
   return (
     <AuthShell
-      title="注册"
-      subtitle="一个账号可以创建多个项目，项目之间彼此隔离。"
+      title={tr('注册')}
+      subtitle={tr('一个账号可以创建多个项目，项目之间彼此隔离。')}
       footer={
         <span>
-          已经有账号了？
+          {tr('已经有账号了？')}
           <Link to="/login" className="ml-1 font-medium text-brand hover:underline">
-            直接登录
+            {tr('直接登录')}
           </Link>
         </span>
       }
@@ -128,11 +129,11 @@ export default function Register() {
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         <label className="block">
           <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">
-            租户名称 <span className="text-ink-3">（可选，默认取邮箱前缀）</span>
+            {tr('租户名称')}<span className="text-ink-3">{tr('（可选，默认取邮箱前缀）')}</span>
           </span>
           <input
             className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
-            placeholder="例如：张三的工作室"
+            placeholder={tr('例如：张三的工作室')}
             maxLength={40}
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
@@ -140,7 +141,7 @@ export default function Register() {
         </label>
 
         <label className="block">
-          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">邮箱</span>
+          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('邮箱')}</span>
           <input
             className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
             type="email"
@@ -158,13 +159,13 @@ export default function Register() {
         </label>
 
         <label className="block">
-          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">邮箱验证码</span>
+          <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('邮箱验证码')}</span>
           <span className="flex gap-2">
             <input
               className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 text-[13.5px] tracking-[0.2em] text-ink-1 outline-none transition-colors placeholder:tracking-normal placeholder:text-ink-3 focus:border-brand"
               inputMode="numeric"
               maxLength={6}
-              placeholder="6 位数字"
+              placeholder={tr('6 位数字')}
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
             />
@@ -174,30 +175,30 @@ export default function Register() {
               disabled={sending || cooldown > 0}
               className="h-10 shrink-0 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-ink-1 transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:text-ink-3"
             >
-              {sending ? '发送中…' : cooldown > 0 ? `${cooldown}s 后重发` : '获取验证码'}
+              {sending ? tr('发送中…') : cooldown > 0 ? `{tr('{s}s 后重发', { s: String(cooldown) })}` : tr('获取验证码')}
             </button>
           </span>
         </label>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">密码</span>
+            <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('密码')}</span>
             <input
               className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
               type="password"
               autoComplete="new-password"
-              placeholder="至少 8 位"
+              placeholder={tr('至少 8 位')}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">确认密码</span>
+            <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('确认密码')}</span>
             <input
               className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
               type="password"
               autoComplete="new-password"
-              placeholder="再输一次"
+              placeholder={tr('再输一次')}
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}
             />
@@ -227,14 +228,14 @@ export default function Register() {
           className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-[13.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending ? <Loader2 size={15} className="animate-spin" /> : null}
-          {pending ? '创建中…' : '创建账号'}
+          {pending ? tr('创建中…') : tr('创建账号')}
           {!pending ? <ArrowRight size={15} /> : null}
         </button>
       </form>
 
       <p className="mt-5 text-[11.5px] leading-5 text-ink-3">
-        注册完成后你会得到一个独立租户空间，可以在其中创建任意多个项目；
-        其他租户无法读写你的项目与提示词。
+        {tr('注册完成后你会得到一个独立租户空间，可以在其中创建任意多个项目；')}
+        {tr('其他租户无法读写你的项目与提示词。')}
       </p>
     </AuthShell>
   );

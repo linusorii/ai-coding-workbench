@@ -17,6 +17,7 @@ import { promptStatusLabel } from '@/lib/promptStatus';
 import { PromptTable, PromptDetailDialog } from '@/components/prompts/PromptTable';
 import { NotebooksBar } from '@/components/prompts/NotebooksBar';
 import { PromptEditDialog } from '@/components/prompts/PromptEditDialog';
+import { tr } from '@/lib/i18n';
 
 /**
  * 项目详情 —— 提示词工作台。
@@ -93,7 +94,7 @@ export default function ProjectDetail() {
       await reorderPrompts(projectId, renumbered.map((row) => row.id));
     } catch (cause) {
       setRows(before);
-      toast.error(cause instanceof Error ? cause.message : '调整顺序失败');
+      toast.error(cause instanceof Error ? cause.message : tr('调整顺序失败'));
     }
   };
 
@@ -101,7 +102,7 @@ export default function ProjectDetail() {
     await deletePrompt(id);
     setRows((current) => current.filter((row) => row.id !== id));
     await queryClient.invalidateQueries({ queryKey: ['projects'] });
-    toast.success('提示词已删除');
+    toast.success(tr('提示词已删除'));
   };
 
   const add = async (): Promise<void> => {
@@ -114,9 +115,9 @@ export default function ProjectDetail() {
       setKeyword('');
       setFocusId(created.id);
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
-      toast.success('已新增一行，双击单元格开始填写');
+      toast.success(tr('已新增一行，双击单元格开始填写'));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : '新增失败');
+      toast.error(cause instanceof Error ? cause.message : tr('新增失败'));
     } finally {
       setAdding(false);
     }
@@ -125,7 +126,7 @@ export default function ProjectDetail() {
   if (projectQuery.isPending) {
     return (
       <div className="flex h-[40vh] items-center justify-center gap-2 text-[13px] text-ink-3">
-        <Loader2 size={16} className="animate-spin" /> 正在加载项目…
+        <Loader2 size={16} className="animate-spin" /> {tr('正在加载项目…')}
       </div>
     );
   }
@@ -134,16 +135,16 @@ export default function ProjectDetail() {
     return (
       <div className="mx-auto mt-10 max-w-[420px] rounded-xl border border-line bg-surface p-6 text-center">
         <TriangleAlert size={20} className="mx-auto text-danger" />
-        <div className="mt-2 text-[14px] font-medium text-ink-1">项目不存在或无权访问</div>
+        <div className="mt-2 text-[14px] font-medium text-ink-1">{tr('项目不存在或无权访问')}</div>
         <p className="mt-1 text-[12.5px] leading-5 text-ink-3">
-          {projectQuery.error instanceof Error ? projectQuery.error.message : '它可能已被删除，或属于其他租户。'}
+          {projectQuery.error instanceof Error ? projectQuery.error.message : tr('它可能已被删除，或属于其他租户。')}
         </p>
         <button
           type="button"
           onClick={() => navigate('/projects')}
           className="mt-4 h-9 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover"
         >
-          返回项目列表
+          {tr('返回项目列表')}
         </button>
       </div>
     );
@@ -167,7 +168,7 @@ export default function ProjectDetail() {
             className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
             {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />}
-            新增提示词
+            {tr('新增提示词')}
           </button>
         </div>
       </header>
@@ -178,12 +179,12 @@ export default function ProjectDetail() {
           <input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索编号、模块、内容、工具或模型"
+            placeholder={tr('搜索编号、模块、内容、工具或模型')}
             className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
           />
         </div>
         <div className="text-[11.5px] text-ink-3">
-          双击单元格打开编辑弹窗
+          {tr('双击单元格打开编辑弹窗')}
         </div>
       </div>
 
@@ -197,16 +198,18 @@ export default function ProjectDetail() {
         </div>
       ) : promptsQuery.error ? (
         <div className="rounded-lg border border-line bg-surface px-6 py-10 text-center text-[13px] text-ink-2">
-          提示词加载失败：{promptsQuery.error instanceof Error ? promptsQuery.error.message : '未知错误'}
+          {tr('提示词加载失败：{error}', {
+            error: promptsQuery.error instanceof Error ? promptsQuery.error.message : tr('未知错误'),
+          })}
         </div>
       ) : rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line-strong bg-surface px-6 py-16 text-center">
           <span className="grid h-12 w-12 place-items-center rounded-xl bg-surface-2 text-ink-2">
             <FileText size={20} />
           </span>
-          <div className="text-[14px] font-medium text-ink-1">这个项目还没有提示词</div>
+          <div className="text-[14px] font-medium text-ink-1">{tr('这个项目还没有提示词')}</div>
           <p className="max-w-[380px] text-[12.5px] leading-5 text-ink-3">
-            新增一行之后，双击「模块」「提示词内容」「使用工具」「使用模型」任意单元格就能直接录入。
+            {tr('新增一行之后，双击「模块」「提示词内容」「使用工具」「使用模型」任意单元格就能直接录入。')}
           </p>
           <button
             type="button"
@@ -214,7 +217,7 @@ export default function ProjectDetail() {
             disabled={adding}
             className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
-            {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />} 新增第一条提示词
+            {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />} {tr('新增第一条提示词')}
           </button>
         </div>
       ) : filtered.length === 0 ? (

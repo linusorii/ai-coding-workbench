@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 /**
  * 客户端预加载桥的类型门面（`public/native-web.js` ↔ 宿主 `/host/invoke`）。
  *
@@ -57,5 +58,7 @@ export function getClientBridge(): NativeBridge {
 }
 
 export function errorText(cause: unknown, fallback: string): string {
-  return cause instanceof Error && cause.message ? cause.message : fallback;
+  /* 本地宿主返回的中文错误同样走词典，保证英文模式下提示条也一致 */
+  const raw = cause instanceof Error && cause.message ? cause.message : fallback;
+  return tr(raw);
 }

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowRight, Loader2, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/cloud/auth';
-import { useI18n, usePhrase } from '@/lib/i18n';
+import { useI18n, tr } from '@/lib/i18n';
 
 /**
  * 首次进入本机客户端的登录门槛：
@@ -13,7 +13,6 @@ import { useI18n, usePhrase } from '@/lib/i18n';
 export default function LoginGate() {
   const { requestEmailCode, completeSignUp, oauthSignIn } = useAuth();
   const { t } = useI18n();
-  const tr = usePhrase();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);

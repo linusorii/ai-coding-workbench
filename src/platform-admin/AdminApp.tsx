@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { Boxes, ChevronDown, Gauge, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '@/cloud/auth';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, tr } from '@/lib/i18n';
 import { desktopBridge } from '@/lib/desktop';
 import { ToastProvider } from './ui';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -16,9 +16,9 @@ import './admin.css';
  * 不读取、不展示、不编辑提示词正文内容。
  */
 const NAV = [
-  { to: '/admin', label: '运营概览', icon: Gauge, end: true },
-  { to: '/admin/accounts', label: '用户账号', icon: Users },
-  { to: '/admin/projects', label: '项目统计', icon: Boxes },
+  { to: '/admin', label: tr('运营概览'), icon: Gauge, end: true },
+  { to: '/admin/accounts', label: tr('用户账号'), icon: Users },
+  { to: '/admin/projects', label: tr('项目统计'), icon: Boxes },
 ] as ReadonlyArray<{ to: string; label: string; icon: typeof Gauge; end?: boolean }>;
 
 function Shell() {
@@ -30,16 +30,16 @@ function Shell() {
 
   /* 后台顶栏固定为白色：系统窗口按钮区域同步成白色，避免右上角出现异色块 */
   useEffect(() => {
-    desktopBridge()?.setOverlay?.({ color: '#ffffff', symbolColor: '#1c1c1c' });
+    desktopBridge()?.setOverlay?.({ color: 'transparent', symbolColor: '#1c1c1c' });
   }, []);
 
   const title =
     location.pathname.startsWith('/admin/projects')
-      ? '项目统计'
+      ? tr('项目统计')
       : location.pathname.startsWith('/admin/accounts') || location.pathname.startsWith('/admin/tenants')
-        ? '用户账号'
-        : '运营概览';
-  const displayName = profile?.display_name || session?.user.email?.split('@')[0] || '平台账号';
+        ? tr('用户账号')
+        : tr('运营概览');
+  const displayName = profile?.display_name || session?.user.email?.split('@')[0] || tr('平台账号');
   const email = profile?.email || session?.user.email || '';
 
   return (
@@ -47,11 +47,11 @@ function Shell() {
       <aside className="flex h-screen w-[180px] shrink-0 flex-col overflow-hidden bg-[#0f2e1d] text-emerald-100">
         <div className="flex items-center gap-2 border-b border-white/10 px-3 py-[14px]">
           <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-br from-green-400 to-brand text-[13px] font-bold text-white">
-            提
+            {tr('提')}
           </div>
           <div className="min-w-0">
             <div className="truncate text-[12px] font-semibold text-white">{t.product.name}</div>
-            <div className="text-[10px] text-emerald-300/70">平台总后台</div>
+            <div className="text-[10px] text-emerald-300/70">{tr('平台总后台')}</div>
           </div>
         </div>
 
@@ -73,7 +73,7 @@ function Shell() {
 
         <div className="border-t border-white/10 px-2.5 py-3">
           <div className="flex items-center gap-1 truncate text-[10px] text-emerald-300/50">
-            <ShieldCheck size={11} /> 仅账号与数量统计 · 不查看内容
+            <ShieldCheck size={11} /> {tr('仅账号与数量统计 · 不查看内容')}
           </div>
         </div>
       </aside>
@@ -81,13 +81,13 @@ function Shell() {
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-2 text-[13px] text-ink-2">
-            <span className="truncate">平台总后台 / <b className="text-ink">{title}</b></span>
-            <span className="hidden truncate text-ink-3 xl:inline">· 只读账号与项目数量，不管理具体内容</span>
+            <span className="truncate">{tr('平台总后台 /')} <b className="text-ink">{title}</b></span>
+            <span className="hidden truncate text-ink-3 xl:inline">{tr('· 只读账号与项目数量，不管理具体内容')}</span>
           </div>
 
           <div className="relative flex shrink-0 items-center gap-3">
-            <button type="button" className="btn btn-sm" onClick={() => navigate('/projects')} title="回到工作台">
-              工作台
+            <button type="button" className="btn btn-sm" onClick={() => navigate('/projects')} title={tr('回到工作台')}>
+              {tr('工作台')}
             </button>
             <button
               type="button"
@@ -109,7 +109,7 @@ function Shell() {
                     <div className="truncate text-[13px] font-medium text-ink">{displayName}</div>
                     <div className="truncate text-[11.5px] text-ink-3">{email}</div>
                     <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] text-emerald-700">
-                      <ShieldCheck size={10} /> 平台管理员
+                      <ShieldCheck size={10} /> {tr('平台管理员')}
                     </div>
                   </div>
                   <div className="my-1 h-px bg-gray-100" />
@@ -121,7 +121,7 @@ function Shell() {
                       navigate('/projects');
                     }}
                   >
-                    <Gauge size={14} /> 返回工作台
+                    <Gauge size={14} /> {tr('返回工作台')}
                   </button>
                   <button
                     type="button"
@@ -131,7 +131,7 @@ function Shell() {
                       void signOut().then(() => navigate('/projects', { replace: true }));
                     }}
                   >
-                    <LogOut size={14} /> 退出登录
+                    <LogOut size={14} /> {tr('退出登录')}
                   </button>
                 </div>
               </>

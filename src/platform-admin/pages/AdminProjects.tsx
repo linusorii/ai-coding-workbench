@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { listAllProjects, type AdminProjectRow } from '@/cloud/data';
 import { formatDateTime } from '@/lib/datetime';
 import { Empty, Loading, PageHead } from '../ui';
+import { tr } from '@/lib/i18n';
 
 /** 项目统计：只展示项目名称、归属账号与提示词数量，不读取 / 不展示提示词内容。 */
 export default function AdminProjects() {
@@ -27,7 +28,7 @@ export default function AdminProjects() {
 
   if (isPending) return <Loading />;
   if (error) {
-    return <div className="card text-[13px] text-red-600">项目统计加载失败：{error instanceof Error ? error.message : '未知错误'}</div>;
+    return <div className="card text-[13px] text-red-600">{tr('项目统计加载失败：{error}', { error: error instanceof Error ? error.message : tr('未知错误') })}</div>;
   }
 
   const rows: AdminProjectRow[] = data ?? [];
@@ -36,15 +37,15 @@ export default function AdminProjects() {
   return (
     <div>
       <PageHead
-        title="项目统计"
-        desc="按账号统计每个项目有多少条提示词。平台侧只读数量，不查看、不编辑具体内容。"
+        title={tr('项目统计')}
+        desc={tr('按账号统计每个项目有多少条提示词。平台侧只读数量，不查看、不编辑具体内容。')}
         extra={
           <div className="relative">
             <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
             <input
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
-              placeholder="搜索项目或账号"
+              placeholder={tr('搜索项目或账号')}
               className="input input-icon-left h-9 w-[240px]"
             />
           </div>
@@ -52,8 +53,8 @@ export default function AdminProjects() {
       />
 
       <div className="mb-4 flex flex-wrap gap-3 text-[12px] text-ink-2">
-        <span className="rounded-full border border-gray-200 bg-white px-3 py-1">项目总数：<b className="font-mono text-ink">{rows.length}</b></span>
-        <span className="rounded-full border border-gray-200 bg-white px-3 py-1">提示词总数：<b className="font-mono text-ink">{totalPrompts}</b></span>
+        <span className="rounded-full border border-gray-200 bg-white px-3 py-1">{tr('项目总数：')}<b className="font-mono text-ink">{rows.length}</b></span>
+        <span className="rounded-full border border-gray-200 bg-white px-3 py-1">{tr('提示词总数：')}<b className="font-mono text-ink">{totalPrompts}</b></span>
       </div>
 
       <div className="card !p-0 overflow-hidden">
@@ -61,11 +62,11 @@ export default function AdminProjects() {
           <table className="w-full min-w-[760px]">
             <thead>
               <tr>
-                <th className="th">项目</th>
-                <th className="th">所属账号</th>
-                <th className="th">提示词数量</th>
-                <th className="th">创建时间</th>
-                <th className="th">更新时间</th>
+                <th className="th">{tr('项目')}</th>
+                <th className="th">{tr('所属账号')}</th>
+                <th className="th">{tr('提示词数量')}</th>
+                <th className="th">{tr('创建时间')}</th>
+                <th className="th">{tr('更新时间')}</th>
               </tr>
             </thead>
             <tbody>
@@ -89,7 +90,7 @@ export default function AdminProjects() {
             </tbody>
           </table>
         </div>
-        {visible.length === 0 ? <Empty text={keyword.trim() ? '没有匹配的项目' : '还没有项目'} /> : null}
+        {visible.length === 0 ? <Empty text={keyword.trim() ? tr('没有匹配的项目') : tr('还没有项目')} /> : null}
       </div>
     </div>
   );

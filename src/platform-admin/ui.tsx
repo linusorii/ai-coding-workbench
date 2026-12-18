@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, HelpCircle, Loader2, X } from "lucide-react";
+import { tr } from '@/lib/i18n';
 
 /** 轻量 UI 套件：类名与业务系统组件（app/src/components/ui.jsx）保持一致 */
 
@@ -46,7 +47,7 @@ export function Modal({
       >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200">
           <div className="font-semibold text-[15px]">{title}</div>
-          <button className="p-1 rounded-lg text-ink-3 hover:bg-gray-100" onClick={onClose} title="关闭">
+          <button className="p-1 rounded-lg text-ink-3 hover:bg-gray-100" onClick={onClose} title={tr('关闭')}>
             <X size={16} />
           </button>
         </div>
@@ -62,7 +63,7 @@ export function ConfirmModal({
   title,
   message,
   danger,
-  confirmText = "确认",
+  confirmText = tr("确认"),
   onConfirm,
   onClose,
   requireReason,
@@ -89,7 +90,7 @@ export function ConfirmModal({
       footer={
         <>
           <button className="btn" onClick={onClose}>
-            取消
+            {tr('取消')}
           </button>
           <button
             className={`btn ${danger ? "btn-danger" : "btn-primary"}`}
@@ -104,11 +105,11 @@ export function ConfirmModal({
       <div className="text-[13px] text-ink-2 leading-6">{message}</div>
       {requireReason ? (
         <label className="flabel mt-3">
-          操作原因（必填）
+          {tr('操作原因（必填）')}
           <input
             className="input"
             value={reason ?? ""}
-            placeholder="请说明本次操作的原因，将写入审计"
+            placeholder={tr('请说明本次操作的原因，将写入审计')}
             onChange={(e) => onReasonChange?.(e.target.value)}
           />
         </label>

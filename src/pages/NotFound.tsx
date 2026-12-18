@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowLeft, Compass } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { tr } from '@/lib/i18n';
 
 /**
  * 404 页面 —— 渲染在应用外壳内，侧边栏与顶栏保持可用，
@@ -24,9 +25,9 @@ export default function NotFound() {
 
         <div>
           <p className="tnum font-mono text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink-1">404</p>
-          <h1 className="mt-3 text-[17px] font-semibold tracking-[-0.01em] text-ink-1">这个页面不存在</h1>
+          <h1 className="mt-3 text-[17px] font-semibold tracking-[-0.01em] text-ink-1">{tr('这个页面不存在')}</h1>
           <p className="mt-1.5 text-[13px] leading-5 text-ink-2">
-            地址可能不完整或已被改动。检查上面的路径，或从左侧菜单进入其它页面。
+            {tr('地址可能不完整或已被改动。检查上面的路径，或从左侧菜单进入其它页面。')}
           </p>
         </div>
 
@@ -46,7 +47,7 @@ export default function NotFound() {
             to="/"
             className="flex h-9 items-center rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover"
           >
-            回到我的项目
+            {tr('回到我的项目')}
           </Link>
           <button
             type="button"
@@ -54,7 +55,7 @@ export default function NotFound() {
             className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-1 transition-colors duration-150 hover:bg-hover"
           >
             <ArrowLeft size={14} className="text-ink-3" />
-            返回上一页
+            {tr('返回上一页')}
           </button>
         </div>
       </motion.div>

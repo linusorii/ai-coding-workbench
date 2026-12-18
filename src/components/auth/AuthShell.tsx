@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Cloud, Layers, ShieldCheck } from 'lucide-react';
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from '@/lib/product';
+import { tr } from '@/lib/i18n';
 
 /**
  * 登录 / 注册共用的外壳。
@@ -45,19 +46,19 @@ export default function AuthShell({
 
           <div className="relative z-10 max-w-[440px]">
             <h2 className="text-[30px] font-semibold leading-[1.28] tracking-[-0.02em]">
-              把反复打磨的提示词，
+              {tr('把反复打磨的提示词，')}
               <br />
-              留在它该在的地方。
+              {tr('留在它该在的地方。')}
             </h2>
             <p className="mt-4 text-[13.5px] leading-6 text-white/60">
-              按项目归档、在表格里直接改、随时回看某一句为什么这么写。
-              一个账号可以建多个项目，项目之间互不可见。
+              {tr('按项目归档、在表格里直接改、随时回看某一句为什么这么写。')}
+              {tr('一个账号可以建多个项目，项目之间互不可见。')}
             </p>
             <ul className="mt-8 space-y-4">
               {[
-                { icon: Layers, title: '一个账号，多个项目', desc: '项目是隔离边界：列表里只看得到自己的项目与提示词。' },
-                { icon: Cloud, title: '双击就能改', desc: '模块、内容、工具、模型四列直接在单元格内编辑，失焦即保存。' },
-                { icon: ShieldCheck, title: '平台侧独立视角', desc: '平台总后台按租户查看项目与提示词，不参与业务编辑。' },
+                { icon: Layers, title: tr('一个账号，多个项目'), desc: tr('项目是隔离边界：列表里只看得到自己的项目与提示词。') },
+                { icon: Cloud, title: tr('双击就能改'), desc: tr('模块、内容、工具、模型四列直接在单元格内编辑，失焦即保存。') },
+                { icon: ShieldCheck, title: tr('平台侧独立视角'), desc: tr('平台总后台按租户查看项目与提示词，不参与业务编辑。') },
               ].map(({ icon: Icon, title: itemTitle, desc }) => (
                 <li key={itemTitle} className="flex gap-3">
                   <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.08] ring-1 ring-white/10">

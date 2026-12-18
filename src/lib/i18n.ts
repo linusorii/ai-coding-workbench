@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { EN_PHRASES, ZH_PHRASES } from './phrases';
 
 /**
  * 界面语言：仅支持中文（默认）与 English 两种。
@@ -654,6 +655,13 @@ export function setLanguage(next: Language) {
   listeners.forEach((fn) => fn());
 }
 
+export function subscribeLanguage(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
 export function getLanguage(): Language {
   return language;
 }
@@ -680,90 +688,22 @@ export function fmt(template: string, vars: Record<string, string>): string {
  * 源文案保持中文，中文模式原样返回，英文模式查表替换；缺词条时回退中文，
  * 自动化验收会扫描页面文本确保英文模式下没有中文残留。
  * ------------------------------------------------------------------------ */
-const EN_PHRASES: Record<string, string> = {
-  '登录 AI创作工作栈': 'Sign in to AI Creation Workstack',
-  '首次使用需要先登录，登录后才能进入工作台。': 'Sign in to continue. You need an account to enter the workspace.',
-  '邮箱': 'Email',
-  '请输入邮箱': 'Enter your email',
-  '请输入正确的邮箱地址': 'Enter a valid email address',
-  '获取验证码': 'Get code',
-  '发送中…': 'Sending…',
-  '验证码已发送，并已回显到下方输入框（演示模式）。': 'Verification code sent and filled into the field below (demo mode).',
-  '验证码': 'Verification code',
-  '6 位验证码': '6-digit code',
-  '请输入 6 位验证码': 'Enter the 6-digit code',
-  '登录': 'Sign in',
-  '登录中…': 'Signing in…',
-  '或使用第三方账号登录': 'Or continue with',
-  '使用 Google 登录': 'Continue with Google',
-  '使用 Microsoft 登录': 'Continue with Microsoft',
-  '登录成功': 'Signed in',
-  '登录失败，请稍后重试': 'Sign-in failed, please try again',
-  '验证码请求失败，请稍后重试': 'Failed to request a code, please try again',
-  '第三方登录失败，请稍后重试': 'Third-party sign-in failed, please try again',
-  '本机演示模式：点击后直接以本机 Google 账号登录': 'Local demo: signs in directly with a local Google account',
-  '本机演示模式：点击后直接以本机 Microsoft 账号登录': 'Local demo: signs in directly with a local Microsoft account',
-  '重新获取': 'Resend code',
-  '发送验证码并登录': 'Send code and sign in',
-  '记事本 {n}': 'Notebook {n}',
-  '已创建记事本': 'Notebook created',
-  '创建记事本失败': 'Failed to create notebook',
-  '重命名失败': 'Rename failed',
-  '记事本已删除': 'Notebook deleted',
-  '删除失败': 'Delete failed',
-  '调整顺序失败': 'Failed to reorder',
-  '全局记事本': 'Global notebooks',
-  '项目记事本': 'Project notebooks',
-  '新建全局记事本': 'New global notebook',
-  '新建项目记事本': 'New project notebook',
-  '正在加载记事本…': 'Loading notebooks…',
-  '记事本加载失败': 'Failed to load notebooks',
-  '未知错误': 'Unknown error',
-  '—— 本地数据服务可能没有运行，请重新运行 一键启动.bat。': '— The local data service may not be running. Please restart 一键启动.bat.',
-  '还没有全局记事本。点右上角「新建全局记事本」创建，写在里面的内容不属于任何项目。': 'No global notebooks yet. Use “New global notebook” above; its content is not tied to any project.',
-  '还没有项目记事本。点右上角「新建项目记事本」创建第一个，用于记录该项目的账号、地址、部署信息等。': 'No project notebooks yet. Use “New project notebook” above to keep account, URL or deployment notes for this project.',
-  '（空）': '(empty)',
-  '记事本菜单：{name}': 'Notebook menu: {name}',
-  '重命名': 'Rename',
-  '「{name}」已转为全局记事本': '“{name}” is now a global notebook',
-  '转换失败': 'Conversion failed',
-  '转为全局记事本': 'Convert to global notebook',
-  '删除': 'Delete',
-  '重命名记事本': 'Rename notebook',
-  '取消': 'Cancel',
-  '保存': 'Save',
-  '删除记事本：第 {step} 次确认': 'Delete notebook: confirmation {step}',
-  '删除记事本「{name}」？': 'Delete notebook “{name}”?',
-  '再次确认：删除后无法恢复': 'Confirm again: this cannot be undone',
-  '最后确认：永久删除': 'Final confirmation: permanent delete',
-  '记事本里的全部内容会一并删除。': 'All content in this notebook will be deleted.',
-  '该记事本的内容不会被移动到其他记事本，删除后无法找回。': 'The content will not be moved to another notebook and cannot be recovered.',
-  '即将永久删除「{name}」。此操作立即生效。': 'Permanently deleting “{name}” now. This takes effect immediately.',
-  '继续': 'Continue',
-  '继续删除': 'Continue deleting',
-  '永久删除': 'Delete permanently',
-  '标题保存失败': 'Failed to save title',
-  '弹窗尺寸保存失败': 'Failed to save panel size',
-  '自动保存失败': 'Autosave failed',
-  '图片处理中…': 'Processing images…',
-  '保存中…': 'Saving…',
-  '未保存': 'Unsaved',
-  '保存失败': 'Save failed',
-  '已保存 {time}': 'Saved {time}',
-  '自动保存': 'Autosave',
-  '记事本标题': 'Notebook title',
-  '点击修改标题': 'Click to edit title',
-  '还原': 'Restore',
-  '最大化': 'Maximize',
-  '关闭': 'Close',
-  '记录账号、地址、部署信息等重要内容，自动保存': 'Keep accounts, URLs, deployment notes and more. Autosaved.',
-  '编辑{name}': 'Edit {name}',
-};
+
+function lookup(source: string, lang: Language): string {
+  const dict = lang === 'en' ? EN_PHRASES : ZH_PHRASES;
+  return dict[source] ?? source;
+}
 
 export function phrase(source: string, vars?: Record<string, string | number>): string {
-  const raw = language === 'en' ? (EN_PHRASES[source] ?? source) : source;
+  const raw = lookup(source, language);
   if (!vars) return raw;
   return raw.replace(/\{(\w+)\}/g, (match, key: string) => String(vars[key] ?? match));
+}
+
+/** 模块级翻译函数：不订阅语言变化，供页面 / 常量表 / 类组件直接使用。
+ *  语言开关在设置页，切换后进入其它页面即按新语言渲染。 */
+export function tr(source: string, vars?: Record<string, string | number>): string {
+  return phrase(source, vars);
 }
 
 export function registerPhrases(dict: Record<string, string>) {
@@ -780,7 +720,7 @@ export function usePhrase() {
     () => language,
   );
   return (source: string, vars?: Record<string, string | number>) => {
-    const raw = current === 'en' ? (EN_PHRASES[source] ?? source) : source;
+    const raw = lookup(source, current);
     if (!vars) return raw;
     return raw.replace(/\{(\w+)\}/g, (match, key: string) => String(vars[key] ?? match));
   };

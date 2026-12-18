@@ -32,6 +32,7 @@ import {
 import { formatBytes } from '@/cloud/attachments';
 import { clearWorkspaceCache } from '@/cloud/cache';
 import { formatDateTime } from '@/lib/datetime';
+import { tr } from '@/lib/i18n';
 import { errorText, getClientBridge, type BackupPreview } from '@/lib/native';
 import {
   Dialog,
@@ -91,10 +92,10 @@ export default function Data() {
   const backupNow = useMutation({
     mutationFn: createBackup,
     onSuccess: async (result) => {
-      toast.success(`已创建快照 ${result.created}`);
+      toast.success(tr('已创建快照 {created}', { created: result.created }));
       await queryClient.invalidateQueries({ queryKey: ['client'] });
     },
-    onError: (cause) => toast.error(errorText(cause, '创建快照失败')),
+    onError: (cause) => toast.error(errorText(cause, tr('创建快照失败'))),
   });
 
   const restore = useMutation({
@@ -102,18 +103,18 @@ export default function Data() {
     onSuccess: async (result) => {
       setRestoreTarget(null);
       await refreshAll();
-      toast.success(`已恢复到 ${result.name}，恢复前数据已存为 ${result.safety}`);
+      toast.success(tr('已恢复到 {name}，恢复前数据已存为 {safety}', { name: result.name, safety: result.safety }));
     },
-    onError: (cause) => toast.error(errorText(cause, '恢复快照失败')),
+    onError: (cause) => toast.error(errorText(cause, tr('恢复快照失败'))),
   });
 
   const doExport = async (): Promise<void> => {
     try {
       const today = new Date().toISOString().slice(0, 10);
       const result = await getClientBridge().exportBackup({ suggestedName: `promptdesk-backup-${today}.json` });
-      if (result.saved) toast.success(`备份已保存到 ${result.path}`);
+      if (result.saved) toast.success(tr('备份已保存到 {path}', { path: result.path ?? '' }));
     } catch (cause) {
-      toast.error(errorText(cause, '导出备份失败'));
+      toast.error(errorText(cause, tr('导出备份失败')));
     }
   };
 
@@ -121,7 +122,7 @@ export default function Data() {
     try {
       await getClientBridge().reveal(target);
     } catch (cause) {
-      toast.error(errorText(cause, '打开目录失败'));
+      toast.error(errorText(cause, tr('打开目录失败')));
     }
   };
 
@@ -132,7 +133,7 @@ export default function Data() {
       const preview = await getClientBridge().pickBackup();
       if (preview.picked) setImportPreview(preview);
     } catch (cause) {
-      toast.error(errorText(cause, '读取备份文件失败'));
+      toast.error(errorText(cause, tr('读取备份文件失败')));
     } finally {
       setPicking(false);
     }
@@ -144,10 +145,13 @@ export default function Data() {
       setImportPreview(null);
       await refreshAll();
       toast.success(
-        `已导入 ${result.counts.projects} 个项目 · ${result.counts.prompts} 条提示词，原数据已另存为安全副本`,
+        tr('已导入 {projects} 个项目 · {prompts} 条提示词，原数据已另存为安全副本', {
+          projects: String(result.counts.projects),
+          prompts: String(result.counts.prompts),
+        }),
       );
     },
-    onError: (cause) => toast.error(errorText(cause, '导入失败')),
+    onError: (cause) => toast.error(errorText(cause, tr('导入失败'))),
   });
 
   const confirmQuit = useMutation({
@@ -156,7 +160,7 @@ export default function Data() {
       setQuitOpen(false);
       setStopped(true);
     },
-    onError: (cause) => toast.error(errorText(cause, '关闭本地服务失败')),
+    onError: (cause) => toast.error(errorText(cause, tr('关闭本地服务失败'))),
   });
 
   const copyPath = async (value: string): Promise<void> => {
@@ -165,7 +169,7 @@ export default function Data() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      toast.error('复制失败，请手动选中路径复制');
+      toast.error(tr('复制失败，请手动选中路径复制'));
     }
   };
 
@@ -176,10 +180,9 @@ export default function Data() {
           <span className="grid h-12 w-12 place-items-center rounded-xl bg-surface-2 text-ink-2">
             <Power size={20} />
           </span>
-          <div className="text-[15px] font-semibold text-ink-1">本地客户端服务已停止</div>
+          <div className="text-[15px] font-semibold text-ink-1">{tr('本地客户端服务已停止')}</div>
           <p className="text-[12.5px] leading-5 text-ink-2">
-            可以关闭这个页面了。下次使用请双击项目目录里的 <code className="font-mono text-[11.5px]">一键启动.bat</code>，
-            数据仍然保存在本机客户端目录中。
+            {tr('可以关闭这个页面了。下次使用请双击项目目录里的 一键启动.bat，数据仍然保存在本机客户端目录中。')}
           </p>
         </div>
       </div>
@@ -194,9 +197,9 @@ export default function Data() {
     <div className="mx-auto max-w-[1080px] space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink-1">数据与备份</h1>
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink-1">{tr('数据与备份')}</h1>
           <p className="mt-1 text-[13px] leading-5 text-ink-2">
-            提示词数据只保存在这台电脑上，由本地客户端宿主读写；每天自动留一份快照，可随时导出或恢复。
+            {tr('提示词数据只保存在这台电脑上，由本地客户端宿主读写；每天自动留一份快照，可随时导出或恢复。')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -206,7 +209,7 @@ export default function Data() {
             onClick={() => void doExport()}
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink-1 transition-colors hover:bg-hover"
           >
-            <Download size={15} /> 导出备份
+            <Download size={15} /> {tr('导出备份')}
           </button>
           <button
             type="button"
@@ -216,7 +219,7 @@ export default function Data() {
             className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
             {backupNow.isPending ? <Loader2 size={14} className="animate-spin" /> : <Archive size={15} />}
-            立即备份
+            {tr('立即备份')}
           </button>
         </div>
       </header>
@@ -231,15 +234,15 @@ export default function Data() {
       ) : statsQuery.error ? (
         <div className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2.5 text-[12.5px] text-danger">
           <TriangleAlert size={14} className="mt-0.5 shrink-0" />
-          <span>数据概览加载失败：{errorText(statsQuery.error, '未知错误')}</span>
+          <span>{tr('数据概览加载失败：{error}', { error: errorText(statsQuery.error, tr('未知错误')) })}</span>
         </div>
       ) : stats ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <StatTile icon={<Database size={13} />} label="项目" value={stats.projects} />
-          <StatTile icon={<MessagesSquare size={13} />} label="提示词" value={stats.prompts} />
-          <StatTile icon={<NotebookPen size={13} />} label="记事本" value={stats.notebooks ?? 0} />
-          <StatTile icon={<FolderOpen size={13} />} label="分组" value={stats.groups ?? 0} />
-          <StatTile icon={<HardDrive size={13} />} label="数据文件" value={formatBytes(stats.sizeBytes ?? 0)} />
+          <StatTile icon={<Database size={13} />} label={tr('项目')} value={stats.projects} />
+          <StatTile icon={<MessagesSquare size={13} />} label={tr('提示词')} value={stats.prompts} />
+          <StatTile icon={<NotebookPen size={13} />} label={tr('记事本')} value={stats.notebooks ?? 0} />
+          <StatTile icon={<FolderOpen size={13} />} label={tr('分组')} value={stats.groups ?? 0} />
+          <StatTile icon={<HardDrive size={13} />} label={tr('数据文件')} value={formatBytes(stats.sizeBytes ?? 0)} />
         </div>
       ) : null}
 
@@ -247,11 +250,11 @@ export default function Data() {
       <section data-client-info className="v-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-[14px] font-semibold text-ink-1">本机客户端</h2>
+            <h2 className="text-[14px] font-semibold text-ink-1">{tr('本机客户端')}</h2>
             <p className="mt-0.5 text-[12px] text-ink-3">
               {hello?.flavor === 'desktop'
-                ? '桌面客户端：独立窗口运行，数据仍保存在本机数据目录。'
-                : '浏览器宿主：页面在浏览器中运行，数据由本机进程读写。'}
+                ? tr('桌面客户端：独立窗口运行，数据仍保存在本机数据目录。')
+                : tr('浏览器宿主：页面在浏览器中运行，数据由本机进程读写。')}
             </p>
           </div>
           {hello ? (
@@ -270,32 +273,32 @@ export default function Data() {
         ) : helloQuery.error || !hello ? (
           <div className="mt-4 flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2.5 text-[12.5px] text-danger">
             <TriangleAlert size={14} className="mt-0.5 shrink-0" />
-            <span>客户端信息读取失败：{errorText(helloQuery.error, '宿主没有响应')}</span>
+            <span>{tr('客户端信息读取失败：{error}', { error: errorText(helloQuery.error, tr('宿主没有响应')) })}</span>
           </div>
         ) : (
           <>
             <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              <InfoRow label="版本">{hello.version}</InfoRow>
-              <InfoRow label="本机地址">
+              <InfoRow label={tr('版本')}>{hello.version}</InfoRow>
+              <InfoRow label={tr('本机地址')}>
                 <span className="font-mono text-[12px]">{hello.origin}</span>
-                <span className="ml-2 text-ink-3">端口 {hello.port}</span>
+                <span className="ml-2 text-ink-3">{tr('端口 {port}', { port: String(hello.port) })}</span>
               </InfoRow>
-              <InfoRow label="数据文件">
+              <InfoRow label={tr('数据文件')}>
                 <code className="break-all font-mono text-[11.5px] text-ink-2">{hello.dbFile}</code>
                 <button
                   type="button"
                   onClick={() => void copyPath(hello.dbFile)}
-                  aria-label="复制数据文件路径"
+                  aria-label={tr('复制数据文件路径')}
                   className="ml-1.5 inline-flex h-6 w-6 translate-y-1 items-center justify-center rounded-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
                 >
                   {copied ? <Check size={12} className="text-success" /> : <Copy size={12} />}
                 </button>
               </InfoRow>
-              <InfoRow label="备份目录">
+              <InfoRow label={tr('备份目录')}>
                 <code className="break-all font-mono text-[11.5px] text-ink-2">{hello.backupsDir}</code>
               </InfoRow>
-              <InfoRow label="启动时间">{formatDateTime(hello.startedAt)}</InfoRow>
-              <InfoRow label="数据目录">
+              <InfoRow label={tr('启动时间')}>{formatDateTime(hello.startedAt)}</InfoRow>
+              <InfoRow label={tr('数据目录')}>
                 <code className="break-all font-mono text-[11.5px] text-ink-2">{hello.dataDir}</code>
               </InfoRow>
             </dl>
@@ -306,7 +309,7 @@ export default function Data() {
                 onClick={() => void doReveal('db')}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
               >
-                <Database size={13} /> 在资源管理器中显示数据文件
+                <Database size={13} /> {tr('在资源管理器中显示数据文件')}
               </button>
               <button
                 type="button"
@@ -314,7 +317,7 @@ export default function Data() {
                 onClick={() => void doReveal('data')}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
               >
-                <FolderOpen size={13} /> 打开数据目录
+                <FolderOpen size={13} /> {tr('打开数据目录')}
               </button>
               <button
                 type="button"
@@ -322,7 +325,7 @@ export default function Data() {
                 onClick={() => void doReveal('backups')}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
               >
-                <FolderOpen size={13} /> 打开备份目录
+                <FolderOpen size={13} /> {tr('打开备份目录')}
               </button>
             </div>
           </>
@@ -335,17 +338,19 @@ export default function Data() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-ink-1">
-                <History size={15} className="text-ink-3" /> 按天快照
+                <History size={15} className="text-ink-3" /> {tr('按天快照')}
               </h2>
               <p className="mt-0.5 text-[12px] text-ink-3">
-                服务每天第一次写入时自动生成，保留最近 {backupsQuery.data?.keep ?? 14} 份；恢复前会把当前数据另存为安全副本。
+                {tr('服务每天第一次写入时自动生成，保留最近 {keep} 份；恢复前会把当前数据另存为安全副本。', {
+                  keep: String(backupsQuery.data?.keep ?? 14),
+                })}
               </p>
             </div>
             <button
               type="button"
               onClick={() => void backupsQuery.refetch()}
-              aria-label="刷新快照列表"
-              title="刷新快照列表"
+              aria-label={tr('刷新快照列表')}
+              title={tr('刷新快照列表')}
               className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
             >
               <RefreshCw size={13} className={backupsQuery.isFetching ? 'animate-spin' : undefined} />
@@ -361,11 +366,11 @@ export default function Data() {
               </div>
             ) : backupsQuery.error ? (
               <div className="rounded-lg bg-danger-soft px-3 py-2.5 text-[12.5px] text-danger">
-                快照列表加载失败：{errorText(backupsQuery.error, '未知错误')}
+                {tr('快照列表加载失败：{error}', { error: errorText(backupsQuery.error, tr('未知错误')) })}
               </div>
             ) : backups.length === 0 ? (
               <div className="grid min-h-[92px] place-items-center rounded-lg border border-dashed border-line-strong text-[12px] text-ink-3">
-                还没有快照，点右上角「立即备份」生成第一份。
+                {tr('还没有快照，点右上角「立即备份」生成第一份。')}
               </div>
             ) : (
               <ul className="divide-y divide-line-soft overflow-hidden rounded-lg border border-line">
@@ -390,7 +395,7 @@ export default function Data() {
                       onClick={() => setRestoreTarget(item)}
                       className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 transition-colors hover:bg-hover"
                     >
-                      <Upload size={12} /> 恢复
+                      <Upload size={12} /> {tr('恢复')}
                     </button>
                   </li>
                 ))}
@@ -403,9 +408,9 @@ export default function Data() {
           {/* 最近修改的项目 */}
           <section className="v-card p-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[14px] font-semibold text-ink-1">最近修改的项目</h2>
+              <h2 className="text-[14px] font-semibold text-ink-1">{tr('最近修改的项目')}</h2>
               <Link to="/projects" className="text-[12px] font-medium text-brand hover:underline">
-                全部
+                {tr('全部')}
               </Link>
             </div>
             {statsQuery.isPending ? (
@@ -415,7 +420,7 @@ export default function Data() {
                 ))}
               </div>
             ) : (stats?.recentProjects ?? []).length === 0 ? (
-              <div className="mt-3 text-[12.5px] text-ink-3">还没有项目。</div>
+              <div className="mt-3 text-[12.5px] text-ink-3">{tr('还没有项目。')}</div>
             ) : (
               <ul className="mt-2 divide-y divide-line-soft">
                 {(stats?.recentProjects ?? []).map((row) => (
@@ -427,7 +432,9 @@ export default function Data() {
                     >
                       {row.name}
                     </Link>
-                    <span className="shrink-0 font-mono text-[11px] text-ink-3">{row.prompt_count} 条</span>
+                    <span className="shrink-0 font-mono text-[11px] text-ink-3">
+                      {tr('{n} 条', { n: String(row.prompt_count) })}
+                    </span>
                     <span className="hidden shrink-0 text-[11px] text-ink-3 sm:inline">{formatDateTime(row.updated_at)}</span>
                   </li>
                 ))}
@@ -438,7 +445,7 @@ export default function Data() {
           {/* 导入与迁移 */}
           <section className="v-card p-5">
             <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-ink-1">
-              <Info size={15} className="text-ink-3" /> 导入与迁移
+              <Info size={15} className="text-ink-3" /> {tr('导入与迁移')}
             </h2>
             <div className="mt-3 space-y-2">
               <button
@@ -450,8 +457,8 @@ export default function Data() {
               >
                 {picking ? <Loader2 size={15} className="animate-spin text-ink-3" /> : <Upload size={15} className="text-ink-3" />}
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12.5px] font-medium text-ink-1">从备份文件导入</span>
-                  <span className="mt-0.5 block text-[11.5px] text-ink-3">选择之前导出的 JSON 备份，覆盖前会自动留安全副本。</span>
+                  <span className="block text-[12.5px] font-medium text-ink-1">{tr('从备份文件导入')}</span>
+                  <span className="mt-0.5 block text-[11.5px] text-ink-3">{tr('选择之前导出的 JSON 备份，覆盖前会自动留安全副本。')}</span>
                 </span>
               </button>
               <Link
@@ -460,23 +467,23 @@ export default function Data() {
               >
                 <CloudDownload size={15} className="text-ink-3" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12.5px] font-medium text-ink-1">从云端导入旧数据</span>
-                  <span className="mt-0.5 block text-[11.5px] text-ink-3">用早期云端账号登录一次，把旧项目搬到本机（一次性迁移工具）。</span>
+                  <span className="block text-[12.5px] font-medium text-ink-1">{tr('从云端导入旧数据')}</span>
+                  <span className="mt-0.5 block text-[11.5px] text-ink-3">{tr('用早期云端账号登录一次，把旧项目搬到本机（一次性迁移工具）。')}</span>
                 </span>
               </Link>
             </div>
             <div className="mt-3 flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[11.5px] leading-5 text-ink-2">
               <ShieldAlert size={13} className="mt-0.5 shrink-0 text-warning" />
-              <span>恢复快照、导入备份都会覆盖本机当前数据；覆盖前会自动生成一份安全副本，仍建议先「导出备份」。</span>
+              <span>{tr('恢复快照、导入备份都会覆盖本机当前数据；覆盖前会自动生成一份安全副本，仍建议先「导出备份」。')}</span>
             </div>
           </section>
 
           {/* 关闭服务 */}
           <section className="v-card flex items-center justify-between gap-3 p-4">
             <div className="min-w-0">
-              <div className="text-[13px] font-medium text-ink-1">关闭本地服务</div>
+              <div className="text-[13px] font-medium text-ink-1">{tr('关闭本地服务')}</div>
               <div className="mt-0.5 text-[11.5px] leading-5 text-ink-3">
-                停止宿主进程后本页将无法读写数据，直到重新运行 一键启动.bat。
+                {tr('停止宿主进程后本页将无法读写数据，直到重新运行 一键启动.bat。')}
               </div>
             </div>
             <button
@@ -485,7 +492,7 @@ export default function Data() {
               onClick={() => setQuitOpen(true)}
               className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-[12px] text-ink-1 transition-colors hover:border-danger hover:text-danger"
             >
-              <Power size={13} /> 关闭服务
+              <Power size={13} /> {tr('关闭服务')}
             </button>
           </section>
         </div>
@@ -496,12 +503,19 @@ export default function Data() {
         <DialogContent className="max-w-[440px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-[16px]">
-              <TriangleAlert size={16} className="text-danger" /> 恢复快照
+              <TriangleAlert size={16} className="text-danger" /> {tr('恢复快照')}
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-6 text-ink-2">
-              将用快照 <span className="font-mono text-[12px] text-ink-1">{restoreTarget?.name}</span> 覆盖当前全部数据：
-              {stats ? `当前 ${stats.projects} 个项目 · ${stats.prompts} 条提示词` : '当前数据'} 会回到生成该快照时的状态。
-              恢复前会自动把当前数据另存为 <span className="font-mono text-[11.5px] text-ink-1">db.before-restore-*.json</span> 安全副本。
+              {tr('将用快照 {name} 覆盖当前全部数据：', { name: restoreTarget?.name ?? '' })}
+              {tr('{current} 会回到生成该快照时的状态。', {
+                current: stats
+                  ? tr('当前 {projects} 个项目 · {prompts} 条提示词', {
+                      projects: String(stats.projects),
+                      prompts: String(stats.prompts),
+                    })
+                  : tr('当前数据'),
+              })}
+              {tr('恢复前会自动把当前数据另存为 db.before-restore-*.json 安全副本。')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -510,7 +524,7 @@ export default function Data() {
               onClick={() => setRestoreTarget(null)}
               className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
             >
-              取消
+              {tr('取消')}
             </button>
             <button
               type="button"
@@ -519,7 +533,7 @@ export default function Data() {
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-on-danger transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {restore.isPending ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-              确认恢复
+              {tr('确认恢复')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -530,14 +544,19 @@ export default function Data() {
         <DialogContent className="max-w-[440px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-[16px]">
-              <TriangleAlert size={16} className="text-warning" /> 从备份文件导入
+              <TriangleAlert size={16} className="text-warning" /> {tr('从备份文件导入')}
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-6 text-ink-2">
-              已选取 <span className="font-mono text-[12px] text-ink-1">{importPreview?.name}</span>
-              {typeof importPreview?.size === 'number' ? `（${formatBytes(importPreview.size)}）` : ''}，包含{' '}
-              {importPreview?.counts?.projects ?? 0} 个项目 · {importPreview?.counts?.prompts ?? 0} 条提示词 ·{' '}
-              {importPreview?.counts?.notebooks ?? 0} 个记事本 · {importPreview?.counts?.groups ?? 0} 个分组。
-              导入会覆盖本机现有数据，覆盖前会自动另存一份 <span className="font-mono text-[11.5px] text-ink-1">db.before-import-*.json</span> 安全副本。
+              {tr('已选取 {name}（{size}），包含 {projects} 个项目 · {prompts} 条提示词 · {notebooks} 个记事本 · {groups} 个分组。', {
+                name: importPreview?.name ?? '',
+                size:
+                  typeof importPreview?.size === 'number' ? formatBytes(importPreview.size) : '',
+                projects: String(importPreview?.counts?.projects ?? 0),
+                prompts: String(importPreview?.counts?.prompts ?? 0),
+                notebooks: String(importPreview?.counts?.notebooks ?? 0),
+                groups: String(importPreview?.counts?.groups ?? 0),
+              })}
+              {tr('导入会覆盖本机现有数据，覆盖前会自动另存一份 db.before-import-*.json 安全副本。')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -546,7 +565,7 @@ export default function Data() {
               onClick={() => setImportPreview(null)}
               className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
             >
-              取消
+              {tr('取消')}
             </button>
             <button
               type="button"
@@ -555,7 +574,7 @@ export default function Data() {
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-on-danger transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {confirmImport.isPending ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-              确认导入并覆盖
+              {tr('确认导入并覆盖')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -566,11 +585,11 @@ export default function Data() {
         <DialogContent className="max-w-[420px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-[16px]">
-              <Power size={16} className="text-danger" /> 关闭本地服务
+              <Power size={16} className="text-danger" /> {tr('关闭本地服务')}
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-6 text-ink-2">
-              关闭后本机宿主进程会退出，当前页面无法继续读写数据（数据本身不受影响）。
-              下次使用请重新双击 <span className="font-mono text-[12px] text-ink-1">一键启动.bat</span>。
+              {tr('关闭后本机宿主进程会退出，当前页面无法继续读写数据（数据本身不受影响）。')}
+              {tr('下次使用请重新双击 一键启动.bat。')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -579,7 +598,7 @@ export default function Data() {
               onClick={() => setQuitOpen(false)}
               className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
             >
-              取消
+              {tr('取消')}
             </button>
             <button
               type="button"
@@ -588,7 +607,7 @@ export default function Data() {
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-on-danger transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {confirmQuit.isPending ? <Loader2 size={14} className="animate-spin" /> : <Power size={14} />}
-              关闭服务
+              {tr('关闭服务')}
             </button>
           </DialogFooter>
         </DialogContent>

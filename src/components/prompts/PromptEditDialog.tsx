@@ -12,6 +12,7 @@ const RichTextEditor = lazy(() =>
 );
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { tr } from '@/lib/i18n';
 
 /** 整条记录的编辑表单（菜单里的「编辑」入口）。单元格双击是另一条更快的路径。 */
 export function PromptEditDialog({
@@ -39,7 +40,7 @@ export function PromptEditDialog({
     setError('');
     const content = normalizeRich(draft.content) ?? '';
     if (!content.trim() && !draft.module.trim()) {
-      setError('提示词内容与模块至少填写一项');
+      setError(tr('提示词内容与模块至少填写一项'));
       return;
     }
     setSaving(true);
@@ -53,11 +54,11 @@ export function PromptEditDialog({
         tool: draft.tool.trim() || null,
         model: draft.model.trim() || null,
       });
-      toast.success('提示词已保存');
+      toast.success(tr('提示词已保存'));
       onSaved(next);
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '保存失败');
+      setError(cause instanceof Error ? cause.message : tr('保存失败'));
     } finally {
       setSaving(false);
     }
@@ -72,7 +73,7 @@ export function PromptEditDialog({
     >
       <DialogContent className="max-h-[92vh] w-[min(920px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none">
         <DialogHeader>
-          <DialogTitle className="text-[16px]">编辑提示词</DialogTitle>
+          <DialogTitle className="text-[16px]">{tr('编辑提示词')}</DialogTitle>
           <DialogDescription className="text-[12.5px] text-ink-3">
             {prompt?.code} · 保存后立即生效，表格中的单元格会同步更新。
           </DialogDescription>
@@ -147,7 +148,7 @@ function PromptForm({
     >
       <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">编号</span>
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('编号')}</span>
           <Input
             value={code}
             onChange={(event) => setCode(event.target.value)}
@@ -155,12 +156,12 @@ function PromptForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">模块</span>
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('模块')}</span>
           <Input
             value={moduleName}
             maxLength={40}
             onChange={(event) => setModuleName(event.target.value)}
-            placeholder="例如：需求澄清 / 代码评审"
+            placeholder={tr('例如：需求澄清 / 代码评审')}
             className="h-9 text-[13px]"
           />
         </label>
@@ -168,13 +169,13 @@ function PromptForm({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-ink-2">提示词内容</div>
+          <div className="mb-1.5 text-[12px] font-medium text-ink-2">{tr('提示词内容')}</div>
           <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-line bg-surface-2" />}>
             <RichTextEditor
               ref={contentRef}
               promptId={prompt.id}
               initialHtml={toEditorHtml(content)}
-              placeholder="粘贴完整提示词，支持加粗、列表、代码"
+              placeholder={tr('粘贴完整提示词，支持加粗、列表、代码')}
               minHeight={260}
               onChange={setContent}
               onBusyChange={trackBusy}
@@ -185,14 +186,14 @@ function PromptForm({
 
         <div>
           <div className="mb-1.5 text-[12px] font-medium text-ink-2">
-            提炼总结 <span className="font-normal text-ink-3">（通用版，可单独复制）</span>
+            {tr('提炼总结')}<span className="font-normal text-ink-3">{tr('（通用版，可单独复制）')}</span>
           </div>
           <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-line bg-surface-2" />}>
             <RichTextEditor
               ref={refinedRef}
               promptId={prompt.id}
               initialHtml={toEditorHtml(refined)}
-              placeholder="去掉具体项目信息，留下可复用的结构与约束"
+              placeholder={tr('去掉具体项目信息，留下可复用的结构与约束')}
               minHeight={260}
               onChange={setRefined}
               onBusyChange={trackBusy}
@@ -204,7 +205,7 @@ function PromptForm({
 
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">状态</span>
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('状态')}</span>
           <select
             value={status}
             onChange={(event) => setStatus(normalizePromptStatus(event.target.value))}
@@ -212,26 +213,26 @@ function PromptForm({
           >
             {PROMPT_STATUS_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {tr(option.label)}
               </option>
             ))}
           </select>
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">使用工具</span>
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('使用工具')}</span>
           <Input
             value={tool}
             onChange={(event) => setTool(event.target.value)}
-            placeholder="如 Codex"
+            placeholder={tr('如 Codex')}
             className="h-9 text-[13px]"
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">使用模型</span>
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('使用模型')}</span>
           <Input
             value={model}
             onChange={(event) => setModel(event.target.value)}
-            placeholder="如 GPT-6 Astra"
+            placeholder={tr('如 GPT-6 Astra')}
             className="h-9 text-[13px]"
           />
         </label>
@@ -249,16 +250,16 @@ function PromptForm({
           onClick={onCancel}
           className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
         >
-          取消
+          {tr('取消')}
         </button>
-        {busy > 0 ? <span className="mr-1 self-center text-[11.5px] text-ink-3">正在处理图片…</span> : null}
+        {busy > 0 ? <span className="mr-1 self-center text-[11.5px] text-ink-3">{tr('正在处理图片…')}</span> : null}
         <button
           type="submit"
           disabled={saving || busy > 0}
           className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-          保存
+          {tr('保存')}
         </button>
       </DialogFooter>
     </form>

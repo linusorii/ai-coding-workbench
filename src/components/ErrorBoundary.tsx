@@ -1,6 +1,7 @@
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { subscribeLanguage, tr } from '@/lib/i18n';
 
 /**
  * Error boundary for the app shell and for individual routes.
@@ -38,6 +39,17 @@ export default class ErrorBoundary extends Component<Props, State> {
     console.error(`[ErrorBoundary${this.props.scope ? ` · ${this.props.scope}` : ''}]`, error, info.componentStack);
   }
 
+  private unsubscribe?: () => void;
+
+  componentDidMount() {
+    // 语言切换时重渲染错误页（类组件没有 hook，手动订阅）
+    this.unsubscribe = subscribeLanguage(() => this.forceUpdate());
+  }
+
+  componentWillUnmount() {
+    this.unsubscribe?.();
+  }
+
   private reset = () => {
     this.setState({ error: null });
     this.props.onReset?.();
@@ -65,12 +77,12 @@ export default class ErrorBoundary extends Component<Props, State> {
 
           <div>
             <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-1">
-              {chunkFailed ? '页面资源加载失败' : '这一页渲染时出错了'}
+              {chunkFailed ? tr('页面资源加载失败') : tr('这一页渲染时出错了')}
             </h2>
             <p className="mt-1.5 text-[13px] leading-5 text-ink-2">
               {chunkFailed
-                ? '通常是版本更新后，浏览器还在用旧的分块文件。重新加载一次即可载入新版本。'
-                : '其他页面不受影响，可以重试这一页，或回到「我的项目」。'}
+                ? tr('通常是版本更新后，浏览器还在用旧的分块文件。重新加载一次即可载入新版本。')
+                : tr('其他页面不受影响，可以重试这一页，或回到「我的项目」。')}
             </p>
           </div>
 
@@ -91,13 +103,13 @@ export default class ErrorBoundary extends Component<Props, State> {
               className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-1 transition-colors duration-150 hover:bg-hover"
             >
               <RotateCcw size={14} className="text-ink-3" />
-              {chunkFailed ? '重新加载页面' : '重试'}
+              {chunkFailed ? tr('重新加载页面') : tr('重试')}
             </button>
             <a
               href="/"
               className="flex h-9 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover"
             >
-              回到我的项目
+              {tr('回到我的项目')}
             </a>
           </div>
         </div>

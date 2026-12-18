@@ -48,11 +48,17 @@ let cleanupStarted = false;
 
 /* -------------------------------------------------------- 自绘窗口顶栏配色 */
 
-/** 与 index.css 的 canvas / text-1 保持一致（浅色 #ededed/#1c1c1c，深色 #141414/#f0f0f0） */
+/**
+ * 窗口按钮区域配色：
+ * 底色固定透明，让页面（含登录弹窗的毛玻璃遮罩）透上来，避免出现比背景更深的一块；
+ * 符号色跟随明暗主题（浅色 #1c1c1c，深色 #f0f0f0）。悬停 / 按下的高亮由系统绘制。
+ */
+const TRANSPARENT = 'rgba(0,0,0,0)';
+
 function overlayFor(theme) {
   return theme === 'dark'
-    ? { color: '#141414', symbolColor: '#f0f0f0', height: TITLEBAR_HEIGHT }
-    : { color: '#ededed', symbolColor: '#1c1c1c', height: TITLEBAR_HEIGHT };
+    ? { color: TRANSPARENT, symbolColor: '#f0f0f0', height: TITLEBAR_HEIGHT }
+    : { color: TRANSPARENT, symbolColor: '#1c1c1c', height: TITLEBAR_HEIGHT };
 }
 
 let currentOverlay = isMac ? null : overlayFor(nativeTheme.shouldUseDarkColors ? 'dark' : 'light');
@@ -75,11 +81,11 @@ ipcMain.on('desktop:set-overlay', (event, colors) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
   const hex = /^#[0-9a-fA-F]{6}$/;
-  const color = typeof colors?.color === 'string' && hex.test(colors.color) ? colors.color : null;
   const symbolColor =
     typeof colors?.symbolColor === 'string' && hex.test(colors.symbolColor) ? colors.symbolColor : null;
-  if (!color || !symbolColor) return;
-  const overlay = { color, symbolColor, height: TITLEBAR_HEIGHT };
+  if (!symbolColor) return;
+  /* 底色始终透明，只接收符号色，避免页面把按钮区域刷成一块深色 */
+  const overlay = { color: TRANSPARENT, symbolColor, height: TITLEBAR_HEIGHT };
   try {
     win.setTitleBarOverlay(overlay);
     currentOverlay = overlay;

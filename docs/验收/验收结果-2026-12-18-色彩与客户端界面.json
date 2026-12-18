@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T14:10:00.111Z",
+  "startedAt": "2026-12-18T15:50:51.430Z",
   "assertions": [
     {
       "id": "T-03c",
@@ -371,7 +371,7 @@
       "name": "/data 展示客户端版本、端口、数据文件与备份目录（来自 client:hello）",
       "pass": true,
       "detail": {
-        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.5.0\n版本\n0.5.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hpsmA0\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hpsmA0\\home\\data\\backups\n启动时间\n2026-12-18 06:10\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hpsmA0\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
+        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.6.2\n版本\n0.6.2\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-0tKcw7\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-0tKcw7\\home\\data\\backups\n启动时间\n2026-12-18 07:50\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-0tKcw7\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
       }
     },
     {
@@ -401,7 +401,7 @@
       "name": "快照恢复前弹出确认弹窗并说明安全副本；取消不改数据",
       "pass": true,
       "detail": {
-        "text": "恢复快照\n\n将用快照 db-2026-12-18.json 覆盖当前全部数据：当前 14 个项目 · 17 条提示词 会回到生成该快照时的状态。 恢复前会自动把当前数据另存为 db.before-restore-*.json 安全副本。\n\n取消\n确认恢复\n关闭"
+        "text": "恢复快照\n\n将用快照 db-2026-12-18.json 覆盖当前全部数据：当前 14 个项目 · 17 条提示词 会回到生成该快照时的状态。恢复前会自动把当前数据另存为 db.before-restore-*.json 安全副本。\n\n取消\n确认恢复\n关闭"
       }
     },
     {
@@ -524,7 +524,7 @@
   ],
   "fatal": null,
   "finalUrl": "http://127.0.0.1:42733/data",
-  "finishedAt": "2026-12-18T14:10:12.808Z",
+  "finishedAt": "2026-12-18T15:51:03.525Z",
   "summary": {
     "total": 45,
     "passed": 45,

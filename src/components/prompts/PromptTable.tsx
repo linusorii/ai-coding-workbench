@@ -55,6 +55,7 @@ const RichTextEditor = lazy(() =>
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 /**
  * 提示词表格。
@@ -151,7 +152,7 @@ function CellValue({
     <div
       role="button"
       tabIndex={0}
-      title="双击编辑"
+      title={tr('双击编辑')}
       data-cell={cellKey}
       onDoubleClick={(event) => onOpen(event.currentTarget)}
       onKeyDown={(event) => {
@@ -169,7 +170,7 @@ function CellValue({
       {column.select ? (
         <StatusBadge value={value} />
       ) : isBlank(text) && images === 0 ? (
-        <span className="min-w-0 truncate text-[12px] text-ink-3">{column.placeholder}</span>
+        <span className="min-w-0 truncate text-[12px] text-ink-3">{tr(column.placeholder)}</span>
       ) : (
         <span
           className={cn(
@@ -208,7 +209,7 @@ function StatusBadge({ value }: { value: string }) {
       )}
     >
       <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', option.dotClassName)} />
-      {option.label}
+      {tr(option.label)}
     </span>
   );
 }
@@ -276,7 +277,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
       await onDelete();
       closeAll();
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : '删除失败');
+      toast.error(cause instanceof Error ? cause.message : tr('删除失败'));
     } finally {
       setDeleting(false);
     }
@@ -289,7 +290,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
         onClick={onDetail}
         className="inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
       >
-        <Eye size={13} /> 详情
+        <Eye size={13} /> {tr('详情')}
       </button>
       <button
         ref={triggerRef}
@@ -302,7 +303,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
           menuOpen && 'bg-surface-2 text-ink-1',
         )}
       >
-        更多 <ChevronDown size={13} />
+        {tr('更多')}<ChevronDown size={13} />
       </button>
 
       {menuOpen && menuPos
@@ -324,7 +325,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                     onEdit();
                   }}
                 >
-                  <Pencil size={13} /> 编辑
+                  <Pencil size={13} /> {tr('编辑')}
                 </button>
                 <button
                   type="button"
@@ -335,7 +336,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                     openConfirm(event.currentTarget);
                   }}
                 >
-                  <Trash2 size={13} /> 删除
+                  <Trash2 size={13} /> {tr('删除')}
                 </button>
               </div>
 
@@ -344,14 +345,14 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                   <div className="fixed inset-0 z-[72]" onClick={() => setConfirmPos(null)} />
                   <div
                     role="dialog"
-                    aria-label="确认删除提示词"
+                    aria-label={tr('确认删除提示词')}
                     data-delete-code={prompt.code}
                     className="fixed z-[73] rounded-xl border border-line bg-surface p-3 shadow-pop"
                     style={{ left: confirmPos.left, top: confirmPos.top, width: CONFIRM_WIDTH }}
                   >
-                    <div className="text-[12.5px] font-medium text-ink-1">删除这条提示词？</div>
+                    <div className="text-[12.5px] font-medium text-ink-1">{tr('删除这条提示词？')}</div>
                     <div className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-ink-3">
-                      {prompt.code} · {richToText(prompt.content).trim() || '（空内容）'}
+                      {prompt.code} · {richToText(prompt.content).trim() || tr('（空内容）')}
                     </div>
                     <div className="mt-3 flex justify-end gap-2">
                       <button
@@ -359,7 +360,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                         className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 hover:bg-hover"
                         onClick={() => setConfirmPos(null)}
                       >
-                        <X size={12} /> 取消
+                        <X size={12} /> {tr('取消')}
                       </button>
                       <button
                         type="button"
@@ -368,7 +369,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                         onClick={() => void confirmDelete()}
                       >
                         {deleting ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-                        删除
+                        {tr('删除')}
                       </button>
                     </div>
                   </div>
@@ -522,7 +523,7 @@ function CellEditor({
     const patch = buildPatch();
     if (!patch) {
       setSaveState('invalid');
-      setError(editing.field === 'content' ? '提示词内容不能为空' : '');
+      setError(editing.field === 'content' ? tr('提示词内容不能为空') : '');
       return false;
     }
 
@@ -547,7 +548,7 @@ function CellEditor({
     } catch (cause) {
       dirtyRef.current = true;
       setSaveState('error');
-      setError(cause instanceof Error ? cause.message : '自动保存失败');
+      setError(cause instanceof Error ? cause.message : tr('自动保存失败'));
       return false;
     } finally {
       inflightRef.current = null;
@@ -638,24 +639,24 @@ function CellEditor({
   const editorMin = expanded ? (editorMax ?? preferred) : editorMax ? Math.min(preferred, editorMax) : preferred;
 
   const status = busy
-    ? '图片处理中…'
+    ? tr('图片处理中…')
     : saveState === 'saving'
-      ? '保存中…'
+      ? tr('保存中…')
       : saveState === 'dirty'
-        ? '未保存'
+        ? tr('未保存')
         : saveState === 'error'
-          ? '保存失败'
+          ? tr('保存失败')
           : saveState === 'invalid'
-            ? '内容不能为空'
+            ? tr('内容不能为空')
             : saveState === 'saved' && savedAt
               ? `已保存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}`
-              : '自动保存';
+              : tr('自动保存');
 
   const panel = (
     <>
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-1.5 pt-3">
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-[13.5px] font-medium text-ink-1">{column.label}</span>
+          <span className="truncate text-[13.5px] font-medium text-ink-1">{tr(column.label)}</span>
           <span
             className={cn(
               'shrink-0 text-[11px]',
@@ -681,14 +682,14 @@ function CellEditor({
               }}
               className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
             >
-              <Copy size={12} /> 复制原文
+              <Copy size={12} /> {tr('复制原文')}
             </button>
           ) : null}
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            aria-label={expanded ? '还原' : '最大化'}
-            title={expanded ? '还原' : '最大化'}
+            aria-label={expanded ? tr('还原') : tr('最大化')}
+            title={expanded ? tr('还原') : tr('最大化')}
             className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
@@ -696,7 +697,7 @@ function CellEditor({
           <button
             type="button"
             onClick={() => void close()}
-            aria-label="关闭"
+            aria-label={tr('关闭')}
             className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             <X size={15} />
@@ -706,7 +707,7 @@ function CellEditor({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
         {column.select ? (
-          <div role="listbox" aria-label="选择状态" className="flex flex-col gap-0.5">
+          <div role="listbox" aria-label={tr('选择状态')} className="flex flex-col gap-0.5">
             {PROMPT_STATUS_OPTIONS.map((option) => {
               const active = normalizePromptStatus(draft) === option.value;
               return (
@@ -723,7 +724,7 @@ function CellEditor({
                   )}
                 >
                   <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', option.dotClassName)} />
-                  <span className="flex-1">{option.label}</span>
+                  <span className="flex-1">{tr(option.label)}</span>
                   {active ? <Check size={13} className="shrink-0 text-brand" /> : null}
                 </button>
               );
@@ -743,7 +744,7 @@ function CellEditor({
               promptId={editing.prompt.id}
               key={`${editing.prompt.id}-${editing.field}-${seed}`}
               initialHtml={toEditorHtml(draft)}
-              placeholder={column.placeholder}
+              placeholder={tr(column.placeholder)}
               minHeight={editorMin}
               maxHeight={editorMax}
               onChange={(html) => {
@@ -765,7 +766,7 @@ function CellEditor({
               setDraft(event.target.value);
               scheduleSave();
             }}
-            placeholder={column.placeholder}
+            placeholder={tr(column.placeholder)}
             className="w-full resize-none rounded-md border border-line bg-surface-2 px-3 py-2 text-[13px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
           />
         ) : (
@@ -783,7 +784,7 @@ function CellEditor({
                 void close();
               }
             }}
-            placeholder={column.placeholder}
+            placeholder={tr(column.placeholder)}
             className={cn('h-10 text-[13px]', column.mono && 'font-mono text-[12px]')}
           />
         )}
@@ -803,7 +804,7 @@ function CellEditor({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`编辑${column.label}`}
+          aria-label={tr('编辑{column}', { column: tr(column.label) })}
           className="fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
           style={{ inset: EXPANDED_MARGIN }}
         >
@@ -899,14 +900,14 @@ export function PromptTable({
           style={{ gridTemplateColumns: GRID }}
         >
           <div className="px-2 text-center">#</div>
-          <div className="px-2">编号</div>
-          <div className="px-2">状态</div>
-          <div className="px-2">模块</div>
-          <div className="px-2">提示词内容</div>
-          <div className="px-2">提炼总结</div>
-          <div className="px-2">使用工具</div>
-          <div className="px-2">使用模型</div>
-          <div className="px-2 text-right">操作</div>
+          <div className="px-2">{tr('编号')}</div>
+          <div className="px-2">{tr('状态')}</div>
+          <div className="px-2">{tr('模块')}</div>
+          <div className="px-2">{tr('提示词内容')}</div>
+          <div className="px-2">{tr('提炼总结')}</div>
+          <div className="px-2">{tr('使用工具')}</div>
+          <div className="px-2">{tr('使用模型')}</div>
+          <div className="px-2 text-right">{tr('操作')}</div>
         </div>
 
         <div className="mt-1 flex flex-col gap-1">
@@ -970,7 +971,7 @@ export function PromptTable({
                         }
                       : undefined
                   }
-                  title={canReorder ? '拖动调整顺序' : undefined}
+                  title={canReorder ? tr('拖动调整顺序') : undefined}
                   className={cn(
                     'group/handle flex items-start justify-center px-2 font-mono text-[11.5px] leading-5 text-ink-3',
                     canReorder && 'cursor-grab select-none active:cursor-grabbing',
@@ -1021,7 +1022,7 @@ export function PromptTable({
                 className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
                 {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />}
-                新增提示词
+                {tr('新增提示词')}
               </button>
             </div>
           ) : null}
@@ -1067,7 +1068,7 @@ export function PromptDetailDialog({
       setCopied(which);
       window.setTimeout(() => setCopied(null), 1600);
     } catch {
-      toast.error('复制失败，请手动选中文本复制');
+      toast.error(tr('复制失败，请手动选中文本复制'));
     }
   };
 
@@ -1079,7 +1080,7 @@ export function PromptDetailDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="提示词详情"
+        aria-label={tr('提示词详情')}
         className="mt-4 w-[min(920px,calc(100vw-24px))] rounded-xl border border-line bg-surface shadow-pop"
         onClick={stop}
       >
@@ -1089,7 +1090,7 @@ export function PromptDetailDialog({
               <span className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-2">
                 {prompt.code}
               </span>
-              <span className="text-[13px] font-medium text-ink-1">{prompt.module?.trim() || '未分模块'}</span>
+              <span className="text-[13px] font-medium text-ink-1">{prompt.module?.trim() || tr('未分模块')}</span>
             </div>
             <div className="mt-1.5 text-[11.5px] text-ink-3">
               创建 {formatDateTime(prompt.created_at)} · 更新 {formatDateTime(prompt.updated_at)}
@@ -1102,19 +1103,19 @@ export function PromptDetailDialog({
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 transition-colors hover:bg-hover"
             >
               {copied === 'content' ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-              {copied === 'content' ? '已复制' : '复制内容'}
+              {copied === 'content' ? tr('已复制') : tr('复制内容')}
             </button>
             <button
               type="button"
               onClick={() => onEdit(prompt)}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 transition-colors hover:bg-hover"
             >
-              <Pencil size={13} /> 编辑
+              <Pencil size={13} /> {tr('编辑')}
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="关闭"
+              aria-label={tr('关闭')}
               className="grid h-8 w-8 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink-1"
             >
               <X size={16} />
@@ -1124,13 +1125,13 @@ export function PromptDetailDialog({
 
         <div className="grid gap-4 px-5 py-4 lg:grid-cols-2">
           <section>
-            <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-3">提示词内容</div>
+            <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-3">{tr('提示词内容')}</div>
             <RichView value={prompt.content} empty="（空内容）" className="max-h-[48vh]" />
           </section>
 
           <section>
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-ink-3">提炼总结</span>
+              <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-ink-3">{tr('提炼总结')}</span>
               <button
                 type="button"
                 disabled={isRichEmpty(prompt.refined_summary)}
@@ -1138,7 +1139,7 @@ export function PromptDetailDialog({
                 className="inline-flex h-7 items-center gap-1 rounded-md border border-line-strong bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {copied === 'refined' ? <Check size={12} className="text-success" /> : <Copy size={12} />}
-                {copied === 'refined' ? '已复制' : '复制总结'}
+                {copied === 'refined' ? tr('已复制') : tr('复制总结')}
               </button>
             </div>
             <RichView
@@ -1149,11 +1150,11 @@ export function PromptDetailDialog({
           </section>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:col-span-2">
-            <Meta label="状态" value={promptStatusLabel(prompt.status)} />
-            <Meta label="使用工具" value={prompt.tool || '—'} />
-            <Meta label="使用模型" value={prompt.model || '—'} />
-            <Meta label="编号" value={prompt.code} mono />
-            <Meta label="排序" value={String(prompt.sort_order)} mono />
+            <Meta label={tr('状态')} value={promptStatusLabel(prompt.status)} />
+            <Meta label={tr('使用工具')} value={prompt.tool || '—'} />
+            <Meta label={tr('使用模型')} value={prompt.model || '—'} />
+            <Meta label={tr('编号')} value={prompt.code} mono />
+            <Meta label={tr('排序')} value={String(prompt.sort_order)} mono />
           </div>
         </div>
       </div>
@@ -1187,9 +1188,9 @@ function RichView({ value, empty, className }: { value: string | null; empty: st
         event.preventDefault();
         void downloadAttachment(
           Number(chip.getAttribute('data-file') ?? 0),
-          chip.getAttribute('data-name') ?? '附件',
+          chip.getAttribute('data-name') ?? tr('附件'),
         ).catch((cause) => {
-          toast.error(cause instanceof Error ? cause.message : '附件下载失败');
+          toast.error(cause instanceof Error ? cause.message : tr('附件下载失败'));
         });
       }}
       dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(value)) }}

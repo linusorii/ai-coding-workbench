@@ -1,4 +1,5 @@
 import React from "react";
+import { subscribeLanguage, tr } from "@/lib/i18n";
 
 /**
  * 全局渲染错误边界。
@@ -35,6 +36,16 @@ export class ErrorBoundary extends React.Component<
     this.reset = this.reset.bind(this);
   }
 
+  private unsubscribe?: () => void;
+
+  componentDidMount() {
+    this.unsubscribe = subscribeLanguage(() => this.forceUpdate());
+  }
+
+  componentWillUnmount() {
+    this.unsubscribe?.();
+  }
+
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
@@ -69,7 +80,7 @@ export class ErrorBoundary extends React.Component<
         }}
       >
         <div style={{ maxWidth: 560, textAlign: "center" }}>
-          <div style={{ fontSize: 28, marginBottom: 12 }}>页面出现异常</div>
+          <div style={{ fontSize: 28, marginBottom: 12 }}>{tr('页面出现异常')}</div>
           <div
             style={{
               fontSize: 13,
@@ -98,7 +109,7 @@ export class ErrorBoundary extends React.Component<
                 cursor: "pointer",
               }}
             >
-              重试
+              {tr('重试')}
             </button>
             <button
               onClick={() => location.reload()}
@@ -110,7 +121,7 @@ export class ErrorBoundary extends React.Component<
                 cursor: "pointer",
               }}
             >
-              重新加载
+              {tr('重新加载')}
             </button>
             <button
               onClick={() => {
@@ -128,7 +139,7 @@ export class ErrorBoundary extends React.Component<
                 cursor: "pointer",
               }}
             >
-              复制错误信息
+              {tr('复制错误信息')}
             </button>
           </div>
         </div>
