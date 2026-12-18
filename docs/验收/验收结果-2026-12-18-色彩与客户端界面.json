@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T11:37:40.437Z",
+  "startedAt": "2026-12-18T12:36:59.609Z",
   "assertions": [
     {
       "id": "T-03c",
@@ -50,23 +50,10 @@
     },
     {
       "id": "T-06a",
-      "name": "浅色当前导航项使用青绿强调条与选中底，文字为一级文字色",
+      "name": "浅色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
       "pass": true,
       "detail": {
-        "bar": {
-          "color": "rgb(28, 28, 28)",
-          "bg": "rgb(0, 107, 115)",
-          "borderColor": "rgb(229, 231, 235)",
-          "borderLeftColor": "rgb(229, 231, 235)",
-          "borderWidth": 0,
-          "borderLeftWidth": 0,
-          "radius": 0,
-          "shadow": "none",
-          "fontSize": "13px",
-          "fontWeight": "500",
-          "w": 2,
-          "h": 16
-        },
+        "bar": null,
         "navBg": "color(srgb 0 0.419608 0.45098 / 0.11)",
         "navColor": "rgb(28, 28, 28)"
       }
@@ -159,23 +146,10 @@
     },
     {
       "id": "T-06b",
-      "name": "深色当前导航项使用青绿强调条与选中底，文字为一级文字色",
+      "name": "深色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
       "pass": true,
       "detail": {
-        "bar": {
-          "color": "rgb(240, 240, 240)",
-          "bg": "rgb(0, 190, 200)",
-          "borderColor": "rgb(229, 231, 235)",
-          "borderLeftColor": "rgb(229, 231, 235)",
-          "borderWidth": 0,
-          "borderLeftWidth": 0,
-          "radius": 0,
-          "shadow": "none",
-          "fontSize": "13px",
-          "fontWeight": "500",
-          "w": 2,
-          "h": 16
-        },
+        "bar": null,
         "navBg": "color(srgb 0 0.745098 0.784314 / 0.15)",
         "navColor": "rgb(240, 240, 240)"
       }
@@ -255,23 +229,10 @@
     },
     {
       "id": "T-06b",
-      "name": "深色当前导航项使用青绿强调条与选中底，文字为一级文字色",
+      "name": "深色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
       "pass": true,
       "detail": {
-        "bar": {
-          "color": "rgb(240, 240, 240)",
-          "bg": "rgb(0, 190, 200)",
-          "borderColor": "rgb(229, 231, 235)",
-          "borderLeftColor": "rgb(229, 231, 235)",
-          "borderWidth": 0,
-          "borderLeftWidth": 0,
-          "radius": 0,
-          "shadow": "none",
-          "fontSize": "13px",
-          "fontWeight": "500",
-          "w": 2,
-          "h": 16
-        },
+        "bar": null,
         "navBg": "color(srgb 0 0.745098 0.784314 / 0.15)",
         "navColor": "rgb(240, 240, 240)"
       }
@@ -352,23 +313,10 @@
     },
     {
       "id": "T-06a",
-      "name": "浅色当前导航项使用青绿强调条与选中底，文字为一级文字色",
+      "name": "浅色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
       "pass": true,
       "detail": {
-        "bar": {
-          "color": "rgb(28, 28, 28)",
-          "bg": "rgb(0, 107, 115)",
-          "borderColor": "rgb(229, 231, 235)",
-          "borderLeftColor": "rgb(229, 231, 235)",
-          "borderWidth": 0,
-          "borderLeftWidth": 0,
-          "radius": 0,
-          "shadow": "none",
-          "fontSize": "13px",
-          "fontWeight": "500",
-          "w": 2,
-          "h": 16
-        },
+        "bar": null,
         "navBg": "color(srgb 0 0.419608 0.45098 / 0.11)",
         "navColor": "rgb(28, 28, 28)"
       }
@@ -423,7 +371,7 @@
       "name": "/data 展示客户端版本、端口、数据文件与备份目录（来自 client:hello）",
       "pass": true,
       "detail": {
-        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.3.0\n版本\n0.3.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-IP8wDK\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-IP8wDK\\home\\data\\backups\n启动时间\n2026-12-18 03:37\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-IP8wDK\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
+        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.4.0\n版本\n0.4.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-U1E5bv\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-U1E5bv\\home\\data\\backups\n启动时间\n2026-12-18 04:36\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-U1E5bv\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
       }
     },
     {
@@ -514,23 +462,10 @@
     },
     {
       "id": "T-06b",
-      "name": "深色当前导航项使用青绿强调条与选中底，文字为一级文字色",
+      "name": "深色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
       "pass": true,
       "detail": {
-        "bar": {
-          "color": "rgb(240, 240, 240)",
-          "bg": "rgb(0, 190, 200)",
-          "borderColor": "rgb(229, 231, 235)",
-          "borderLeftColor": "rgb(229, 231, 235)",
-          "borderWidth": 0,
-          "borderLeftWidth": 0,
-          "radius": 0,
-          "shadow": "none",
-          "fontSize": "13px",
-          "fontWeight": "500",
-          "w": 2,
-          "h": 16
-        },
+        "bar": null,
         "navBg": "color(srgb 0 0.745098 0.784314 / 0.15)",
         "navColor": "rgb(240, 240, 240)"
       }
@@ -588,7 +523,7 @@
   ],
   "fatal": null,
   "finalUrl": "http://127.0.0.1:42733/data",
-  "finishedAt": "2026-12-18T11:37:50.925Z",
+  "finishedAt": "2026-12-18T12:37:10.719Z",
   "summary": {
     "total": 45,
     "passed": 45,

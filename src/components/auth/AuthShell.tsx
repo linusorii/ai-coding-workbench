@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Cloud, Layers, ShieldCheck } from 'lucide-react';
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from '@/lib/product';
 
 /**
  * 登录 / 注册共用的外壳。
@@ -37,8 +38,8 @@ export default function AuthShell({
           <Link to="/login" className="relative z-10 flex items-center gap-2.5">
             <img src="/logo.svg" alt="" className="h-9 w-9" />
             <div>
-              <div className="text-[15px] font-semibold tracking-[-0.01em]">PromptDesk</div>
-              <div className="text-[11px] text-white/50">提示词管理台</div>
+              <div className="text-[15px] font-semibold tracking-[-0.01em]">{PRODUCT_NAME}</div>
+              <div className="text-[11px] text-white/50">{PRODUCT_TAGLINE}</div>
             </div>
           </Link>
 
@@ -81,8 +82,8 @@ export default function AuthShell({
             <div className="mb-6 flex items-center gap-2.5 lg:hidden">
               <img src="/logo.svg" alt="" className="h-9 w-9" />
               <div>
-                <div className="text-[15px] font-semibold text-ink-1">PromptDesk</div>
-                <div className="text-[11px] text-ink-3">提示词管理台</div>
+                <div className="text-[15px] font-semibold text-ink-1">{PRODUCT_NAME}</div>
+                <div className="text-[11px] text-ink-3">{PRODUCT_TAGLINE}</div>
               </div>
             </div>
 

@@ -15,7 +15,7 @@
         body: JSON.stringify({ channel: channel, payload: payload == null ? {} : payload }),
       });
     } catch (error) {
-      throw new Error('本机服务没有响应：请确认 PromptDesk 客户端仍在运行');
+      throw new Error('本机服务没有响应：请确认 AI编程工作栈 客户端仍在运行');
     }
     var body = null;
     try {

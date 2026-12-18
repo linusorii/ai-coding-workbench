@@ -1,5 +1,5 @@
 /**
- * PromptDesk 客户端宿主（与 openfilm 的本地 Node 宿主同构）。
+ * AI编程工作栈 客户端宿主（与 openfilm 的本地 Node 宿主同构）。
  *
  * 既可作为独立进程启动（`node server/local-server.mjs` / 一键启动.bat / 浏览器模式），
  * 也可被桌面客户端（Electron 主进程 `desktop/main.mjs`）直接 import 后在进程内启动
@@ -147,7 +147,7 @@ function sendJson(res, status, payload) {
 
 const GATE_PAGE = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PromptDesk 客户端</title>
+<title>AI编程工作栈 客户端</title>
 <style>
   :root { color-scheme: light dark; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #ededed; color: #1c1c1c; font: 14px/1.6 system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
@@ -157,7 +157,7 @@ const GATE_PAGE = `<!doctype html>
   code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
 </style></head>
 <body><div class="card">
-  <h1>PromptDesk 客户端正在运行</h1>
+  <h1>AI编程工作栈 客户端正在运行</h1>
   <p>请双击项目目录里的 <code>一键启动.bat</code> 打开客户端；直接输入地址访问需要启动器签发的本次会话。</p>
 </div></body></html>`;
 
@@ -253,7 +253,7 @@ export async function startLocalHost(options = {}) {
     const existing = await runningInstance();
     if (existing) {
       const url = `${existing.origin}/?key=${encodeURIComponent(existing.key)}&v=${Date.now()}`;
-      log(`PromptDesk 客户端已在运行：${existing.origin}（已为您打开页面）`);
+      log(`AI编程工作栈 客户端已在运行：${existing.origin}（已为您打开页面）`);
       if (openBrowser) openUrl(url);
       return {
         origin: existing.origin,
@@ -299,7 +299,7 @@ export async function startLocalHost(options = {}) {
 
       if (!authorized(req, url)) {
         if (pathname.startsWith('/api/') || pathname.startsWith('/host/')) {
-          sendJson(res, 401, { error: '未授权的本机请求：请从 一键启动.bat 打开 PromptDesk 客户端' });
+          sendJson(res, 401, { error: '未授权的本机请求：请通过桌面客户端或 一键启动.bat 打开 AI编程工作栈' });
         } else {
           res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
           res.end(GATE_PAGE);
@@ -419,7 +419,7 @@ export async function startLocalHost(options = {}) {
 
   const entryUrl = `${origin}/?key=${encodeURIComponent(KEY)}`;
   if (!silent) {
-    console.log('\n  PromptDesk 客户端已启动');
+    console.log('\n  AI编程工作栈 客户端已启动');
     console.log(`  页面：${origin}`);
     console.log(`  数据：${paths.dbFile}`);
     console.log(`  备份：${paths.backupsDir}`);

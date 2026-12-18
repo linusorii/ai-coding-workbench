@@ -21,6 +21,8 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    /* 产品名 / 副标题的唯一真源：src/lib/product.ts 直接导入仓库根 product.json */
+    "resolveJsonModule": true,
 
     /* Linting */
     "strict": true,

@@ -25,7 +25,7 @@ const archArg = args.find((a) => a.startsWith('--arch='))?.slice('--arch='.lengt
 const arch = archArg === 'arm64' || archArg === 'x64' ? archArg : process.arch === 'arm64' ? 'arm64' : 'x64';
 const platform = has('--win') ? 'win' : has('--mac') ? 'mac' : has('--linux') ? 'linux' : process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux';
 const buildDir = path.join(DESKTOP_DIR, 'build');
-const outDir = path.join(DESKTOP_DIR, '.release', 'out');
+const outRoot = path.join(DESKTOP_DIR, '.release', 'build');
 const releaseDir = path.join(ROOT_DIR, 'release');
 
 const run = (command, commandArgs, options = {}) => {
@@ -38,11 +38,17 @@ run(process.execPath, [path.join(ROOT_DIR, 'node_modules', 'typescript', 'bin', 
 run(process.execPath, [path.join(ROOT_DIR, 'node_modules', 'vite', 'bin', 'vite.js'), 'build']);
 
 /* 2. 整理暂存目录 + 确认 Electron 就绪 */
-const { stageDir, version } = stageApp();
+const { stageDir, version, product } = stageApp();
 ensureElectron();
 
-/* 3. 清理旧输出目录（避免上一次的中间文件混入 release/） */
-rmSync(outDir, { recursive: true, force: true });
+/* 3. 选一个可写的输出目录（Windows 上上一次构建的 asar 可能仍被杀软 / 索引占用，
+      删除失败时换一个带时间戳的目录，绝不让构建因清理失败而中止） */
+let outDir = path.join(outRoot, `${platform}-${arch}`);
+try {
+  rmSync(outDir, { recursive: true, force: true });
+} catch {
+  outDir = `${outDir}-${Date.now()}`;
+}
 mkdirSync(outDir, { recursive: true });
 mkdirSync(releaseDir, { recursive: true });
 
@@ -51,6 +57,7 @@ if (!process.env.CSC_LINK && !process.env.CSC_NAME && process.env.CSC_IDENTITY_A
 }
 
 const builder = require('electron-builder');
+const NAME = product.name;
 /* Linux 目标：
    · 在 Linux 上直接由 electron-builder 产出 AppImage + deb（fpm 由官方工具链提供）；
    · 在 Windows / macOS 上交叉构建时，AppImage 链路依赖 Linux 符号链接与 mksquashfs，无法在非 Linux 主机完成，
@@ -59,19 +66,19 @@ const builder = require('electron-builder');
 const crossLinux = platform === 'linux' && process.platform !== 'linux';
 const linuxTargets = crossLinux ? ['dir'] : ['AppImage', 'deb'];
 const config = {
-  appId: 'dev.promptdesk.app',
-  productName: 'PromptDesk',
-  copyright: 'Copyright © 2026 PromptDesk',
+  appId: product.appId,
+  productName: NAME,
+  copyright: `Copyright © 2026 ${NAME}`,
   electronVersion: electronVersion(),
   asar: true,
   npmRebuild: false,
   publish: null,
-  files: ['package.json', 'main.mjs', 'icon.png', 'server/**/*', 'dist/**/*'],
+  files: ['package.json', 'main.mjs', 'preload.cjs', 'product.json', 'icon.png', 'server/**/*', 'dist/**/*'],
   directories: { output: outDir, buildResources: buildDir },
   win: {
     target: ['nsis'],
     icon: path.join(buildDir, 'icon.ico'),
-    artifactName: 'PromptDesk-Setup-${version}-${arch}.${ext}',
+    artifactName: `${NAME}-Setup-\${version}-\${arch}.\${ext}`,
   },
   nsis: {
     oneClick: false,
@@ -79,43 +86,45 @@ const config = {
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: 'PromptDesk',
-    uninstallDisplayName: 'PromptDesk ${version}',
+    shortcutName: NAME,
+    uninstallDisplayName: `${NAME} \${version}`,
     installerIcon: path.join(buildDir, 'icon.ico'),
     uninstallerIcon: path.join(buildDir, 'icon.ico'),
     installerHeaderIcon: path.join(buildDir, 'icon.ico'),
     deleteAppDataOnUninstall: false,
-    artifactName: 'PromptDesk-Setup-${version}-${arch}.${ext}',
+    artifactName: `${NAME}-Setup-\${version}-\${arch}.\${ext}`,
   },
   mac: {
     target: ['dmg', 'zip'],
     category: 'public.app-category.productivity',
     icon: path.join(buildDir, 'icon.png'),
-    artifactName: 'PromptDesk-${version}-${arch}-mac.${ext}',
+    artifactName: `${NAME}-\${version}-\${arch}-mac.\${ext}`,
     minimumSystemVersion: '12.0',
     hardenedRuntime: true,
     gatekeeperAssess: false,
     notarize: false,
-    extendInfo: { NSHumanReadableCopyright: 'Copyright © 2026 PromptDesk' },
+    extendInfo: { NSHumanReadableCopyright: `Copyright © 2026 ${NAME}` },
   },
   dmg: {
-    title: 'PromptDesk',
-    artifactName: 'PromptDesk-${version}-${arch}.${ext}',
+    title: NAME,
+    artifactName: `${NAME}-\${version}-\${arch}.\${ext}`,
   },
   linux: {
     target: linuxTargets,
     category: 'Utility',
     icon: path.join(buildDir, 'icons'),
-    maintainer: 'PromptDesk <promptdesk@localhost>',
-    vendor: 'PromptDesk',
-    synopsis: 'PromptDesk 提示词管理台',
-    description: 'PromptDesk 提示词管理台桌面客户端：本地优先的提示词项目与记事本管理。',
-    artifactName: 'PromptDesk-${version}-${arch}.${ext}',
+    /* 可执行文件名保持 ASCII，桌面项 / 脚本 / 终端都稳定；显示名用 productName */
+    executableName: product.executableName,
+    maintainer: `${NAME} <promptdesk@localhost>`,
+    vendor: NAME,
+    synopsis: `${NAME} ${product.tagline}`,
+    description: `${NAME} ${product.tagline}桌面客户端：本地优先的提示词项目与记事本管理。`,
+    artifactName: `${NAME}-\${version}-\${arch}.\${ext}`,
     syncDesktopName: true,
     desktop: {
       entry: {
-        Name: 'PromptDesk',
-        Comment: 'PromptDesk 提示词管理台',
+        Name: NAME,
+        Comment: `${NAME} ${product.tagline}`,
         Categories: 'Utility;Office;',
         StartupWMClass: 'promptdesk.desktop',
       },
@@ -145,8 +154,11 @@ if (crossLinux && arch === 'x64') {
   const result = buildDeb({
     appDir: path.join(outDir, 'linux-unpacked'),
     iconsDir: path.join(buildDir, 'icons'),
-    outFile: path.join(outDir, `PromptDesk-${version}-amd64.deb`),
+    outFile: path.join(outDir, `${NAME}-${version}-amd64.deb`),
     version,
+    productName: NAME,
+    tagline: product.tagline,
+    maintainer: `${NAME} <promptdesk@localhost>`,
   });
   console.log(`[desktop] .deb 生成完成：${result.size} 字节，Installed-Size ${result.installedKb} KB`);
 }

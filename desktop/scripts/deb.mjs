@@ -127,7 +127,7 @@ function arMember(name, data, mtime) {
  * @param {string} params.outFile  目标 .deb 路径
  * @param {string} params.version  0.3.0
  */
-export function buildDeb({ appDir, iconsDir, outFile, version, arch = 'amd64', maintainer = 'PromptDesk <promptdesk@localhost>' }) {
+export function buildDeb({ appDir, iconsDir, outFile, version, productName = 'PromptDesk', tagline = 'AI创作资源管理', arch = 'amd64', maintainer = 'PromptDesk <promptdesk@localhost>' }) {
   if (!existsSync(path.join(appDir, BIN_NAME))) throw new Error(`linux-unpacked 缺少可执行文件：${appDir}/${BIN_NAME}`);
   const now = Math.floor(Date.now() / 1000);
 
@@ -148,14 +148,14 @@ export function buildDeb({ appDir, iconsDir, outFile, version, arch = 'amd64', m
     data: Buffer.from(
       [
         '[Desktop Entry]',
-        'Name=PromptDesk',
+        `Name=${productName}`,
         `Exec=/${INSTALL_DIR}/${BIN_NAME} %U`,
         'Terminal=false',
         'Type=Application',
         'Icon=promptdesk',
         'StartupWMClass=promptdesk.desktop',
         'Categories=Utility;Office;',
-        'Comment=PromptDesk 提示词管理台',
+        `Comment=${productName} · ${tagline}`,
         '',
       ].join('\n'),
       'utf8',
@@ -189,8 +189,8 @@ export function buildDeb({ appDir, iconsDir, outFile, version, arch = 'amd64', m
     'Depends: libgtk-3-0 | libgtk-3-0t64, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0 | libatspi2.0-0t64, libuuid1, libsecret-1-0, libgbm1, libasound2 | libasound2t64, libx11-xcb1, libxdamage1, libxrandr2, libxfixes3, libxcomposite1, libxcursor1, libxi6, libdrm2, libatk1.0-0 | libatk1.0-0t64, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libcups2 | libcups2t64, libpango-1.0-0, libcairo2, libxkbcommon0, libxshmfence1',
     'Recommends: libappindicator3-1',
     'Homepage: https://promptdesk.app',
-    'Description: PromptDesk 提示词管理台桌面客户端',
-    ' PromptDesk 提示词管理台桌面客户端：本地优先的提示词项目与记事本管理。',
+    `Description: ${productName} · ${tagline}桌面客户端`,
+    ` ${productName} · ${tagline}桌面客户端：本地优先的提示词项目与记事本管理。`,
     ' 独立桌面窗口运行，数据保存在 ~/.promptdesk，支持导入导出备份与按天快照。',
     '',
   ].join('\n');

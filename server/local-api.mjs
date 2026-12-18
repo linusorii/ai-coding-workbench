@@ -1,5 +1,5 @@
 /**
- * 本地数据服务（PromptDesk 单机版）。
+ * 本地数据服务（AI编程工作栈 单机版）。
  *
  * 设计取舍：
  *   · 存储用 JSON 文件（`data/db.json`）而不是 SQLite —— 零原生依赖、可直接备份/带走、
@@ -743,7 +743,7 @@ route('POST', /^\/api\/backups\/restore$/, async (_m, req) => {
   } catch {
     return [400, { error: '快照文件不是合法 JSON' }];
   }
-  if (!snapshot || !Array.isArray(snapshot.projects)) return [400, { error: '快照内容不是有效的 PromptDesk 数据' }];
+  if (!snapshot || !Array.isArray(snapshot.projects)) return [400, { error: '快照内容不是有效的 AI编程工作栈 数据' }];
   // 覆盖前给当前数据留安全副本（文件名固定前缀，和离线恢复脚本保持一致）
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const safety = path.join(DATA_DIR, `db.before-restore-${stamp}.json`);

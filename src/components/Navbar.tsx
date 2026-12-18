@@ -7,12 +7,10 @@ import {
   Download,
   FileBarChart2,
   FolderKanban,
-  HardDrive,
   LayoutDashboard,
   LogOut,
   Settings,
   ShieldCheck,
-  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -28,6 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/cloud/auth';
 import { errorText, getClientBridge } from '@/lib/native';
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from '@/lib/product';
 import { cn } from '@/lib/utils';
 
 /**
@@ -37,8 +36,8 @@ import { cn } from '@/lib/utils';
  * 在视觉上分层，避免把演示页当成功能页。
  */
 
-export const SIDEBAR_WIDTH = 264;
-export const SIDEBAR_RAIL = 68;
+export const SIDEBAR_WIDTH = 185;
+export const SIDEBAR_RAIL = 48;
 
 interface NavChild {
   to: string;
@@ -49,7 +48,6 @@ interface NavChild {
 interface NavGroup {
   key: string;
   label: string;
-  icon: typeof FolderKanban;
   children: NavChild[];
   defaultOpen?: boolean;
 }
@@ -58,9 +56,8 @@ const GROUPS: NavGroup[] = [
   {
     key: 'ai',
     label: 'AI项目',
-    icon: Sparkles,
     defaultOpen: true,
-    children: [{ to: '/projects', label: '我的项目', icon: FolderKanban }],
+    children: [{ to: '/projects', label: 'AI编程项目', icon: FolderKanban }],
   },
   // 本地客户端：统一在工作台里管理数据与备份（旧的 /admin 数据总览入口重定向到 /data）
   ...(LOCAL_MODE
@@ -68,7 +65,6 @@ const GROUPS: NavGroup[] = [
         {
           key: 'client',
           label: '本机',
-          icon: HardDrive,
           defaultOpen: true,
           children: [{ to: '/data', label: '数据与备份', icon: Database }],
         } satisfies NavGroup,
@@ -76,8 +72,7 @@ const GROUPS: NavGroup[] = [
     : []),
   {
     key: 'demo',
-    label: '演示看板',
-    icon: LayoutDashboard,
+    label: '页面模版',
     children: [
       { to: '/demo/overview', label: '运营概览', icon: LayoutDashboard },
       { to: '/demo/analytics', label: '分析', icon: BarChart3 },
@@ -144,107 +139,110 @@ function SidebarBody({
         <img src="/logo.svg" alt="" className="h-8 w-8 shrink-0" />
         {!collapsed && (
           <div className="min-w-0">
-            <div className="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink-1">PromptDesk</div>
-            <div className="text-[10.5px] text-ink-3">提示词管理台</div>
+            <div className="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink-1">{PRODUCT_NAME}</div>
+            <div className="truncate text-[10.5px] text-ink-3">{PRODUCT_TAGLINE}</div>
           </div>
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
-        {!collapsed && (
-          <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-3">
-            工作区
-          </div>
-        )}
-        <ul className="flex flex-col gap-1">
-          {GROUPS.map((group) => {
-            const Icon = group.icon;
-            const open = isOpen(group);
-            const active = activeIn(group);
-            return (
-              <li key={group.key}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (collapsed) {
-                      navigate(group.children[0].to);
-                      onNavigate?.();
-                      return;
-                    }
-                    toggle(group);
-                  }}
-                  title={collapsed ? group.label : undefined}
-                  className={cn(
-                    'flex h-10 w-full items-center gap-2.5 rounded-md px-3 text-[13.5px] font-medium transition-colors',
-                    collapsed && 'justify-center px-0',
-                    active ? 'text-ink-1' : 'text-ink-2 hover:bg-hover hover:text-ink-1',
-                  )}
-                  aria-expanded={open}
-                >
-                  <Icon size={17} className={cn('shrink-0', active && 'text-brand')} />
-                  {!collapsed && (
-                    <>
-                      <span className="flex-1 truncate text-left">{group.label}</span>
-                      <svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 12 12"
-                        className={cn('shrink-0 text-ink-3 transition-transform', open && 'rotate-90')}
-                        aria-hidden
-                      >
-                        <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                      </svg>
-                    </>
-                  )}
-                </button>
-
-                <AnimatePresence initial={false}>
-                  {open && !collapsed ? (
-                    <motion.ul
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.18 }}
-                      className="overflow-hidden"
+      <nav className={cn('flex-1 overflow-y-auto py-3', collapsed ? 'px-2' : 'px-3')}>
+        {collapsed ? (
+          <ul className="flex flex-col items-center gap-1">
+            {GROUPS.flatMap((group) => group.children).map((child) => {
+              const Icon = child.icon;
+              const childActive = location.pathname.startsWith(child.to);
+              return (
+                <li key={child.to} className="w-full">
+                  <NavLink
+                    to={child.to}
+                    onClick={onNavigate}
+                    title={child.label}
+                    aria-label={child.label}
+                    data-nav-active={childActive ? 'true' : undefined}
+                    className={cn(
+                      'flex h-9 w-full items-center justify-center rounded-md transition-colors',
+                      childActive
+                        ? 'bg-selected text-ink-1'
+                        : 'text-ink-2 hover:bg-hover hover:text-ink-1',
+                    )}
+                  >
+                    <Icon size={16} className="shrink-0" />
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <ul className="flex flex-col gap-0.5">
+            {GROUPS.map((group) => {
+              const open = isOpen(group);
+              const active = activeIn(group);
+              return (
+                <li key={group.key}>
+                  <button
+                    type="button"
+                    data-nav-group={group.key}
+                    onClick={() => toggle(group)}
+                    className={cn(
+                      'flex h-9 w-full items-center gap-2 rounded-md px-3 text-[13.5px] font-medium transition-colors',
+                      active ? 'text-ink-1' : 'text-ink-2 hover:bg-hover hover:text-ink-1',
+                    )}
+                    aria-expanded={open}
+                  >
+                    <span className="flex-1 truncate text-left">{group.label}</span>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 12 12"
+                      className={cn('shrink-0 text-ink-3 transition-transform', open && 'rotate-90')}
+                      aria-hidden
                     >
-                      {group.children.map((child) => {
-                        const ChildIcon = child.icon;
-                        const childActive = location.pathname.startsWith(child.to);
-                        return (
-                          <li key={child.to}>
-                            <NavLink
-                              to={child.to}
-                              onClick={onNavigate}
-                              data-nav-active={childActive ? 'true' : undefined}
-                              className={cn(
-                                'relative my-0.5 flex h-9 items-center gap-2.5 rounded-md pl-10 pr-3 text-[13px] transition-colors',
-                                childActive
-                                  ? 'bg-selected font-medium text-ink-1'
-                                  : 'text-ink-2 hover:bg-hover hover:text-ink-1',
-                              )}
-                            >
-                              {childActive ? (
-                                <span
-                                  data-nav-active-bar
-                                  className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r-full bg-brand"
-                                />
-                              ) : null}
-                              <ChildIcon size={15} className={cn('shrink-0', childActive ? 'opacity-90' : 'opacity-70')} />
-                              <span className="truncate">{child.label}</span>
-                            </NavLink>
-                          </li>
-                        );
-                      })}
-                    </motion.ul>
-                  ) : null}
-                </AnimatePresence>
-              </li>
-            );
-          })}
-        </ul>
+                      <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                    </svg>
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {open ? (
+                      <motion.ul
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18 }}
+                        className="overflow-hidden"
+                      >
+                        {group.children.map((child) => {
+                          const ChildIcon = child.icon;
+                          const childActive = location.pathname.startsWith(child.to);
+                          return (
+                            <li key={child.to}>
+                              <NavLink
+                                to={child.to}
+                                onClick={onNavigate}
+                                data-nav-active={childActive ? 'true' : undefined}
+                                className={cn(
+                                  'flex h-8 items-center gap-2 rounded-md pl-6 pr-3 text-[13px] transition-colors',
+                                  childActive
+                                    ? 'bg-selected font-medium text-ink-1'
+                                    : 'text-ink-2 hover:bg-hover hover:text-ink-1',
+                                )}
+                              >
+                                <ChildIcon size={15} className={cn('shrink-0', childActive ? 'opacity-90' : 'opacity-70')} />
+                                <span className="truncate">{child.label}</span>
+                              </NavLink>
+                            </li>
+                          );
+                        })}
+                      </motion.ul>
+                    ) : null}
+                  </AnimatePresence>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </nav>
 
-      <div className="shrink-0 border-t border-line p-3">
+      <div className={cn('shrink-0 border-t border-line', collapsed ? 'p-2' : 'p-3')}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -282,7 +280,7 @@ function SidebarBody({
                       try {
                         const today = new Date().toISOString().slice(0, 10);
                         const result = await getClientBridge().exportBackup({
-                          suggestedName: `promptdesk-backup-${today}.json`,
+                          suggestedName: `ai-coding-workstack-backup-${today}.json`,
                         });
                         if (result.saved) toast.success(`备份已保存到 ${result.path}`);
                       } catch (cause) {
@@ -324,10 +322,8 @@ export default function Navbar({ collapsed, mobileOpen, onMobileClose }: NavbarP
       {/* 桌面端：导航是一张面板卡片（panel 表面），高度跟随外层 flex 容器 */}
       <aside
         data-app-sidebar
-        className={cn(
-          'themed hidden h-full shrink-0 overflow-hidden rounded-xl border border-line bg-panel transition-[width] [transition-duration:250ms] ease-out md:block',
-          collapsed ? 'w-[68px]' : 'w-[264px]',
-        )}
+        style={{ width: collapsed ? SIDEBAR_RAIL : SIDEBAR_WIDTH }}
+        className="themed hidden h-full shrink-0 overflow-hidden rounded-xl border border-line bg-panel transition-[width] [transition-duration:250ms] ease-out md:block"
       >
         <SidebarBody collapsed={collapsed} />
       </aside>
@@ -345,11 +341,12 @@ export default function Navbar({ collapsed, mobileOpen, onMobileClose }: NavbarP
             />
             <motion.aside
               data-app-drawer
-              initial={{ x: -280 }}
+              initial={{ x: -(SIDEBAR_WIDTH + 16) }}
               animate={{ x: 0 }}
-              exit={{ x: -280 }}
+              exit={{ x: -(SIDEBAR_WIDTH + 16) }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="fixed inset-y-3 left-3 z-50 w-[264px] overflow-hidden rounded-xl border border-line bg-panel shadow-pop md:hidden"
+              style={{ width: SIDEBAR_WIDTH }}
+              className="fixed inset-y-3 left-3 z-50 overflow-hidden rounded-xl border border-line bg-panel shadow-pop md:hidden"
             >
               <button
                 type="button"

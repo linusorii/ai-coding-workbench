@@ -1,6 +1,15 @@
 import path from "path"
+import { readFileSync } from "node:fs"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
+
+/**
+ * 产品名 / 副标题的唯一真源。index.html 用 `%PRODUCT_NAME%` / `%PRODUCT_TAGLINE%`
+ * 占位，构建与开发时由下面的插件替换；桌面打包脚本读同一份 product.json。
+ */
+const PRODUCT = JSON.parse(
+  readFileSync(new URL("./product.json", import.meta.url), "utf8"),
+) as { name: string; tagline: string }
 
 /**
  * 端口：本地固定 42433；云端部署时平台会注入 PORT，必须跟着它走，
@@ -20,7 +29,17 @@ export default defineConfig({
    * 在控制台刷出大量 `Invalid prop code-path supplied to React.Fragment` 警告，
    * 还会连带 `state update before mount`。那是开发期定位工具，用户看到只会以为有 bug。
    */
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "product-identity",
+      transformIndexHtml(html) {
+        return html
+          .replaceAll("%PRODUCT_NAME%", PRODUCT.name)
+          .replaceAll("%PRODUCT_TAGLINE%", PRODUCT.tagline)
+      },
+    },
+  ],
   server: {
     /**
      * 本地开发只监听回环地址。

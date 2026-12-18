@@ -3,7 +3,7 @@
  *
  * 对应 docs/验收/2026-12-18-色彩体系与客户端-验收文档.md 的 T-01 ~ T-12 与 D-01 ~ D-05：
  *   · 明/暗令牌值、主题切换与预绘制脚本
- *   · 三级表面（地面 / 侧栏 / 内容卡片）、主操作墨色、导航强调条
+ *   · 三级表面（地面 / 侧栏 / 内容卡片）、主操作墨色、导航选中态（无左侧竖条）
  *   · 表格层级、弹窗层级、状态胶囊、透明度失效类修复
  *   · 对比度计算、旧品牌色残留扫描、prefs 不再覆盖 --accent
  *   · /data「数据与备份」页：客户端信息、快照列表、立即备份、恢复确认、/admin 重定向
@@ -264,11 +264,8 @@ function assertTheme(snapshot, mode) {
   }
   assert(
     light ? 'T-06a' : 'T-06b',
-    `${light ? '浅色' : '深色'}当前导航项使用青绿强调条与选中底，文字为一级文字色`,
-    snapshot.navBar &&
-      rgbEq(snapshot.navBar.bg, light ? '#006b73' : '#00bec8') &&
-      snapshot.navBar.w >= 1.5 &&
-      snapshot.navBar.w <= 3 &&
+    `${light ? '浅色' : '深色'}当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）`,
+    snapshot.navBar == null &&
       snapshot.navActive &&
       snapshot.navActive.bg !== 'rgba(0, 0, 0, 0)' &&
       rgbEq(snapshot.navActive.color, light ? '#1c1c1c' : '#f0f0f0'),

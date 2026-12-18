@@ -208,7 +208,7 @@ export function createHostApi({ paths, origin, startedAt, getSnapshot, importDat
 
     'client:export-backup': async ({ path: explicitPath, suggestedName } = {}) => {
       const safeName = String(suggestedName || '').replace(/[^\w.\-\u4e00-\u9fa5]+/g, '-').replace(/^-+|-+$/g, '');
-      const defaultName = safeName || `promptdesk-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const defaultName = safeName || `ai-coding-workstack-backup-${new Date().toISOString().slice(0, 10)}.json`;
       const target = explicitPath
         ? path.resolve(String(explicitPath))
         : dialogs?.saveBackup

@@ -1,30 +1,61 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import { ChevronRight, ChevronsLeft, ChevronsRight, Database, Menu, NotebookPen, ShieldCheck } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { ChevronRight, Database, Menu, NotebookPen, PanelLeft, ShieldCheck } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
 import { NotebooksBar } from '@/components/prompts/NotebooksBar';
+import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 /**
  * 顶栏：面包屑 + 全局动作。
  *
- * 面包屑按"一级菜单 / 二级页面"组织，与左侧导航同一套信息架构；
- * 详情页多一级，让用户始终知道自己处在哪一层。
+ * 面包屑与左侧导航同一套页面层级：分组（可点击回该组首页）› 当前页面。
+ * 当前页面之前的所有层级都是真实链接，悬停提亮；当前页加粗且带 aria-current。
  */
 
-function crumbsFor(pathname: string): string[] {
-  if (pathname.startsWith('/projects/')) return ['AI项目', '我的项目', '项目详情'];
-  if (pathname.startsWith('/projects')) return ['AI项目', '我的项目'];
-  if (pathname.startsWith('/data')) return ['本机', '数据与备份'];
-  if (pathname.startsWith('/import')) return ['本机', '从云端导入数据'];
-  if (pathname.startsWith('/demo/overview')) return ['演示看板', '运营概览'];
-  if (pathname.startsWith('/demo/analytics')) return ['演示看板', '分析'];
-  if (pathname.startsWith('/demo/reports')) return ['演示看板', '报表'];
-  if (pathname.startsWith('/demo/customers')) return ['演示看板', '客户'];
-  if (pathname.startsWith('/demo/settings')) return ['演示看板', '设置'];
-  return ['工作区'];
+interface Crumb {
+  label: string;
+  to?: string;
+}
+
+function crumbsFor(pathname: string): Crumb[] {
+  if (pathname.startsWith('/projects/')) {
+    return [
+      { label: 'AI项目', to: '/projects' },
+      { label: 'AI编程项目', to: '/projects' },
+      { label: '项目详情' },
+    ];
+  }
+  if (pathname.startsWith('/projects')) {
+    return [
+      { label: 'AI项目', to: '/projects' },
+      { label: 'AI编程项目', to: '/projects' },
+    ];
+  }
+  if (pathname.startsWith('/data')) {
+    return [{ label: '本机', to: '/data' }, { label: '数据与备份' }];
+  }
+  if (pathname.startsWith('/import')) {
+    return [{ label: '本机', to: '/data' }, { label: '从云端导入数据' }];
+  }
+  if (pathname.startsWith('/demo/overview')) {
+    return [{ label: '页面模版', to: '/demo/overview' }, { label: '运营概览' }];
+  }
+  if (pathname.startsWith('/demo/analytics')) {
+    return [{ label: '页面模版', to: '/demo/overview' }, { label: '分析' }];
+  }
+  if (pathname.startsWith('/demo/reports')) {
+    return [{ label: '页面模版', to: '/demo/overview' }, { label: '报表' }];
+  }
+  if (pathname.startsWith('/demo/customers')) {
+    return [{ label: '页面模版', to: '/demo/overview' }, { label: '客户' }];
+  }
+  if (pathname.startsWith('/demo/settings')) {
+    return [{ label: '页面模版', to: '/demo/overview' }, { label: '设置' }];
+  }
+  return [{ label: '工作区' }];
 }
 
 export default function Topbar({
@@ -38,7 +69,7 @@ export default function Topbar({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAdmin, profile } = useAuth();
+  const { isAdmin } = useAuth();
   const crumbs = crumbsFor(location.pathname);
   const [globalOpen, setGlobalOpen] = useState(false);
   const [notebookEditing, setNotebookEditing] = useState(false);
@@ -57,26 +88,35 @@ export default function Topbar({
       >
         <Menu size={16} />
       </button>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-sm"
         onClick={onToggleCollapse}
         aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
         title={collapsed ? '展开侧边栏' : '收起侧边栏'}
-        className="hidden h-8 w-8 shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink-1 md:grid"
+        className="hidden shrink-0 text-ink-3 md:inline-flex"
       >
-        {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
-      </button>
+        <PanelLeft size={16} />
+      </Button>
 
       <nav className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2" aria-label="面包屑">
-        <span className="hidden shrink-0 sm:inline">{profile?.display_name || '工作区'}</span>
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;
           return (
-            <span key={crumb} className="flex min-w-0 items-center gap-1.5">
-              <ChevronRight size={13} className="hidden shrink-0 text-ink-3 sm:inline" />
-              <span className={last ? 'truncate font-medium text-ink-1' : 'hidden truncate text-ink-2 sm:inline'}>
-                {crumb}
-              </span>
+            <span key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+              {index > 0 ? <ChevronRight size={13} className="shrink-0 text-ink-3" /> : null}
+              {last || !crumb.to ? (
+                <span aria-current={last ? 'page' : undefined} className="truncate font-medium text-ink-1">
+                  {crumb.label}
+                </span>
+              ) : (
+                <Link
+                  to={crumb.to}
+                  className="truncate text-ink-2 transition-colors hover:text-ink-1"
+                >
+                  {crumb.label}
+                </Link>
+              )}
             </span>
           );
         })}

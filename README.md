@@ -1,22 +1,27 @@
-# PromptDesk · 提示词管理台
+# AI编程工作栈 · AI创作资源管理
 
 把日常与 AI 协作时反复打磨的提示词，按项目沉淀下来的本地优先客户端：
 **跨平台桌面应用（Electron 外壳 + 内嵌本地 Node 宿主，与 OpenFilm 桌面端同一形态）+ 可选的浏览器启动方式**。
+产品显示名为「AI编程工作栈」，内部包名 / 数据目录仍沿用 `promptdesk`（避免改名破坏已装版本与数据）。
 客户端数据只保存在本机 `~/.promptdesk`；同一份代码也可切回云端多租户 SaaS 模式
 （`src/local-mode.ts` 的 `LOCAL_MODE = false`，项目之间、租户之间由 RLS 隔离）。
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包 | 当前状态 |
+| 系统 | 安装包（v0.4.0） | 当前状态 |
 |---|---|---|
-| Windows x64 | `release/PromptDesk-Setup-0.3.0-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载** |
-| Linux x64 | `release/PromptDesk-0.3.0-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
-| macOS（Apple 芯片 / Intel） | `PromptDesk-0.3.0-arm64.dmg` / `PromptDesk-0.3.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
+| Windows x64 | `release/AI编程工作栈-Setup-0.4.0-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载**；安装后为 `AI编程工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
+| Linux x64 | `release/AI编程工作栈-0.4.0-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
+| macOS（Apple 芯片 / Intel） | `AI编程工作栈-0.4.0-arm64.dmg` / `AI编程工作栈-0.4.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
   之后从开始菜单或桌面图标启动的是独立桌面窗口，不再打开浏览器。
+- **窗口顶栏**：与 OpenFilm 同款的主题化自绘顶栏（36px，只显示产品名，页面内容与顶栏无间距）；系统标题栏已隐藏，
+  右侧窗口按钮按明暗主题着色，浏览器方式不会出现假窗口按钮。
 - **数据共用**：桌面客户端与 `一键启动.bat` 的浏览器宿主共用 `~/.promptdesk/data/db.json` 与按天快照；
   换用桌面版不会丢数据（安装 / 卸载都不触碰数据目录）。
+- **版本改名说明**：0.4.0 起产品显示名、安装包、exe、快捷方式均为「AI编程工作栈」；若仍装有旧的 `PromptDesk` 0.3.0，
+  请先卸载旧版再安装新版。`appId`、Electron `userData`（`PromptDesk`）与数据目录保持不变，升级不迁移数据。
 - **产物位置**：每次 `npm run desktop:dist` 后，安装包统一复制到仓库根目录 `release/`（已 git 忽略），
   中间文件在 `desktop/.release/`。
 - **签名状态**：当前构建未做代码签名——Windows 首次运行 SmartScreen 提示时选「更多信息 → 仍要运行」；
@@ -42,12 +47,12 @@ npm run desktop:dist -- --mac --arch=arm64          # macOS 上产出 dmg + zip
 
 | 区域 | 路径 | 说明 |
 |---|---|---|
-| 我的项目 | `/projects` | 项目列表：新建、编辑、删除、搜索、提示词计数 |
+| AI编程项目 | `/projects` | 项目列表：新建、编辑、删除、搜索、提示词计数 |
 | 项目详情 | `/projects/:id` | 提示词表格（卡片行，4px 间距）；双击单元格直接编辑 |
 | 数据与备份 | `/data` | 本地客户端：客户端信息、数据概览、导出/立即备份、按天快照恢复、从备份文件/云端导入、关闭服务 |
 | 登录 / 注册 | `/login`、`/register` | 仅云端模式（`LOCAL_MODE = false`）：邮箱验证码 + 密码，注册即建立租户档案 |
 | 平台总后台 | `/admin` | 仅云端模式：运营概览 / 租户管理 / 项目总览 / 提示词总览 / 操作审计；本地模式下重定向到 `/data` |
-| 演示看板 | `/demo/*` | 原项目保留的 mock 数据页面，与真实业务分开 |
+| 页面模版 | `/demo/*` | 原项目保留的 mock 数据页面，与真实业务分开 |
 
 提示词表列：`#`、`编号`、`状态`、`模块`、`提示词内容`、`提炼总结`、`使用工具`、`使用模型`、`操作`。
 `状态` 列为 2026-12-18 新增：创建默认「待处理」（`pending`），可选待使用 / 进行中 / 已完成 / 暂停 / 无效；
@@ -58,7 +63,7 @@ npm run desktop:dist -- --mac --arch=arm64          # macOS 上产出 dmg + zip
 列宽模板：`40 / 84 / 88 / 224 / minmax(200px,4fr) / minmax(64px,1fr) / 100 / 112 / 136`（模块列为原来的 2 倍，提炼总结约为原来的 1/3，余量归提示词内容列）。
 新增提示词后默认打开「提示词内容」编辑弹窗。
 
-**页面框架**：外层为画布色背景上的左右两张圆角卡片（左侧导航卡片 264/68px、右侧内容卡片）；内容区为「固定顶栏 + 主区内部滚动」，页面不再整页滚动。
+**页面框架**：桌面客户端顶部是 36px 自绘窗口顶栏（只显示产品名，与下方卡片无间距）；内容为画布色背景上的左右两张圆角卡片（左侧导航 185/48px、右侧内容卡片）；内容区为「固定顶栏 + 主区内部滚动」，页面不再整页滚动。
 展开/收起按钮只保留一个，位于内容区顶栏最左侧（移动端该位置为打开抽屉按钮，侧边栏底部不再有收起按钮）。
 全局提示条（sonner）统一出现在页面顶部中间，不再有左侧蓝色竖条。
 
@@ -154,7 +159,7 @@ ON CONFLICT (user_id) DO NOTHING;
 
 **准入按账号判定，不按标签页**：登录态存在同源 localStorage，同一浏览器的所有标签共享同一份会话，
 所以在哪个标签打开 `/admin` 结果都一样——决定因素是该账号是否在 `platform_admins` 里。
-同一账号可以同时开「我的项目」与「平台总后台」两个标签，互不影响：
+同一账号可以同时开「AI编程项目」与「平台总后台」两个标签，互不影响：
 工作台只查 `owner_id = 当前 uid`，后台才跨租户读取。一个浏览器只能有一个身份（见 D-26）。
 
 判定状态分三态（`src/cloud/auth.tsx` 的 `adminState`）：只有服务端明确返回非管理员才显示「没有平台权限」；
@@ -162,19 +167,15 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
-- **2026-12-18 桌面客户端（Electron + 三系统安装包）**：
-  - `node docs/tools/verify-desktop.mjs`（源码版桌面进程）9 项全部通过：桌面窗口标题与地址（不含启动密钥、只监听回环）、
-    `client:hello` 返回 `flavor=desktop` / v0.3.0 / 隔离数据目录、14 张项目卡、`/data` 页桌面形态说明、立即备份写盘、
-    原生导出 / 选取 / 确认导入、`client:quit` 退出桌面进程并清理 `runtime.json` 与端口，控制台 0 错误；
-  - `node docs/tools/verify-desktop.mjs --installer=release/PromptDesk-Setup-0.3.0-x64.exe` 12 项全部通过：
-    PE 版本信息（ProductName=PromptDesk，0.3.0）、静默安装（生成 PromptDesk.exe 与卸载程序，桌面 / 开始菜单快捷方式）、
-    安装后的真实运行（同上页面 / 数据 / 原生桥 / 备份校验）、退出、静默卸载移除安装目录且快捷方式清理；
-  - 产物：`release/PromptDesk-Setup-0.3.0-x64.exe`（116.5 MB，NSIS per-user，可改安装目录）、
-    `release/PromptDesk-0.3.0-amd64.deb`（120.6 MB，ar + control/data 结构、桌面项、图标、`/usr/bin/promptdesk` 链接均已校验）；
-    macOS dmg/zip 与 Linux AppImage 由 `.github/workflows/desktop.yml`（windows-latest / macos-15 arm64+x64 / ubuntu-latest）产出；
-  - 回归：`verify-client.mjs` 19/19、`verify-theme-client.mjs` 45/45、`verify-project-detail.mjs` 52/52（临时目录 + 快照种子）；
-  - 截图 `docs/验收/桌面-*.png`，结果 JSON `docs/验收/验收结果-2026-12-18-桌面客户端*.json`，
-    文档 `docs/验收/2026-12-18-桌面客户端-验收文档.md`、`docs/桌面客户端打包.md`。
+- **2026-12-18 UI 精修与品牌改名（v0.4.0）**：
+  - 产品名统一为「AI编程工作栈」，副标题「AI创作资源管理」；窗口改为 OpenFilm 同款自绘顶栏（36px、只显示产品名、与内容区无间距、系统按钮按主题着色），侧栏、登录页、后台与安装包 / 快捷方式 / PE ProductName 全部对齐；
+  - 侧栏：宽度 185/48（原 264/68），去掉一级分组图标与选中项左侧青绿竖条；顶级「工作区」标题移除；二级菜单「AI编程项目」、一级「页面模版」；
+  - 顶栏收起按钮改为 shadcn `Button ghost icon-sm` + `PanelLeft`；面包屑去掉租户名，`AI项目 › AI编程项目`（详情页多一级 `项目详情`），可点击、悬停提亮；
+  - `verify-desktop.mjs` 源码模式 15/15、安装包模式 19/19（中文 PE 名、`AI编程工作栈.exe`、卸载程序、桌面 / 开始菜单快捷方式、静默安装 / 卸载、页面 / 原生桥 / 备份 / 主题同步），控制台 0 错误；
+  - 回归：`verify-client.mjs` 19/19、`verify-theme-client.mjs` 45/45、`verify-project-detail.mjs` 52/52；
+  - 产物：`release/AI编程工作栈-Setup-0.4.0-x64.exe`（116.5 MB，sha256 86797646…562173ad）、`release/AI编程工作栈-0.4.0-amd64.deb`（120.6 MB，sha256 fb0a9f05…d2dc60）；
+  - 证据：`docs/验收/验收结果-2026-12-18-UI精修-*.json`、`桌面-*.png`、`docs/验收/2026-12-18-UI精修与品牌改名-验收文档.md`。
+- **2026-12-18 桌面客户端（v0.3.0，历史）**：`verify-desktop.mjs` 9/9 + 12/12、回归 19 + 45 + 52；产物为旧名 `PromptDesk-Setup-0.3.0-x64.exe` 与 `PromptDesk-0.3.0-amd64.deb`，详见 `docs/验收/2026-12-18-桌面客户端-验收文档.md`。
 - **2026-12-18 色彩体系（openfilm 风格）与本地客户端**：
   - `node docs/tools/verify-client.mjs` 19 项全部通过（数据目录与迁移、runtime 契约、401/Cookie/Origin 校验、无通配 CORS、宿主桥 export/pick/confirm/quit、快照与恢复含安全副本、单实例、端口顺延、未构建保护）；
   - `node docs/tools/verify-theme-client.mjs` 45 项全部通过（明/暗令牌值、三级表面、主按钮墨色、导航青绿强调条、表格/弹窗层级、对比度 浅色主文 17.04 / 弱文 5.74、深色主文 14.30 / 弱文 4.88、旧靛蓝/紫色残留 0、`vantage-accent` 不再覆盖 `--accent`、`/data` 页与 `/admin` 重定向、控制台 0 错误），截图 `docs/验收/色彩-*.png`；
@@ -202,14 +203,14 @@ ON CONFLICT (user_id) DO NOTHING;
 ## 已知边界
 
 - 平台管理员没有 UI 授权入口，只能按上面的 SQL 维护（见 `docs/系统开发负债记录.md` D-20）；该后台只在云端模式存在
-- 演示看板仍使用 mock 数据（按需求保留），不要把其中的数字当真实指标
+- 演示看板现更名为「页面模版」，仍使用 mock 数据（按需求保留），不要把其中的数字当真实指标
 - 桌面安装包当前**未做代码签名 / 公证**（无 Windows 代码签名证书与 Apple Developer ID）：SmartScreen / Gatekeeper 会有一次提示；
   暂无自动更新器（electron-updater），升级需重新下载安装包覆盖安装（数据目录保留）
 - macOS 的 dmg/zip 只能在 macOS 上构建（本机为 Windows，未在本地产出，需 macOS 主机或 CI）；Linux AppImage 只能在 Linux 上构建；
   Linux `.deb` 已在本机用内置 `deb.mjs` 产出；自动更新与签名不在本轮范围
 - 验收脚本入库存于 `docs/tools/`（`verify-client.mjs`、`verify-theme-client.mjs`、`verify-project-detail.mjs`、`verify-desktop.mjs`），仍未引入单元测试框架
 
-## 我的项目（卡片看板）
+## AI编程项目（卡片看板）
 
 - 三列网格（`lg` 起三列，窄屏两列 / 单列），每张卡片显示名称、描述、提示词数量与更新时间。
 - **拖动卡片左上角的字母块**（hover 变抓手）可以调整项目顺序；拖进分组容器即完成分组，拖回「未分组」即取消分组。
@@ -271,7 +272,7 @@ export const LOCAL_MODE = true;   // true = 本机单机；false = 云端多租�
 **数据只存在本机客户端目录 `~/.promptdesk`，不依赖云服务、不依赖账号。**
 
 ```
-方式 A（推荐）：安装 release/ 下的桌面包 → 开始菜单 / 桌面「PromptDesk」→ 独立桌面窗口
+方式 A（推荐）：安装 release/ 下的桌面包 → 开始菜单 / 桌面「AI编程工作栈」→ 独立桌面窗口
 方式 B（免安装）：双击 一键启动.bat → 宿主自动打开浏览器 http://127.0.0.1:42433/
 两种方式共用同一数据目录与 /data「数据与备份」页（备份 / 恢复 / 导入 / 客户端信息 / 关闭服务）
 ```

@@ -20,6 +20,7 @@ export const STAGE_DIR = path.join(DESKTOP_DIR, '.release', 'stage');
 
 export function stageApp() {
   const rootPkg = JSON.parse(readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
+  const product = JSON.parse(readFileSync(path.join(ROOT_DIR, 'product.json'), 'utf8'));
   const distDir = path.join(ROOT_DIR, 'dist');
   if (!existsSync(path.join(distDir, 'index.html'))) {
     throw new Error('缺少前端构建产物 dist/index.html：请先执行 npm run build');
@@ -32,7 +33,9 @@ export function stageApp() {
   mkdirSync(STAGE_DIR, { recursive: true });
 
   copyFileSync(path.join(DESKTOP_DIR, 'main.mjs'), path.join(STAGE_DIR, 'main.mjs'));
+  copyFileSync(path.join(DESKTOP_DIR, 'preload.cjs'), path.join(STAGE_DIR, 'preload.cjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'build', 'icon.png'), path.join(STAGE_DIR, 'icon.png'));
+  copyFileSync(path.join(ROOT_DIR, 'product.json'), path.join(STAGE_DIR, 'product.json'));
   cpSync(path.join(ROOT_DIR, 'server'), path.join(STAGE_DIR, 'server'), {
     recursive: true,
     filter: (from) => !from.endsWith('.test.mjs'),
@@ -41,11 +44,11 @@ export function stageApp() {
 
   const pkg = {
     name: 'promptdesk',
-    productName: 'PromptDesk',
+    productName: product.name,
     version: rootPkg.version,
-    description: 'PromptDesk 提示词管理台桌面客户端',
+    description: `${product.name} ${product.tagline}桌面客户端`,
     homepage: 'https://promptdesk.app',
-    author: 'PromptDesk',
+    author: product.name,
     license: 'UNLICENSED',
     private: true,
     type: 'module',
@@ -54,5 +57,5 @@ export function stageApp() {
     desktopName: 'promptdesk.desktop',
   };
   writeFileSync(path.join(STAGE_DIR, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
-  return { stageDir: STAGE_DIR, version: rootPkg.version };
+  return { stageDir: STAGE_DIR, version: rootPkg.version, product };
 }

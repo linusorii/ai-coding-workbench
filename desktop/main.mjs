@@ -1,5 +1,5 @@
 /**
- * PromptDesk 桌面客户端（Electron 主进程）。
+ * AI编程工作栈 桌面客户端（Electron 主进程）。
  *
  * 与 OpenFilm 桌面端同一形态：Electron 提供原生窗口与系统集成，业务页面仍是同一套 React 产物，
  * 本地宿主（server/local-server.mjs）直接在主进程内启动，不依赖用户机器上另装 Node，
@@ -12,7 +12,7 @@
  *   · 外链用系统浏览器打开、阻止窗口内跳转到宿主以外的地址；
  *   · 记忆窗口位置与大小；退出时关闭宿主并清理 runtime.json。
  */
-import { app, BrowserWindow, Menu, dialog, nativeTheme, screen, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, screen, shell } from 'electron';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +20,13 @@ import { startLocalHost } from './server/local-server.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const isMac = process.platform === 'darwin';
-const APP_ID = 'dev.promptdesk.app';
-const APP_NAME = 'PromptDesk';
+/* 产品身份的单一真源（与前端 / Vite / 打包脚本共用 product.json） */
+const PRODUCT = JSON.parse(readFileSync(new URL('./product.json', import.meta.url), 'utf8'));
+const APP_NAME = PRODUCT.name;
+const APP_ID = PRODUCT.appId;
+/* 存储身份与显示名解耦：改名不迁移 Chromium userData、不丢窗口状态与单实例锁 */
+const APP_STORAGE = PRODUCT.storageName;
+const TITLEBAR_HEIGHT = 36;
 
 /* 调试 / 验收用：PD_DEBUG_PORT 打开 Chromium 远程调试端口（仅本地回环） */
 if (process.env.PD_DEBUG_PORT) {
@@ -30,12 +35,50 @@ if (process.env.PD_DEBUG_PORT) {
 
 app.setName(APP_NAME);
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
-/* 固定 userData 位置：窗口状态与 Chromium 会话 Cookie 跟随应用名，不随开发目录变化 */
-app.setPath('userData', path.join(app.getPath('appData'), APP_NAME));
+/* 固定 userData 位置：APP_STORAGE 是持久化身份，不随产品显示名变化。
+   验收 / 并行开发可用 PD_USER_DATA 指向隔离目录，避免与正在运行的用户实例抢单实例锁。 */
+app.setPath(
+  'userData',
+  process.env.PD_USER_DATA ? path.resolve(process.env.PD_USER_DATA) : path.join(app.getPath('appData'), APP_STORAGE),
+);
 
 let host = null;
 let mainWindow = null;
 let cleanupStarted = false;
+
+/* -------------------------------------------------------- 自绘窗口顶栏配色 */
+
+/** 与 index.css 的 canvas / text-1 保持一致（浅色 #ededed/#1c1c1c，深色 #141414/#f0f0f0） */
+function overlayFor(theme) {
+  return theme === 'dark'
+    ? { color: '#141414', symbolColor: '#f0f0f0', height: TITLEBAR_HEIGHT }
+    : { color: '#ededed', symbolColor: '#1c1c1c', height: TITLEBAR_HEIGHT };
+}
+
+let currentOverlay = isMac ? null : overlayFor(nativeTheme.shouldUseDarkColors ? 'dark' : 'light');
+
+ipcMain.on('desktop:set-theme', (event, theme) => {
+  if (isMac) return;
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed()) return;
+  const overlay = overlayFor(theme === 'dark' ? 'dark' : 'light');
+  try {
+    win.setTitleBarOverlay(overlay);
+    currentOverlay = overlay;
+  } catch {
+    /* 窗口正在销毁时忽略 */
+  }
+});
+
+ipcMain.handle('desktop:info', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  return {
+    platform: process.platform,
+    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
+    overlay: currentOverlay,
+    maximized: Boolean(win && !win.isDestroyed() && win.isMaximized()),
+  };
+});
 
 /* ---------------------------------------------------------------- 窗口状态 */
 
@@ -150,10 +193,10 @@ function buildMenu() {
 const nativeDialogs = {
   saveBackup: async (defaultName, defaultDir) => {
     const options = {
-      title: '导出 PromptDesk 备份',
+      title: `导出 ${APP_NAME} 备份`,
       defaultPath: path.join(defaultDir, defaultName),
       filters: [
-        { name: 'PromptDesk 备份', extensions: ['json'] },
+        { name: `${APP_NAME} 备份`, extensions: ['json'] },
         { name: '所有文件', extensions: ['*'] },
       ],
     };
@@ -162,13 +205,13 @@ const nativeDialogs = {
       : await dialog.showSaveDialog(options);
     return result.canceled || !result.filePath ? null : result.filePath;
   },
-  openBackup: async (defaultDir, title = '选择 PromptDesk 备份文件') => {
+  openBackup: async (defaultDir, title = `选择 ${APP_NAME} 备份文件`) => {
     const options = {
       title,
       defaultPath: defaultDir,
       properties: ['openFile'],
       filters: [
-        { name: 'PromptDesk 备份', extensions: ['json'] },
+        { name: `${APP_NAME} 备份`, extensions: ['json'] },
         { name: '所有文件', extensions: ['*'] },
       ],
     };
@@ -194,7 +237,13 @@ function createWindow(entryUrl) {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#141414' : '#ededed',
     autoHideMenuBar: !isMac,
     icon: path.join(here, 'icon.png'),
+    /* OpenFilm 同款：隐藏系统标题栏，页面自绘 36px 顶栏；Windows/Linux 的系统窗口按钮按主题着色叠加 */
+    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
+    ...(isMac
+      ? { trafficLightPosition: { x: 12, y: 11 } }
+      : { titleBarOverlay: currentOverlay ?? overlayFor('light') }),
     webPreferences: {
+      preload: path.join(here, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

@@ -378,7 +378,7 @@ try {
     const topbar = document.querySelector('[data-app-topbar]');
     const r = (el) => { const b = el.getBoundingClientRect(); return { left: Math.round(b.left * 10) / 10, top: Math.round(b.top * 10) / 10, right: Math.round(b.right * 10) / 10, bottom: Math.round(b.bottom * 10) / 10, width: Math.round(b.width * 10) / 10, height: Math.round(b.height * 10) / 10 }; };
     const s = (el) => { const c = getComputedStyle(el); return { radius: parseFloat(c.borderTopLeftRadius), borderWidth: parseFloat(c.borderTopWidth), bg: c.backgroundColor, overflowY: c.overflowY }; };
-    return { w: innerWidth, h: innerHeight, sidebar: r(sidebar), sidebarStyle: s(sidebar), content: r(content), contentStyle: s(content), main: r(main), mainStyle: s(main), topbar: r(topbar), outerBg: getComputedStyle(sidebar.parentElement).backgroundColor };
+    return { w: innerWidth, h: innerHeight, sidebar: r(sidebar), sidebarStyle: s(sidebar), content: r(content), contentStyle: s(content), main: r(main), mainStyle: s(main), topbar: r(topbar), outerBg: getComputedStyle(document.querySelector('[data-app-shell]')).backgroundColor };
   })()`);
 
   assert('T6.1', '左侧导航与右侧内容区为圆角卡片且与画布分离', (
@@ -424,9 +424,9 @@ try {
   await click('[data-app-topbar] button[aria-label="展开侧边栏"]');
   await sleep(420);
   const widthRestored = await evJson(`document.querySelector('[data-app-sidebar]').getBoundingClientRect().width`);
-  assert('T6.3', '收起/展开切换宽度 264↔68，刷新后保持折叠状态', (
-    Math.round(widthCollapsed) === 68 && Math.round(widthExpanded) === 264 && Math.round(widthAfterReload) === 68 &&
-    labelAfterReload === '展开侧边栏' && Math.round(widthRestored) === 264
+  assert('T6.3', '收起/展开切换宽度 185↔48，刷新后保持折叠状态', (
+    Math.round(widthCollapsed) === 48 && Math.round(widthExpanded) === 185 && Math.round(widthAfterReload) === 48 &&
+    labelAfterReload === '展开侧边栏' && Math.round(widthRestored) === 185
   ), { widthCollapsed, widthExpanded, widthAfterReload, labelAfterReload, widthRestored });
 
   const scrollInfo = await evJson(`(() => {
@@ -1098,7 +1098,7 @@ try {
   await waitFor(() => ev(`!document.querySelector('[data-app-drawer]')`), 4000, 120, '移动端抽屉关闭');
   assert('T6.6', '移动端侧边栏隐藏，顶栏最左侧为打开菜单按钮，抽屉可开可关且无重复收起按钮', (
     mobile.sidebarDisplay === 'none' && mobile.firstLabel === '打开菜单' && mobile.toggles === 0 &&
-    Math.abs(drawerRect.width - 264) <= 1 && drawerRect.left >= 8 && drawerRect.top >= 8
+    Math.abs(drawerRect.width - 185) <= 1 && drawerRect.left >= 8 && drawerRect.top >= 8
   ), { mobile, drawerRect });
 
   await setViewport(1600, 900);

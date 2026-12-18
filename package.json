@@ -1,7 +1,7 @@
 {
   "name": "my-app",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -99,5 +99,5 @@
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
   },
-  "description": "PromptDesk 提示词管理台：本地优先的提示词管理 + 跨平台桌面客户端（Electron 外壳 + 内嵌本地宿主）"
+  "description": "AI编程工作栈（内部标识 PromptDesk）：本地优先的提示词管理与跨平台桌面客户端"
 }

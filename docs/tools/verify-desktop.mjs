@@ -4,17 +4,17 @@
  * 用法：
  *   node docs/tools/verify-desktop.mjs
  *     用本仓库桌面壳（desktop/main.mjs + 本地 Electron）在隔离 PD_HOME 中启动验证
- *   node docs/tools/verify-desktop.mjs --installer=release/PromptDesk-Setup-0.3.0-x64.exe
- *     静默安装该安装包到临时目录 → 启动已安装的 PromptDesk.exe 验证 → 静默卸载并检查安装目录清理
- *   node docs/tools/verify-desktop.mjs --exe=<PromptDesk.exe 路径>
- *     直接验证指定的可执行文件（如 win-unpacked 里的 PromptDesk.exe）
+ *   node docs/tools/verify-desktop.mjs --installer=release/AI编程工作栈-Setup-0.4.0-x64.exe
+ *     静默安装该安装包到临时目录 → 启动已安装的「AI编程工作栈.exe」验证 → 静默卸载并检查安装目录清理
+ *   node docs/tools/verify-desktop.mjs --exe=<AI编程工作栈.exe 路径>
+ *     直接验证指定的可执行文件（如 win-unpacked 里的 AI编程工作栈.exe）
  *
  * 结果：docs/验收/验收结果-2026-12-18-桌面客户端.json（可用 --out= 指定）
  * 截图：docs/验收/桌面-01-我的项目.png、桌面-02-数据与备份.png（可用 --prefix= 指定）
- * 全程使用临时 PD_HOME（种子取自当日快照），不触碰用户真实 ~/.promptdesk 数据。
+ * 全程使用临时 PD_HOME / PD_USER_DATA（种子取自当日快照），不触碰用户真实数据与已装客户端。
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,8 @@ const OUT = join(ROOT, 'docs', '验收', argOf('out') ?? '验收结果-2026-12-1
 const PREFIX = argOf('prefix') ?? '桌面';
 const DEBUG_PORT = Number(argOf('port') ?? 9361);
 const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const PRODUCT = JSON.parse(readFileSync(join(ROOT, 'product.json'), 'utf8'));
+const APP_EXE = `${PRODUCT.name}.exe`;
 const TMP = mkdtempSync(join(tmpdir(), 'pd-desktop-verify-'));
 const HOME = join(TMP, 'home');
 const SEED_FILE = existsSync(join(ROOT, 'data', 'backups', 'db-2026-12-18.json'))
@@ -139,24 +141,32 @@ async function main() {
     const sizeMb = statSync(INSTALLER).size / 1024 / 1024;
     const ps = spawnSync(
       'powershell.exe',
-      ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${INSTALLER.replace(/'/g, "''")}').VersionInfo | Select-Object ProductName,ProductVersion | ConvertTo-Json -Compress`],
+      ['-NoProfile', '-Command', `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; (Get-Item -LiteralPath '${INSTALLER.replace(/'/g, "''")}').VersionInfo | Select-Object ProductName,ProductVersion | ConvertTo-Json -Compress`],
       { encoding: 'utf8', timeout: 20000, windowsHide: true },
     );
     let meta = {};
     try { meta = JSON.parse((ps.stdout || '').trim()); } catch { /* ignore */ }
-    assert('D-01', '安装包存在且 PE 版本信息正确（ProductName=PromptDesk，版本跟随 package.json）',
-      sizeMb > 40 && meta.ProductName === 'PromptDesk' && String(meta.ProductVersion || '').startsWith(PKG.version),
+    assert('D-01', `安装包存在且 PE 版本信息正确（ProductName=${PRODUCT.name}，版本跟随 package.json）`,
+      sizeMb > 40 && meta.ProductName === PRODUCT.name && String(meta.ProductVersion || '').startsWith(PKG.version),
       { sizeMb: Number(sizeMb.toFixed(1)), meta });
 
     installDir = join(TMP, 'installed');
     const install = spawnSync(INSTALLER, ['/S', `/D=${installDir}`], { timeout: 180000, windowsHide: true });
-    const installedExe = join(installDir, 'PromptDesk.exe');
-    const uninstaller = join(installDir, 'Uninstall PromptDesk.exe');
-    assert('D-02', '安装包静默安装成功：生成 PromptDesk.exe 与卸载程序', install.status === 0 && existsSync(installedExe) && existsSync(uninstaller), {
+    const installedExe = join(installDir, APP_EXE);
+    const uninstaller = existsSync(installDir)
+      ? readdirSync(installDir).find((name) => /^Uninstall.*\.exe$/i.test(name))
+      : null;
+    assert('D-02', `安装包静默安装成功：生成 ${APP_EXE} 与卸载程序`, install.status === 0 && existsSync(installedExe) && Boolean(uninstaller), {
       status: install.status,
       installedExe: existsSync(installedExe),
-      uninstaller: existsSync(uninstaller),
+      uninstaller,
     });
+    const desktopShortcut = join(process.env.USERPROFILE ?? '', 'Desktop', `${PRODUCT.name}.lnk`);
+    const startMenuShortcut = join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${PRODUCT.name}.lnk`);
+    assert('D-02b', `桌面与开始菜单快捷方式名为「${PRODUCT.name}」`,
+      existsSync(desktopShortcut) && existsSync(startMenuShortcut),
+      { desktopShortcut: existsSync(desktopShortcut), startMenuShortcut: existsSync(startMenuShortcut) },
+    );
     launchExe = installedExe;
   } else if (EXE_ARG) {
     if (!existsSync(EXE_ARG)) throw new Error(`找不到可执行文件：${EXE_ARG}`);
@@ -168,7 +178,7 @@ async function main() {
   }
 
   /* 3. 启动桌面客户端（清掉 ELECTRON_RUN_AS_NODE，避免 Electron 退化成 Node） */
-  const env = { ...process.env, PD_HOME: HOME, PD_DEBUG_PORT: String(DEBUG_PORT) };
+  const env = { ...process.env, PD_HOME: HOME, PD_USER_DATA: join(TMP, 'userdata'), PD_DEBUG_PORT: String(DEBUG_PORT) };
   delete env.ELECTRON_RUN_AS_NODE;
   let childOutput = '';
   appProcess = spawn(launchExe, launchArgs, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: false });
@@ -198,22 +208,42 @@ async function main() {
   const runtimeFile = join(HOME, 'runtime.json');
   const runtime = JSON.parse(readFileSync(runtimeFile, 'utf8'));
 
-  /* D-03 窗口与入口 */
+  /* D-03 窗口、入口与主题化自绘顶栏 */
   const page = await evJson(`({
     href: location.href,
     title: document.title,
+    theme: document.documentElement.dataset.theme,
     hasKeyInUrl: location.href.includes('key='),
     origin: location.origin,
     visible: document.visibilityState,
     viewport: [innerWidth, innerHeight],
+    product: document.querySelector('[data-app-titlebar-product]')?.textContent ?? null,
+    titlebar: (() => {
+      const el = document.querySelector('[data-app-titlebar]');
+      if (!el) return null;
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return { height: rect.height, top: rect.top, drag: style.webkitAppRegion, text: el.innerText.trim() };
+    })(),
+    windowInfo: await window.promptdeskDesktop?.info(),
+    desktopBridge: typeof window.promptdeskDesktop,
   })`);
-  assert('D-03', '桌面窗口加载本机页面：标题正确、地址栏不含启动密钥、宿主只监听回环',
-    page.title.includes('PromptDesk') &&
+  const expectedOverlay = page.theme === 'dark' ? '#141414' : '#ededed';
+  assert('D-03', '桌面窗口加载本机页面：标题/窗口顶栏为「AI编程工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏',
+    page.title.includes(PRODUCT.name) &&
       !page.hasKeyInUrl &&
       page.origin === runtime.origin &&
       /^http:\/\/127\.0\.0\.1:\d+$/.test(runtime.origin) &&
-      runtime.home === HOME,
-    { ...page, runtimeOrigin: runtime.origin },
+      runtime.home === HOME &&
+      page.product === PRODUCT.name &&
+      page.titlebar?.height === 36 &&
+      page.titlebar?.top === 0 &&
+      page.titlebar?.drag === 'drag' &&
+      !page.titlebar?.text.includes(PRODUCT.tagline) &&
+      page.desktopBridge === 'object' &&
+      page.windowInfo?.titleBarStyle === 'hidden' &&
+      page.windowInfo?.overlay?.color === expectedOverlay,
+    { ...page, runtimeOrigin: runtime.origin, expectedOverlay, productName: PRODUCT.name },
   );
 
   /* D-04 原生桥 hello（Electron 桌面形态） */
@@ -233,7 +263,102 @@ async function main() {
     projects.cards === EXPECT.projects && projects.hasTitle && consoleErrors().length === 0,
     { ...projects, expectProjects: EXPECT.projects, consoleErrors: consoleErrors().slice(0, 3) },
   );
+
+  /* D-05a 侧栏 / 顶栏视觉结构：185、无一级图标、无选中竖条、shadcn PanelLeft、面包屑无租户 */
+  const chrome = await evJson(`({
+    sidebarWidth: document.querySelector('[data-app-sidebar]').getBoundingClientRect().width,
+    groupCount: document.querySelectorAll('[data-nav-group]').length,
+    groupIcons: [...document.querySelectorAll('[data-nav-group]')].map((b) => b.querySelectorAll('svg.lucide').length),
+    activeBar: !!document.querySelector('[data-nav-active-bar]'),
+    activeBg: getComputedStyle(document.querySelector('[data-nav-active="true"]')).backgroundColor,
+    toggle: (() => {
+      const b = document.querySelector('[data-app-topbar] button[aria-label*="侧边栏"]');
+      if (!b) return null;
+      return { slot: b.dataset.slot, variant: b.dataset.variant, size: b.dataset.size, icon: b.querySelector('svg')?.getAttribute('class') };
+    })(),
+    crumbs: [...document.querySelectorAll('nav[aria-label="面包屑"] > span')].map((s) => ({
+      text: s.textContent.trim(),
+      links: [...s.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+      current: s.querySelector('[aria-current="page"]')?.textContent ?? null,
+    })),
+    tenantVisible: (document.querySelector('nav[aria-label="面包屑"]')?.innerText || '').includes('验收租户'),
+  })`);
+  assert('D-05a', '侧栏 185px、一级分组无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft',
+    Math.round(chrome.sidebarWidth) === 185 &&
+      chrome.groupCount === 3 &&
+      chrome.groupIcons.every((count) => count === 0) &&
+      chrome.activeBar === false &&
+      chrome.activeBg !== 'rgba(0, 0, 0, 0)' &&
+      chrome.toggle?.slot === 'button' &&
+      chrome.toggle?.variant === 'ghost' &&
+      chrome.toggle?.size === 'icon-sm' &&
+      /lucide-panel-left/.test(chrome.toggle?.icon ?? ''),
+    chrome,
+  );
+  assert('D-05b', '面包屑为「AI项目 › AI编程项目」：无租户名，AI项目可点击，当前页 aria-current',
+    chrome.tenantVisible === false &&
+      chrome.crumbs.length === 2 &&
+      chrome.crumbs[0].text === 'AI项目' &&
+      chrome.crumbs[0].links.includes('/projects') &&
+      chrome.crumbs[1].text === 'AI编程项目' &&
+      chrome.crumbs[1].current === 'AI编程项目',
+    { crumbs: chrome.crumbs, tenantVisible: chrome.tenantVisible },
+  );
+
+  /* D-05c 收起/展开宽度 48↔185 */
+  await ev(`document.querySelector('[data-app-topbar] button[aria-label="收起侧边栏"]').click()`);
+  await waitFor(() => ev(`Math.round(document.querySelector('[data-app-sidebar]').getBoundingClientRect().width) === 48 && document.querySelectorAll('[data-app-sidebar] a').length === 7`), 5000, 100, '侧栏收起 48 且扁平化入口');
+  await sleep(350);
+  const collapsedWidth = await evJson(`document.querySelector('[data-app-sidebar]').getBoundingClientRect().width`);
+  const collapsedLinks = await evJson(`document.querySelectorAll('[data-app-sidebar] a').length`);
+  await ev(`document.querySelector('[data-app-topbar] button[aria-label="展开侧边栏"]').click()`);
+  await waitFor(() => ev(`Math.round(document.querySelector('[data-app-sidebar]').getBoundingClientRect().width) === 185`), 4000, 100, '侧栏展开 185');
+  assert('D-05c', '收起/展开宽度 48↔185，收起态仍有二级入口图标', Math.round(collapsedWidth) === 48 && collapsedLinks === 7, { collapsedWidth, collapsedLinks });
+
+  /* D-05d 面包屑悬停提亮（用 CDP 强制 :hover，避免鼠标坐标受窗口缩放影响） */
+  await send('DOM.enable');
+  await send('CSS.enable');
+  const dom = await send('DOM.getDocument', { depth: -1 });
+  const crumbNode = await send('DOM.querySelector', { nodeId: dom.root.nodeId, selector: 'nav[aria-label="面包屑"] a[href="/projects"]' });
+  const beforeHover = await evJson(`getComputedStyle(document.querySelector('nav[aria-label="面包屑"] a[href="/projects"]')).color`);
+  await send('CSS.forcePseudoState', { nodeId: crumbNode.nodeId, forcedPseudoClasses: ['hover'] });
+  await sleep(180);
+  const hovered = await evJson(`getComputedStyle(document.querySelector('nav[aria-label="面包屑"] a[href="/projects"]')).color`);
+  await send('CSS.forcePseudoState', { nodeId: crumbNode.nodeId, forcedPseudoClasses: [] });
+  assert('D-05d', '面包屑悬停时文字变亮（text-2 → text-1）', beforeHover !== hovered, { before: beforeHover, hovered });
+
+  const detailId = SEED.projects[0].id;
+  await ev(`location.href = '/projects/${detailId}'`);
+  await sleep(2000);
+  await waitFor(() => ev(`location.pathname === '/projects/${detailId}' && document.querySelector('nav[aria-label="面包屑"] [aria-current="page"]')?.textContent === '项目详情'`), 20000, 250, '项目详情面包屑');
+  const detailPath = await evJson(`location.pathname`);
+  const detailCrumbs = await evJson(`[...document.querySelectorAll('nav[aria-label="面包屑"] > span')].map((s) => ({ text: s.textContent.trim(), links: [...s.querySelectorAll('a')].map((a) => a.getAttribute('href')) }))`);
+  await ev(`document.querySelector('nav[aria-label="面包屑"] a[href="/projects"]').click()`);
+  await waitFor(() => ev(`location.pathname === '/projects'`), 10000, 150, '点击 AI项目 回到列表');
+  await waitFor(() => ev(`!!document.querySelector('[data-project-card]')`), 10000, 150, '项目列表重新渲染');
+  assert('D-05e', '详情页面包屑「AI项目 › AI编程项目 › 项目详情」，点击 AI项目 回到 /projects',
+    detailPath === `/projects/${detailId}` &&
+      detailCrumbs.length === 3 &&
+      detailCrumbs[0].text === 'AI项目' &&
+      detailCrumbs[1].text === 'AI编程项目' &&
+      detailCrumbs[0].links.includes('/projects') &&
+      detailCrumbs[1].links.includes('/projects'),
+    { detailPath, detailCrumbs, path: await evJson(`location.pathname`) },
+  );
+
+  /* D-05f 主题切换同步窗口按钮配色；浅色截图 */
   await shot(`${PREFIX}-01-我的项目.png`);
+  await ev(`document.querySelector('button[aria-label="Switch to dark mode"]').click()`);
+  await waitFor(() => ev(`document.documentElement.dataset.theme === 'dark'`), 5000, 100, '深色主题');
+  await sleep(250);
+  const darkInfo = await evJson(`window.promptdeskDesktop.info()`);
+  await shot(`${PREFIX}-03-深色我的项目.png`);
+  await ev(`document.querySelector('button[aria-label="Switch to light mode"]').click()`);
+  await waitFor(() => ev(`document.documentElement.dataset.theme === 'light'`), 5000, 100, '浅色主题');
+  assert('D-05f', '页面主题切换后窗口按钮配色同步（深色 #141414/#f0f0f0）',
+    darkInfo?.overlay?.color === '#141414' && darkInfo?.overlay?.symbolColor === '#f0f0f0',
+    darkInfo,
+  );
 
   /* D-06 进入 /data 数据与备份页（客户端信息为桌面形态） */
   await ev(`(() => { const link = [...document.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/data'); if (!link) return false; link.click(); return true; })()`);
@@ -245,9 +370,14 @@ async function main() {
     version: (document.body.innerText || '').includes('v${PKG.version}'),
     origin: (document.body.innerText || '').includes('${runtime.origin}'),
     stats: [...document.querySelectorAll('section')].map((s) => s.innerText).join('\\n').includes('数据文件'),
+    crumbs: [...document.querySelectorAll('nav[aria-label="面包屑"] > span')].map((s) => ({ text: s.textContent.trim(), links: [...s.querySelectorAll('a')].map((a) => a.getAttribute('href')), current: s.querySelector('[aria-current="page"]')?.textContent ?? null })),
   })`);
-  assert('D-06', '/data「数据与备份」展示桌面客户端信息（版本、本机地址、桌面形态说明）',
-    dataPage.path === '/data' && dataPage.hasTitle && dataPage.desktopFlavorText && dataPage.version && dataPage.origin && dataPage.stats,
+  assert('D-06', '/data「数据与备份」展示桌面客户端信息，面包屑为「本机 › 数据与备份」',
+    dataPage.path === '/data' && dataPage.hasTitle && dataPage.desktopFlavorText && dataPage.version && dataPage.origin && dataPage.stats &&
+      dataPage.crumbs.length === 2 &&
+      dataPage.crumbs[0].text === '本机' &&
+      dataPage.crumbs[0].links.includes('/data') &&
+      dataPage.crumbs[1].current === '数据与备份',
     dataPage,
   );
   await shot(`${PREFIX}-02-数据与备份.png`);
@@ -307,12 +437,20 @@ async function main() {
 
   /* D-12 安装后的卸载：静默卸载移除安装目录（仅 --installer 模式） */
   if (INSTALLER && installDir) {
-    const uninstaller = join(installDir, 'Uninstall PromptDesk.exe');
-    const un = spawnSync(uninstaller, ['/S'], { timeout: 120000, windowsHide: true });
-    await waitFor(() => !existsSync(join(installDir, 'PromptDesk.exe')), 30000, 250, '卸载移除安装目录').catch(() => {});
-    assert('D-12', '静默卸载移除安装目录（安装包可完整卸载）',
-      un.status === 0 && !existsSync(join(installDir, 'PromptDesk.exe')) && !existsSync(uninstaller),
-      { status: un.status, exeGone: !existsSync(join(installDir, 'PromptDesk.exe')) },
+    const uninstallerName = readdirSync(installDir).find((name) => /^Uninstall.*\.exe$/i.test(name));
+    const uninstaller = uninstallerName ? join(installDir, uninstallerName) : null;
+    const un = uninstaller ? spawnSync(uninstaller, ['/S'], { timeout: 120000, windowsHide: true }) : { status: 1 };
+    await waitFor(() => !existsSync(join(installDir, APP_EXE)), 30000, 250, '卸载移除安装目录').catch(() => {});
+    const desktopShortcut = join(process.env.USERPROFILE ?? '', 'Desktop', `${PRODUCT.name}.lnk`);
+    const startMenuShortcut = join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${PRODUCT.name}.lnk`);
+    await waitFor(() => !existsSync(desktopShortcut) && !existsSync(startMenuShortcut), 15000, 250, '卸载清理快捷方式').catch(() => {});
+    assert('D-12', '静默卸载移除安装目录与快捷方式（安装包可完整卸载）',
+      un.status === 0 &&
+        !existsSync(join(installDir, APP_EXE)) &&
+        (!uninstaller || !existsSync(uninstaller)) &&
+        !existsSync(desktopShortcut) &&
+        !existsSync(startMenuShortcut),
+      { status: un.status, exeGone: !existsSync(join(installDir, APP_EXE)), uninstaller: uninstallerName, desktopShortcutGone: !existsSync(desktopShortcut) },
     );
   }
 

@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '@/cloud/auth';
+import { PRODUCT_NAME } from '@/lib/product';
 import { ToastProvider } from './ui';
 import { ErrorBoundary } from './ErrorBoundary';import AdminOverview from './pages/AdminOverview';
 import AdminTenants from './pages/AdminTenants';
@@ -60,7 +61,7 @@ function Shell() {
             提
           </div>
           <div className="min-w-0">
-            <div className="truncate text-[12px] font-semibold text-white">PromptDesk</div>
+            <div className="truncate text-[12px] font-semibold text-white">{PRODUCT_NAME}</div>
             <div className="text-[10px] text-emerald-300/70">平台总后台</div>
           </div>
         </div>
