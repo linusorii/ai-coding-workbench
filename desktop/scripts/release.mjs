@@ -58,6 +58,10 @@ if (!process.env.CSC_LINK && !process.env.CSC_NAME && process.env.CSC_IDENTITY_A
 
 const builder = require('electron-builder');
 const NAME = product.name;
+/* 网络受限时可用 PD_ELECTRON_MIRROR 指定 Electron 下载镜像（例如 https://npmmirror.com/mirrors/electron/）。
+   它只改变下载来源：SHA-256 仍按 @electron/get 读取的官方 SHASUMS256.txt 校验，镜像内容不一致会直接失败。
+   不设置该变量时行为与之前完全一致。 */
+const electronMirror = process.env.PD_ELECTRON_MIRROR?.trim();
 /* Linux 目标：
    · 在 Linux 上直接由 electron-builder 产出 AppImage + deb（fpm 由官方工具链提供）；
    · 在 Windows / macOS 上交叉构建时，AppImage 链路依赖 Linux 符号链接与 mksquashfs，无法在非 Linux 主机完成，
@@ -74,6 +78,9 @@ const config = {
   npmRebuild: false,
   publish: null,
   files: ['package.json', 'main.mjs', 'preload.cjs', 'product.json', 'icon.png', 'server/**/*', 'dist/**/*'],
+  ...(electronMirror
+    ? { electronDownload: { mirror: electronMirror.endsWith('/') ? electronMirror : `${electronMirror}/`, customDir: electronVersion() } }
+    : {}),
   directories: { output: outDir, buildResources: buildDir },
   win: {
     target: ['nsis'],
@@ -82,7 +89,12 @@ const config = {
   },
   nsis: {
     oneClick: false,
+    /* perMachine 保持 false：辅助安装器显示「Choose Installation Options」页，用户仍可在
+       「Any who uses this computer (all users)」与「Only for me (PC)」之间切换；
+       默认勾选哪一项由 selectPerMachineByDefault 决定（true = all users）。
+       若把 perMachine 设为 true，electron-builder 会直接跳过该页、强制机器级安装，用户失去选择权。 */
     perMachine: false,
+    selectPerMachineByDefault: true,
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
     createStartMenuShortcut: true,

@@ -151,7 +151,10 @@ async function main() {
       { sizeMb: Number(sizeMb.toFixed(1)), meta });
 
     installDir = join(TMP, 'installed');
-    const install = spawnSync(INSTALLER, ['/S', `/D=${installDir}`], { timeout: 180000, windowsHide: true });
+    /* 静默安装显式指定 /currentuser：安装包默认已是 all users（需要管理员提权），
+       自动验收必须在任意权限下可重复，且不得改动 HKLM、公共桌面或用户已有的快捷方式。
+       默认（不带 /currentuser）的 per-machine 路径由 docs/tools/check-installer-default.ps1 单独验证。 */
+    const install = spawnSync(INSTALLER, ['/S', '/currentuser', `/D=${installDir}`], { timeout: 180000, windowsHide: true });
     const installedExe = join(installDir, APP_EXE);
     const uninstaller = existsSync(installDir)
       ? readdirSync(installDir).find((name) => /^Uninstall.*\.exe$/i.test(name))
