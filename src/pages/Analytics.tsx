@@ -136,7 +136,7 @@ export default function Analytics() {
       </motion.div>
 
       {/* sticky filter bar */}
-      <div className="sticky top-16 z-20 -mx-4 mb-4 border-b border-line bg-surface/80 px-4 py-2.5 backdrop-blur-md lg:-mx-6 lg:px-6">
+      <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-line bg-surface/80 px-4 py-2.5 backdrop-blur-md lg:-mx-6 lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
           {METRICS.map((m, i) => {
             const active = activeMetrics.includes(m.id);

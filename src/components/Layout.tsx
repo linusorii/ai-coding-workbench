@@ -8,12 +8,16 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import RouteFallback from '@/components/RouteFallback';
 import { LiveProvider } from '@/hooks/useLiveMetrics';
 import { useTheme } from '@/hooks/useTheme';
-import { cn } from '@/lib/utils';
 
 /**
- * App shell (design.md §4): fixed left sidebar (264px / 68px rail, overlay
- * drawer <768px) + sticky topbar + content slot. Nested-route pattern —
- * renders <Outlet/>, App.tsx must nest routes under <Route element={<Layout/>}>.
+ * 应用外壳：左右两张卡片。
+ *
+ *   · 左侧导航卡片（264 / 68 图标轨道，<768px 为抽屉）；
+ *   · 右侧内容卡片：顶栏固定 + 主区内部滚动（页面不再整页滚动）；
+ *   · 展开/收起按钮只保留一个，放在内容区顶栏最左侧（见 Topbar）。
+ *
+ * Nested-route pattern — renders <Outlet/>, App.tsx must nest routes under
+ * <Route element={<Layout/>}>.
  */
 
 const COLLAPSE_KEY = 'vantage-sidebar-collapsed';
@@ -58,28 +62,26 @@ export default function Layout() {
 
   return (
     <LiveProvider>
-      <div className="min-h-[100dvh] bg-canvas">
-        <Navbar
-          collapsed={collapsed}
-          onToggleCollapse={() => persistCollapse(!collapsed)}
-          mobileOpen={mobileOpen}
-          onMobileClose={closeDrawer}
-        />
+      <div className="flex h-[100dvh] gap-3 overflow-hidden bg-canvas p-3">
+        <Navbar collapsed={collapsed} mobileOpen={mobileOpen} onMobileClose={closeDrawer} />
 
         <div
-          className={cn(
-            'flex min-h-[100dvh] flex-col transition-[padding] [transition-duration:250ms] ease-out',
-            collapsed ? 'md:pl-[68px]' : 'md:pl-[264px]',
-          )}
+          data-app-content
+          className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card"
         >
-          <Topbar onMenu={() => setDrawerEntryKey(location.key)} />
+          <Topbar
+            collapsed={collapsed}
+            onToggleCollapse={() => persistCollapse(!collapsed)}
+            onMenu={() => setDrawerEntryKey(location.key)}
+          />
 
           <motion.main
+            data-app-main
             key={location.pathname}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full flex-1 px-4 py-6 lg:px-6"
+            className="min-h-0 w-full flex-1 overflow-y-auto px-4 py-5 lg:px-6"
           >
             {/* Route-level boundary, keyed by path so navigating away clears a crash
                 without reloading the shell. Inner Suspense keeps the chrome mounted
@@ -94,13 +96,13 @@ export default function Layout() {
 
         <Toaster
           theme={resolvedTheme}
-          position="bottom-right"
+          position="top-center"
+          expand
           toastOptions={{
             style: {
               background: 'var(--surface)',
               color: 'var(--text-1)',
               border: '1px solid var(--border)',
-              borderLeft: '3px solid var(--accent)',
               boxShadow: 'var(--shadow-pop)',
             },
           }}

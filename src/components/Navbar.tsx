@@ -3,8 +3,6 @@ import { LOCAL_MODE } from '@/local-mode';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
-  ChevronsLeft,
-  ChevronsRight,
   CloudDownload,
   Database,
   FileBarChart2,
@@ -89,18 +87,15 @@ function readOpen(): Record<string, boolean> {
 
 export interface NavbarProps {
   collapsed: boolean;
-  onToggleCollapse: () => void;
   mobileOpen: boolean;
   onMobileClose: () => void;
 }
 
 function SidebarBody({
   collapsed,
-  onToggleCollapse,
   onNavigate,
 }: {
   collapsed: boolean;
-  onToggleCollapse: () => void;
   onNavigate?: () => void;
 }) {
   const location = useLocation();
@@ -304,31 +299,23 @@ function SidebarBody({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
-          className="mt-2 hidden w-full items-center justify-center gap-2 rounded-md py-1.5 text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink-1 md:flex"
-        >
-          {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
-          {!collapsed && <span className="text-[11px] font-medium">收起</span>}
-        </button>
       </div>
     </div>
   );
 }
 
-export default function Navbar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose }: NavbarProps) {
+export default function Navbar({ collapsed, mobileOpen, onMobileClose }: NavbarProps) {
   return (
     <>
+      {/* 桌面端：导航是一张独立卡片，高度跟随外层 flex 容器 */}
       <aside
+        data-app-sidebar
         className={cn(
-          'themed fixed inset-y-0 left-0 z-40 hidden border-r border-line bg-surface transition-[width] [transition-duration:250ms] ease-out md:block',
+          'themed hidden h-full shrink-0 overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-[width] [transition-duration:250ms] ease-out md:block',
           collapsed ? 'w-[68px]' : 'w-[264px]',
         )}
       >
-        <SidebarBody collapsed={collapsed} onToggleCollapse={onToggleCollapse} />
+        <SidebarBody collapsed={collapsed} />
       </aside>
 
       <AnimatePresence>
@@ -343,11 +330,12 @@ export default function Navbar({ collapsed, onToggleCollapse, mobileOpen, onMobi
               onClick={onMobileClose}
             />
             <motion.aside
+              data-app-drawer
               initial={{ x: -280 }}
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="fixed inset-y-0 left-0 z-50 w-[264px] border-r border-line bg-surface md:hidden"
+              className="fixed inset-y-3 left-3 z-50 w-[264px] overflow-hidden rounded-xl border border-line bg-surface shadow-pop md:hidden"
             >
               <button
                 type="button"
@@ -357,7 +345,7 @@ export default function Navbar({ collapsed, onToggleCollapse, mobileOpen, onMobi
               >
                 <X size={16} />
               </button>
-              <SidebarBody collapsed={false} onToggleCollapse={onMobileClose} onNavigate={onMobileClose} />
+              <SidebarBody collapsed={false} onNavigate={onMobileClose} />
             </motion.aside>
           </>
         )}

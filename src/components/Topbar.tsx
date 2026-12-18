@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { ChevronRight, Menu, NotebookPen, ShieldCheck } from 'lucide-react';
+import { ChevronRight, ChevronsLeft, ChevronsRight, Menu, NotebookPen, ShieldCheck } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
@@ -25,7 +25,15 @@ function crumbsFor(pathname: string): string[] {
   return ['工作区'];
 }
 
-export default function Topbar({ onMenu }: { onMenu: () => void }) {
+export default function Topbar({
+  collapsed,
+  onToggleCollapse,
+  onMenu,
+}: {
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  onMenu: () => void;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const { isAdmin, profile } = useAuth();
@@ -34,14 +42,27 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
   const [notebookEditing, setNotebookEditing] = useState(false);
 
   return (
-    <header className="themed sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-canvas/80 px-3 backdrop-blur-[12px] sm:gap-3 sm:px-4 lg:px-6">
+    <header
+      data-app-topbar
+      className="themed flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 sm:gap-3 sm:px-4 lg:px-6"
+    >
+      {/* 顶栏最左侧：移动端打开抽屉，桌面端唯一的展开/收起按钮 */}
       <button
         type="button"
         onClick={onMenu}
         aria-label="打开菜单"
-        className="grid h-9 w-9 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-surface-2 md:hidden"
+        className="grid h-8 w-8 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-surface-2 md:hidden"
       >
         <Menu size={16} />
+      </button>
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
+        title={collapsed ? '展开侧边栏' : '收起侧边栏'}
+        className="hidden h-8 w-8 shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink-1 md:grid"
+      >
+        {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
       </button>
 
       <nav className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2" aria-label="面包屑">
