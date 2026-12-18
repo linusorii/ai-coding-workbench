@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { toast } from 'sonner';
-import { downloadAttachment } from '@/cloud/attachments';
+import { useAttachmentPreview } from '@/components/editor/useAttachmentPreview';
 import { fetchTenantNameMap, listAllPrompts, type AdminPromptRow } from '@/cloud/data';
 import { formatDateTime } from '@/lib/datetime';
 import { richToText, sanitizeRich, toEditorHtml } from '@/lib/richtext';
@@ -10,19 +9,22 @@ import { Empty, Loading, Modal, PageHead } from '../ui';
 import { tr } from '@/lib/i18n';
 
 /**
- * 后台详情里的附件同样可下载：prompt_files 的读策略对平台管理员放行，
- * 不接这个点击就变成了"看着像按钮、点了没反应"的假交互。
+ * 后台详情里的附件标签与用户端共用同一套交互：
+ * 图片 hover 缩略图 / 点击原图弹窗；文件 hover 信息且无点击事件。
+ * 放在独立组件里，弹窗关闭即卸载，悬停浮层不会残留。
  */
-function onAttachmentClick(event: React.MouseEvent<HTMLDivElement>): void {
-  const chip = (event.target as HTMLElement).closest('[data-attachment]');
-  if (!chip) return;
-  event.preventDefault();
-  void downloadAttachment(
-    Number(chip.getAttribute('data-file') ?? 0),
-    chip.getAttribute('data-name') ?? tr('附件'),
-  ).catch((cause) => {
-    toast.error(cause instanceof Error ? cause.message : tr('附件下载失败'));
-  });
+function AdminPromptRichView({ value }: { value: string | null }) {
+  const { containerProps, overlay } = useAttachmentPreview();
+  return (
+    <>
+      <div
+        className="rt-view max-h-[40vh] overflow-auto rounded-lg border border-gray-200 bg-gray-50/60 px-4 py-3 text-[12.5px] leading-6 text-ink"
+        {...containerProps}
+        dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(value)) }}
+      />
+      {overlay}
+    </>
+  );
 }
 
 export default function AdminPrompts() {
@@ -139,17 +141,9 @@ export default function AdminPrompts() {
             <Info label={tr('使用模型')} value={detail.model || '—'} />
           </div>
           <div className="mb-1.5 text-[11px] uppercase tracking-wide text-ink-3">{tr('提示词内容')}</div>
-          <div
-            className="rt-view max-h-[40vh] overflow-auto rounded-lg border border-gray-200 bg-gray-50/60 px-4 py-3 text-[12.5px] leading-6 text-ink"
-            onClick={onAttachmentClick}
-            dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(detail.content)) }}
-          />
+          <AdminPromptRichView value={detail.content} />
           <div className="mb-1.5 mt-3 text-[11px] uppercase tracking-wide text-ink-3">{tr('提炼总结（通用版）')}</div>
-          <div
-            className="rt-view max-h-[26vh] overflow-auto rounded-lg border border-gray-200 bg-gray-50/60 px-4 py-3 text-[12.5px] leading-6 text-ink"
-            onClick={onAttachmentClick}
-            dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(detail.refined_summary)) }}
-          />
+          <AdminPromptRichView value={detail.refined_summary} />
         </Modal>
       ) : null}
     </div>

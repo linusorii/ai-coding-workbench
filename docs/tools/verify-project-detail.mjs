@@ -284,9 +284,7 @@ async function reloadAndWait(readyExpr = `!!document.querySelector('[data-cell$=
 }
 const dialogSel = '[role="dialog"][aria-modal="false"][aria-label^="编辑记事本"]';
 const popoverPanelExpr = `(() => {
-  const wrap = document.querySelector('[data-radix-popper-content-wrapper]');
-  if (!wrap) return null;
-  const panel = wrap.firstElementChild;
+  const panel = document.querySelector('[data-slot="dialog-content"][data-cell-editor]');
   if (!panel) return null;
   const r = panel.getBoundingClientRect();
   return {
@@ -533,7 +531,7 @@ try {
   ), { toaster: t1.toaster, toast: toastItem?.rect, vw: t1.vw, toastCenterDelta });
 
   // 关闭弹窗并立刻再新增一条，验证两条提示条顶部纵向堆叠
-  await click('[data-radix-popper-content-wrapper] button[aria-label="关闭"]');
+  await click('[data-slot="dialog-content"][data-cell-editor] button[aria-label="关闭"]');
   await waitPopoverClosed();
   await click('[data-app-main] header button', { text: '新增提示词' });
   const secondDialog = await waitPopover(8000, true);
@@ -550,7 +548,7 @@ try {
   assert('T7.3', '两条提示条在顶部中间纵向堆叠、互不重叠', stackedOk, toastObserved.two);
 
   // 第二个新增弹窗关闭；记录两个新增 id 并清理
-  await click('[data-radix-popper-content-wrapper] button[aria-label="关闭"]');
+  await click('[data-slot="dialog-content"][data-cell-editor] button[aria-label="关闭"]');
   await waitPopoverClosed();
   const added1 = (await listPrompts()).filter((p) => !beforeIds.has(p.id)).map((p) => p.id);
   cleanup.tempPromptIds.push(...added1);
@@ -567,13 +565,13 @@ try {
   /* ---------------------------------------------------------- T3.4 自动保存 + T8.3/T8.4 状态编辑 */
   await dblclick(`[data-cell="${newId}-content"]`);
   await waitPopover(8000, true);
-  await click('[data-radix-popper-content-wrapper] .rt-content');
+  await click('[data-slot="dialog-content"][data-cell-editor] .rt-content');
   await insertText('验收临时内容');
   await waitFor(async () => {
     const row = (await listPrompts()).find((p) => p.id === newId);
     return row && row.content.includes('验收临时内容');
   }, 8000, 200, '内容自动保存');
-  await click('[data-radix-popper-content-wrapper] button[aria-label="关闭"]');
+  await click('[data-slot="dialog-content"][data-cell-editor] button[aria-label="关闭"]');
   await waitPopoverClosed();
   const cellText = await evJson(`document.querySelector('[data-cell="${newId}-content"]')?.textContent?.trim()`);
   assert('T3.4', '新增弹窗内输入内容自动保存，关闭后单元格显示', String(cellText || '').includes('验收临时内容'), { cellText });
@@ -582,9 +580,8 @@ try {
   const statusDialog = await waitPopover();
   await shot('验收-03-状态列与状态弹窗.png');
   const statusOptions = await evJson(`(() => {
-    const wrap = document.querySelector('[data-radix-popper-content-wrapper]');
-    if (!wrap) return null;
-    const panel = wrap.firstElementChild;
+    const panel = document.querySelector('[data-slot="dialog-content"][data-cell-editor]');
+    if (!panel) return null;
     const opts = [...panel.querySelectorAll('[data-status-option]')].map((el) => ({ value: el.getAttribute('data-status-option'), label: el.textContent.trim(), selected: el.getAttribute('aria-selected') === 'true' }));
     return { title: panel.querySelector('span.truncate')?.textContent?.trim() || '', width: Math.round(panel.getBoundingClientRect().width * 10) / 10, opts };
   })()`);
@@ -669,7 +666,7 @@ try {
   await click('[data-app-main] header button', { text: '新增提示词' });
   const filteredAddDialog = await waitPopover(8000, true);
   const searchValueAfterAdd = await evJson(`document.querySelector('${searchInput}')?.value`);
-  await click('[data-radix-popper-content-wrapper] button[aria-label="关闭"]');
+  await click('[data-slot="dialog-content"][data-cell-editor] button[aria-label="关闭"]');
   await waitPopoverClosed();
   const added2 = (await listPrompts()).filter((p) => !beforeIds2.has(p.id)).map((p) => p.id);
   cleanup.tempPromptIds.push(...added2);
@@ -732,7 +729,7 @@ try {
   })()`);
   await mouseClick(bottomAdd.x, bottomAdd.y);
   const bottomDialog = await waitPopover(8000, true);
-  await click('[data-radix-popper-content-wrapper] button[aria-label="关闭"]');
+  await click('[data-slot="dialog-content"][data-cell-editor] button[aria-label="关闭"]');
   await waitPopoverClosed();
   const added3 = (await listPrompts()).filter((p) => !beforeIds3.has(p.id)).map((p) => p.id);
   cleanup.tempPromptIds.push(...added3);
@@ -751,7 +748,7 @@ try {
   await waitForPage(`/projects/${tempProject.id}`, `!!document.body && (document.body.innerText || '').includes('新增第一条提示词')`);
   await click('button', { text: '新增第一条提示词' });
   const emptyDialog = await waitPopover(8000, true);
-  await click('[data-radix-popper-content-wrapper] button[aria-label="关闭"]');
+  await click('[data-slot="dialog-content"][data-cell-editor] button[aria-label="关闭"]');
   await waitPopoverClosed();
   await api(`/projects/${tempProject.id}`, { method: 'DELETE' });
   cleanup.tempProjectIds = [];
@@ -906,20 +903,23 @@ try {
     nbE.panel_width === Math.round(rectE.width) && nbE.panel_height === null
   ), { initialRect, rectE, panel_width: nbE.panel_width, panel_height: nbE.panel_height });
 
-  // T2.3 拖下边 +100 → 高 +100，顶边不变
+  // T2.3 拖下边 +100 → 弹窗保持居中：高 +200，下缘跟手 100，顶边上移 100
   const sHandle = await locate('[data-resize-handle="s"]');
   await mouseDrag(sHandle.x, sHandle.y, sHandle.x, sHandle.y + 100, 8);
   await sleep(300);
   const rectS = await notebookRect();
   await waitFor(async () => (await listNotebooks()).find((n) => n.id === NOTEBOOK_ID)?.panel_height === Math.round(rectS.height), 6000, 150, 'panel_height 落库');
   const nbS = (await listNotebooks()).find((n) => n.id === NOTEBOOK_ID);
-  assert('T2.3', '拖下边 100px：高度 +100、顶边不动，panel_height 落库', (
-    Math.abs(rectS.height - rectE.height - 100) <= 4 && Math.abs(rectS.top - 32) <= 1 &&
+  assert('T2.3', '拖下边 100px：高度 +200、下缘跟手 100、中心不变，panel_height 落库', (
+    Math.abs(rectS.height - rectE.height - 200) <= 4 &&
+    Math.abs(rectS.bottom - rectE.bottom - 100) <= 4 &&
+    Math.abs(rectS.top - (rectE.top - 100)) <= 4 &&
+    Math.abs((rectS.top + rectS.bottom) / 2 - (rectE.top + rectE.bottom) / 2) <= 1 &&
     Math.abs(rectS.width - rectE.width) <= 1 && nbS.panel_height === Math.round(rectS.height) &&
     nbS.panel_width === Math.round(rectS.width)
   ), { rectE, rectS, panel_width: nbS.panel_width, panel_height: nbS.panel_height });
 
-  // T2.4 拖右下角 (+60, +80) → 宽 +120，高 +80
+  // T2.4 拖右下角 (+60, +80) → 居中对称：宽 +120，高 +160
   const seHandle = await locate('[data-resize-handle="se"]');
   await mouseDrag(seHandle.x, seHandle.y, seHandle.x + 60, seHandle.y + 80, 8);
   await sleep(300);
@@ -930,8 +930,9 @@ try {
   }, 6000, 150, '宽高同时落库');
   const nbSE = (await listNotebooks()).find((n) => n.id === NOTEBOOK_ID);
   await shot('验收-04-记事本弹窗调整大小.png');
-  assert('T2.4', '拖右下角 (60,80)：宽 +120、高 +80，两字段同时落库', (
-    Math.abs(rectSE.width - rectS.width - 120) <= 4 && Math.abs(rectSE.height - rectS.height - 80) <= 4 &&
+  assert('T2.4', '拖右下角 (60,80)：宽 +120、高 +160，中心不变，两字段同时落库', (
+    Math.abs(rectSE.width - rectS.width - 120) <= 4 && Math.abs(rectSE.height - rectS.height - 160) <= 4 &&
+    Math.abs((rectSE.top + rectSE.bottom) / 2 - (rectS.top + rectS.bottom) / 2) <= 1 &&
     nbSE.panel_width === Math.round(rectSE.width) && nbSE.panel_height === Math.round(rectSE.height)
   ), { rectS, rectSE, panel_width: nbSE.panel_width, panel_height: nbSE.panel_height });
 
@@ -1046,9 +1047,8 @@ try {
   const moduleDialog = await waitPopover();
   await shot('验收-05-模块弹窗.png');
   const moduleInput = await evJson(`(() => {
-    const wrap = document.querySelector('[data-radix-popper-content-wrapper]');
-    if (!wrap) return null;
-    const panel = wrap.firstElementChild;
+    const panel = document.querySelector('[data-slot="dialog-content"][data-cell-editor]');
+    if (!panel) return null;
     const ta = panel.querySelector('textarea');
     if (!ta) return { tag: panel.querySelector('input')?.tagName || null };
     const r = ta.getBoundingClientRect();
@@ -1061,7 +1061,7 @@ try {
   ), moduleInput);
 
   // 输入两行并自动保存
-  await click('[data-radix-popper-content-wrapper] textarea');
+  await click('[data-slot="dialog-content"][data-cell-editor] textarea');
   await pressKey('a', 2);
   await pressKey('Backspace');
   await insertText('验收第一行\n验收第二行');
@@ -1083,7 +1083,7 @@ try {
   const codeCell = await locate('[data-cell$="-code"]');
   await mouseDblClick(codeCell.x, codeCell.y);
   const codeDialog = await waitPopover();
-  const codeInput = await evJson(`(() => { const wrap = document.querySelector('[data-radix-popper-content-wrapper]'); return wrap ? { input: !!wrap.querySelector('input'), textarea: !!wrap.querySelector('textarea') } : null; })()`);
+  const codeInput = await evJson(`(() => { const panel = document.querySelector('[data-slot="dialog-content"][data-cell-editor]'); return panel ? { input: !!panel.querySelector('input'), textarea: !!panel.querySelector('textarea') } : null; })()`);
   await pressKey('Escape');
   await waitPopoverClosed();
   const toolCell = await locate('[data-cell$="-tool"]');

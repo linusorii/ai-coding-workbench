@@ -401,6 +401,13 @@ export const EN_PHRASES: Record<string, string> = {
   '关闭': 'Close',
   '记录账号、地址、部署信息等重要内容，自动保存': 'Keep accounts, URLs, deployment notes and more. Autosaved.',
   '编辑{name}': 'Edit {name}',
+  '类型': 'Type',
+  '大小': 'Size',
+  '存储位置': 'Storage location',
+  '查看原图': 'View original image',
+  '关闭原图预览': 'Close image preview',
+  '文件保存失败': 'Failed to save the file',
+  '附件读取失败': 'Failed to read the attachment',
 };
 
 export const ZH_PHRASES: Record<string, string> = {};

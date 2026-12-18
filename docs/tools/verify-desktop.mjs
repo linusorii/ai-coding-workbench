@@ -693,7 +693,9 @@ async function main() {
   if (INSTALLER && installDir) {
     const uninstallerName = readdirSync(installDir).find((name) => /^Uninstall.*\.exe$/i.test(name));
     const uninstaller = uninstallerName ? join(installDir, uninstallerName) : null;
-    const un = uninstaller ? spawnSync(uninstaller, ['/S'], { timeout: 120000, windowsHide: true }) : { status: 1 };
+    /* 卸载参数必须与安装对称：D-02 用 /currentuser 做 per-user 安装，
+       静默卸载同样要带 /currentuser，否则卸载器按 per-machine 走并因无提权而不执行清理。 */
+    const un = uninstaller ? spawnSync(uninstaller, ['/S', '/currentuser'], { timeout: 120000, windowsHide: true }) : { status: 1 };
     await waitFor(() => !existsSync(join(installDir, APP_EXE)), 30000, 250, '卸载移除安装目录').catch(() => {});
     const desktopShortcut = join(process.env.USERPROFILE ?? '', 'Desktop', `${PRODUCT.name}.lnk`);
     const startMenuShortcut = join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${PRODUCT.name}.lnk`);

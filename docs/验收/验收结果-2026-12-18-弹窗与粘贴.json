@@ -1,0 +1,1080 @@
+{
+  "startedAt": "2026-12-18T18:14:28.378Z",
+  "environment": {
+    "port": 42841,
+    "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-modal-files-ZIImTg\\home",
+    "seed": "D:\\my_projects\\ashboard01\\data\\backups\\db-2026-12-18.json",
+    "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+  },
+  "assertions": [
+    {
+      "id": "M-01-module",
+      "name": "双击「模块」单元格：弹窗在页面中上下左右居中且宽度 293px",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑模块",
+        "left": 653.5,
+        "top": 388.5,
+        "right": 946.5,
+        "bottom": 511.5,
+        "width": 293,
+        "height": 123,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-01-content",
+      "name": "双击「提示词内容」单元格：弹窗在页面中上下左右居中且宽度 880px",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑提示词内容",
+        "left": 360,
+        "top": 240.5,
+        "right": 1240,
+        "bottom": 659.5,
+        "width": 880,
+        "height": 419,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-01-refined_summary",
+      "name": "双击「提炼总结」单元格：弹窗在页面中上下左右居中且宽度 880px",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑提炼总结",
+        "left": 360,
+        "top": 270.5,
+        "right": 1240,
+        "bottom": 629.5,
+        "width": 880,
+        "height": 359,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-01-tool",
+      "name": "双击「使用工具」单元格：弹窗在页面中上下左右居中且宽度 880px",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑使用工具",
+        "left": 360,
+        "top": 400,
+        "right": 1240,
+        "bottom": 500,
+        "width": 880,
+        "height": 100,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-01-model",
+      "name": "双击「使用模型」单元格：弹窗在页面中上下左右居中且宽度 880px",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑使用模型",
+        "left": 360,
+        "top": 400,
+        "right": 1240,
+        "bottom": 500,
+        "width": 880,
+        "height": 100,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-02",
+      "name": "记事本弹窗（默认尺寸）在页面中上下左右居中，宽度 880px",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑验收临时记事本",
+        "left": 360,
+        "top": 260.5,
+        "right": 1240,
+        "bottom": 639.5,
+        "width": 880,
+        "height": 379,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-05",
+      "name": "记事本最大化四边 44px 对称居中，还原后恢复居中与尺寸",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑验收临时记事本",
+        "left": 44,
+        "top": 44,
+        "right": 1556,
+        "bottom": 856,
+        "width": 1512,
+        "height": 812,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-05b",
+      "name": "记事本还原后回到上下左右居中",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑验收临时记事本",
+        "left": 360,
+        "top": 260.5,
+        "right": 1240,
+        "bottom": 639.5,
+        "width": 880,
+        "height": 379,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-02b",
+      "name": "记事本弹窗按保存尺寸 700×500 渲染且仍上下左右居中",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑验收临时记事本",
+        "left": 450,
+        "top": 200,
+        "right": 1150,
+        "bottom": 700,
+        "width": 700,
+        "height": 500,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-04-edit",
+      "name": "整条编辑弹窗（shadcn Dialog）上下左右居中",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": null,
+        "left": 340,
+        "top": 114.5,
+        "right": 1260,
+        "bottom": 785.5,
+        "width": 920,
+        "height": 671,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-04-delete",
+      "name": "行删除确认弹窗上下左右居中",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "确认删除提示词",
+        "left": 640,
+        "top": 389,
+        "right": 960,
+        "bottom": 511,
+        "width": 320,
+        "height": 122,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-04-project",
+      "name": "新建项目弹窗（shadcn Dialog）上下左右居中",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": null,
+        "left": 544,
+        "top": 269.5,
+        "right": 1056,
+        "bottom": 630.5,
+        "width": 512,
+        "height": 361,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-04-data",
+      "name": "数据与备份页确认弹窗上下左右居中",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": null,
+        "left": 544,
+        "top": 361,
+        "right": 1056,
+        "bottom": 539,
+        "width": 512,
+        "height": 178,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "M-04-admin",
+      "name": "后台账号详情弹窗上下左右居中",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "账号详情 · owner",
+        "left": 480,
+        "top": 108.5,
+        "right": 1120,
+        "bottom": 791.5,
+        "width": 640,
+        "height": 683,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "P-01",
+      "name": "粘贴 PNG 截图：落盘到项目专属文件夹并生成链接标签（触发方式：真实剪贴板 Ctrl+V）",
+      "pass": true,
+      "detail": {
+        "method": "real-ctrl-v",
+        "record": {
+          "id": 1,
+          "did": "fil_432461f36475db39a2d2b053",
+          "code": "PF-000001",
+          "owner_id": "u1",
+          "project_id": 12,
+          "prompt_id": 45,
+          "notebook_id": null,
+          "name": "截图-20261218-101441.png",
+          "mime": "image/png",
+          "size": 970,
+          "kind": "image",
+          "folder": "projects/12/files",
+          "storage_path": "projects/12/files/截图-20261218-101441.png",
+          "created_at": "2026-12-18T18:14:41.519Z",
+          "updated_at": "2026-12-18T18:14:41.519Z"
+        },
+        "diskExists": true,
+        "diskSize": 970,
+        "rawStatus": 200,
+        "inlineImgsHtml": []
+      }
+    },
+    {
+      "id": "P-01-label",
+      "name": "标签为 <a data-attachment> 链接：文本等于存储文件名+后缀，href 指向原始文件链接，正文无内联图片",
+      "pass": true,
+      "detail": {
+        "tag": {
+          "tag": "a",
+          "text": "截图-20261218-101441.png",
+          "href": "/api/files/1/raw",
+          "dataUrl": "/api/files/1/raw",
+          "file": 1,
+          "kind": "image",
+          "name": "截图-20261218-101441.png",
+          "mime": "image/png",
+          "path": "projects/12/files/截图-20261218-101441.png",
+          "code": "PF-000001",
+          "x": 471.078125,
+          "y": 347.5,
+          "left": 392,
+          "top": 335.5,
+          "right": 550.15625,
+          "bottom": 359.5,
+          "width": 158.15625,
+          "height": 24
+        },
+        "inlineImages": 0,
+        "recordName": "截图-20261218-101441.png"
+      }
+    },
+    {
+      "id": "P-01-save",
+      "name": "自动保存后提示词 content 含 <a data-attachment> 标签与 /api/files/:id/raw 链接（不再内联 base64）",
+      "pass": true,
+      "detail": {
+        "snippet": "<p><a data-attachment=\"\" data-file=\"1\" data-name=\"截图-20261218-101441.png\" data-size=\"970\" data-mime=\"image/png\" data-kind=\"image\" data-url=\"/api/files/1/raw\" data-path=\"projects/12/files/截图-20261218-101441.png\" data-code=\"PF-000001\" href=\"/api/files/1/raw\">截图-"
+      }
+    },
+    {
+      "id": "P-04",
+      "name": "右键菜单式粘贴（同一 paste 事件）同样识别图片并落盘插入标签",
+      "pass": true,
+      "detail": {
+        "pasteEvent": {
+          "ok": true,
+          "defaultPrevented": true,
+          "target": "tiptap ProseMirror rt-content ProseMirror-focused"
+        },
+        "record": {
+          "id": 2,
+          "did": "fil_f729d2b3ac58c30ca7bc4228",
+          "code": "PF-000002",
+          "owner_id": "u1",
+          "project_id": 12,
+          "prompt_id": 45,
+          "notebook_id": null,
+          "name": "右键粘贴.png",
+          "mime": "image/png",
+          "size": 548,
+          "kind": "image",
+          "folder": "projects/12/files",
+          "storage_path": "projects/12/files/右键粘贴.png",
+          "created_at": "2026-12-18T18:14:42.563Z",
+          "updated_at": "2026-12-18T18:14:42.563Z"
+        },
+        "tagText": "右键粘贴.png"
+      }
+    },
+    {
+      "id": "P-02",
+      "name": "粘贴普通文件：落盘到同一项目文件夹，kind=file，标签文本为存储文件名+后缀",
+      "pass": true,
+      "detail": {
+        "record": {
+          "id": 3,
+          "did": "fil_69b97bc0c43f24ff827513d6",
+          "code": "PF-000003",
+          "owner_id": "u1",
+          "project_id": 12,
+          "prompt_id": 45,
+          "notebook_id": null,
+          "name": "验收说明.txt",
+          "mime": "text/plain",
+          "size": 31,
+          "kind": "file",
+          "folder": "projects/12/files",
+          "storage_path": "projects/12/files/验收说明.txt",
+          "created_at": "2026-12-18T18:14:43.180Z",
+          "updated_at": "2026-12-18T18:14:43.180Z"
+        },
+        "tag": {
+          "tag": "a",
+          "text": "验收说明.txt",
+          "href": "/api/files/3/raw",
+          "dataUrl": "/api/files/3/raw",
+          "file": 3,
+          "kind": "file",
+          "name": "验收说明.txt",
+          "mime": "text/plain",
+          "path": "projects/12/files/验收说明.txt",
+          "code": "PF-000003",
+          "x": 695.9921875,
+          "y": 347.5,
+          "left": 655.328125,
+          "top": 335.5,
+          "right": 736.65625,
+          "bottom": 359.5,
+          "width": 81.328125,
+          "height": 24
+        }
+      }
+    },
+    {
+      "id": "P-05",
+      "name": "同名文件再次粘贴：存储名递增为「验收说明 (2).txt」，磁盘两份文件与标签一致",
+      "pass": true,
+      "detail": {
+        "first": "验收说明.txt",
+        "second": "验收说明 (2).txt",
+        "diskFiles": [
+          "右键粘贴.png",
+          "截图-20261218-101441.png",
+          "验收说明 (2).txt",
+          "验收说明.txt"
+        ]
+      }
+    },
+    {
+      "id": "P-03",
+      "name": "粘贴同时含文件与纯文本：只插入文件标签，不重复插入伴生文本",
+      "pass": true,
+      "detail": {
+        "defaultPrevented": true,
+        "editorTextHasCompanion": false
+      }
+    },
+    {
+      "id": "P-06",
+      "name": "一次粘贴两个文件：按顺序生成标签与磁盘文件",
+      "pass": true,
+      "detail": {
+        "names": [
+          "截图-20261218-101441.png",
+          "右键粘贴.png",
+          "验收说明.txt",
+          "验收说明 (2).txt",
+          "甲.md",
+          "乙.bin"
+        ],
+        "records": [
+          {
+            "name": "甲.md",
+            "code": "PF-000005",
+            "path": "projects/12/files/甲.md"
+          },
+          {
+            "name": "乙.bin",
+            "code": "PF-000006",
+            "path": "projects/12/files/乙.bin"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P-08",
+      "name": "粘贴超过 20MB 的文件： toast 明确报错，不插入标签、不产生记录、已有内容不受影响",
+      "pass": true,
+      "detail": {
+        "tagsAfterFail": 6,
+        "dbFilesBefore": 6,
+        "dbFilesAfter": 6,
+        "toastText": "「超大文件.bin」超过 20.0 MB，无法粘贴"
+      }
+    },
+    {
+      "id": "H-01",
+      "name": "图片标签 hover：在标签旁显示缩略图（已加载、不遮挡标签、在视口内、不拦截鼠标）",
+      "pass": true,
+      "detail": {
+        "left": 560.15625,
+        "top": 252.5,
+        "right": 808.15625,
+        "bottom": 442.5,
+        "width": 248,
+        "height": 190,
+        "pointerEvents": "none",
+        "withinViewport": true,
+        "separated": true,
+        "gapX": 10,
+        "gapY": 0,
+        "naturalWidth": 160,
+        "naturalHeight": 90,
+        "src": "blob:",
+        "text": "截图-20261218-101441.png\n970 B",
+        "tagRect": {
+          "left": 392,
+          "top": 335.5,
+          "right": 550.15625,
+          "bottom": 359.5
+        }
+      }
+    },
+    {
+      "id": "H-02",
+      "name": "点击图片标签：居中弹窗显示原图（160×90、Blob URL），不跳转、下层编辑弹窗保持打开",
+      "pass": true,
+      "detail": {
+        "dx": 0,
+        "dy": 0,
+        "left": 659,
+        "top": 344.5,
+        "right": 941,
+        "bottom": 555.5,
+        "width": 282,
+        "height": 211,
+        "vw": 1600,
+        "vh": 900,
+        "z": "200",
+        "naturalWidth": 160,
+        "naturalHeight": 90,
+        "src": "blob:",
+        "url": "http://127.0.0.1:42841/projects/12",
+        "editorOpen": true,
+        "text": "截图-20261218-101441.png\n\n查看原图",
+        "dialogCount": 2
+      }
+    },
+    {
+      "id": "H-03",
+      "name": "原图弹窗按 Esc：仅关闭预览弹窗，下层编辑弹窗保持打开",
+      "pass": true,
+      "detail": {
+        "editorOpen": true,
+        "lightbox": false
+      }
+    },
+    {
+      "id": "H-04",
+      "name": "原图弹窗：点击遮罩关闭且不关下层；点击图片本体不关闭；关闭按钮关闭",
+      "pass": true,
+      "detail": {
+        "afterBackdrop": {
+          "editorOpen": true,
+          "lightbox": false
+        },
+        "stillOpenAfterImgClick": true,
+        "afterCloseBtn": {
+          "editorOpen": true,
+          "lightbox": false
+        },
+        "backdropTarget": {
+          "tag": "DIV",
+          "slot": "dialog-overlay",
+          "lightbox": false,
+          "cls": "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-"
+        }
+      }
+    },
+    {
+      "id": "H-05",
+      "name": "文件标签 hover：显示名称、类型、大小、业务编号与存储位置，浮层在视口内",
+      "pass": true,
+      "detail": {
+        "left": 746.65625,
+        "top": 263.5,
+        "right": 1026.65625,
+        "bottom": 393.5,
+        "withinViewport": true,
+        "pointerEvents": "none",
+        "text": "验收说明.txt\n类型\ntext/plain\n大小\n31 B\n编号\nPF-000003\n存储位置\nprojects/12/files/验收说明.txt"
+      }
+    },
+    {
+      "id": "H-09",
+      "name": "所有标签文本严格等于对应存储文件名+后缀（与磁盘文件一致）",
+      "pass": true,
+      "detail": {
+        "labelNames": [
+          "截图-20261218-101441.png",
+          "右键粘贴.png",
+          "验收说明.txt",
+          "验收说明 (2).txt",
+          "甲.md",
+          "乙.bin"
+        ],
+        "dbNames": [
+          "截图-20261218-101441.png",
+          "右键粘贴.png",
+          "验收说明.txt",
+          "验收说明 (2).txt",
+          "甲.md",
+          "乙.bin"
+        ]
+      }
+    },
+    {
+      "id": "H-06",
+      "name": "文件标签点击：阻止链接跳转后不做任何动作（无弹窗、无下载、无导航）",
+      "pass": true,
+      "detail": {
+        "probe": {
+          "defaultPrevented": true,
+          "kind": "file",
+          "file": "3",
+          "phase": 3
+        },
+        "lightbox": false,
+        "dialogBefore": 1,
+        "dialogAfter": 1,
+        "dbBefore": 6,
+        "dbAfter": 6
+      }
+    },
+    {
+      "id": "P-09",
+      "name": "刷新页面重新打开：6 个标签、顺序、存储文件名与文件链接保持，磁盘文件仍可读取",
+      "pass": true,
+      "detail": {
+        "tags": [
+          "截图-20261218-101441.png",
+          "右键粘贴.png",
+          "验收说明.txt",
+          "验收说明 (2).txt",
+          "甲.md",
+          "乙.bin"
+        ],
+        "diskFiles": [
+          "截图-20261218-101441.png",
+          "右键粘贴.png",
+          "验收说明.txt",
+          "验收说明 (2).txt",
+          "甲.md",
+          "乙.bin"
+        ]
+      }
+    },
+    {
+      "id": "P-07",
+      "name": "拖入文件到编辑器：同样落盘到项目文件夹并插入标签（不退化）",
+      "pass": true,
+      "detail": {
+        "dropResult": {
+          "defaultPrevented": true
+        },
+        "record": "拖入说明.md",
+        "tagText": "拖入说明.md"
+      }
+    },
+    {
+      "id": "H-03b",
+      "name": "记事本弹窗内的原图预览：Esc 与遮罩只关闭预览，不关闭记事本",
+      "pass": true,
+      "detail": {
+        "nbAfterEsc": {
+          "notebookOpen": true,
+          "lightbox": false
+        },
+        "nbBackdropTarget": {
+          "slot": "dialog-overlay"
+        },
+        "nbAfterBackdrop": {
+          "notebookOpen": true,
+          "lightbox": false
+        }
+      }
+    },
+    {
+      "id": "P-11-project",
+      "name": "项目记事本粘贴截图：写入项目文件夹，记录 notebook_id 归属，正文保存标签",
+      "pass": true,
+      "detail": {
+        "record": {
+          "id": 8,
+          "did": "fil_c28e1414fe8df5f621fcdd47",
+          "code": "PF-000008",
+          "owner_id": "u1",
+          "project_id": 12,
+          "prompt_id": null,
+          "notebook_id": 25,
+          "name": "记事本截图.png",
+          "mime": "image/png",
+          "size": 866,
+          "kind": "image",
+          "folder": "projects/12/files",
+          "storage_path": "projects/12/files/记事本截图.png",
+          "created_at": "2026-12-18T18:14:54.875Z",
+          "updated_at": "2026-12-18T18:14:54.875Z"
+        },
+        "savedSnippet": "<p><a data-attachment=\"\" data-file=\"8\" data-name=\"记事本截图.png\" data-size=\"866\" data-mime=\"image/png\" data-kind=\"image\" data-url=\"/api/files/8/raw\" data-path=\"projects/12/files/记事本截图.png\" data-code=\"PF-0"
+      }
+    },
+    {
+      "id": "P-11-global",
+      "name": "全局记事本附件写入 global/files（不属于任何项目），元数据标记 notebook_id",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "record": {
+          "id": 9,
+          "did": "fil_579d6d260c67d9c88261c7e7",
+          "code": "PF-000009",
+          "owner_id": "u1",
+          "project_id": null,
+          "prompt_id": null,
+          "notebook_id": 26,
+          "name": "全局记事本附件.txt",
+          "mime": "text/plain",
+          "size": 26,
+          "kind": "file",
+          "folder": "global/files",
+          "storage_path": "global/files/全局记事本附件.txt",
+          "url": "/api/files/9/raw",
+          "created_at": "2026-12-18T18:14:55.925Z",
+          "updated_at": "2026-12-18T18:14:55.925Z"
+        }
+      }
+    },
+    {
+      "id": "A-01",
+      "name": "上传归属校验：不存在的提示词/项目、提示词与项目冲突、提示词与记事本混挂均被拒绝且不落盘",
+      "pass": true,
+      "detail": {
+        "missingPrompt": 404,
+        "missingProject": 404,
+        "mismatch": 400,
+        "both": 400,
+        "notebookMismatch": 400
+      }
+    },
+    {
+      "id": "A-02",
+      "name": "上传二进制文件：落盘路径在项目文件夹内，磁盘字节 sha256 与上传一致",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "record": {
+          "id": 10,
+          "did": "fil_644178492eb4b1ac27640a7a",
+          "code": "PF-000010",
+          "owner_id": "u1",
+          "project_id": 23,
+          "prompt_id": null,
+          "notebook_id": null,
+          "name": "二进制样本.bin",
+          "mime": "application/octet-stream",
+          "size": 10,
+          "kind": "file",
+          "folder": "projects/23/files",
+          "storage_path": "projects/23/files/二进制样本.bin",
+          "url": "/api/files/10/raw",
+          "created_at": "2026-12-18T18:14:55.939Z",
+          "updated_at": "2026-12-18T18:14:55.939Z"
+        },
+        "sha": "962b3be6d3f97d77e2e1a2842b4162ad44f1300f9fba3cbb052808c78f018620"
+      }
+    },
+    {
+      "id": "A-03",
+      "name": "并发上传 3 个文件：id/did/业务编号全部唯一，编号格式 PF-xxxxxx，时间戳完整",
+      "pass": true,
+      "detail": {
+        "ids": [
+          11,
+          12,
+          13
+        ],
+        "codes": [
+          "PF-000011",
+          "PF-000012",
+          "PF-000013"
+        ],
+        "dids": [
+          "fil_7a74954fdaae9bf791b99b22",
+          "fil_0287cb719b4b71616af65fb6",
+          "fil_18814d684281986a78017399"
+        ]
+      }
+    },
+    {
+      "id": "A-04",
+      "name": "附件读取鉴权：未登录/错误账号 401，不存在 404，raw 返回正确类型/长度/nosniff",
+      "pass": true,
+      "detail": {
+        "noAccount": 401,
+        "badAccount": 401,
+        "missing": 404,
+        "headers": {
+          "ct": "application/octet-stream",
+          "len": "10",
+          "nosniff": "nosniff"
+        }
+      }
+    },
+    {
+      "id": "A-05",
+      "name": "文件名清洗：路径穿越/分隔符/非法字符/保留设备名/超长名被安全化并保留扩展名，不能逃出项目文件夹",
+      "pass": true,
+      "detail": {
+        "actual": [
+          "evil__.txt",
+          "c.png",
+          "_CON.txt",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.txt"
+        ],
+        "expected": [
+          "evil__.txt",
+          "c.png",
+          "_CON.txt",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.txt"
+        ],
+        "escaped": false
+      }
+    },
+    {
+      "id": "A-06",
+      "name": "上传 20MB+1 返回 413 且不落盘不留记录；空文件可上传并原样读回",
+      "pass": true,
+      "detail": {
+        "oversize": 413,
+        "dbBeforeBig": 17,
+        "dbAfter": 18,
+        "emptyStatus": 200,
+        "emptyRawStatus": 200
+      }
+    },
+    {
+      "id": "M-03",
+      "name": "提示词详情弹窗上下左右居中（含长内容时仍居中且不裁切）",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "提示词详情",
+        "left": 340,
+        "top": 251.9,
+        "right": 1260,
+        "bottom": 648.1,
+        "width": 920,
+        "height": 396.2,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1600,
+        "vh": 900
+      }
+    },
+    {
+      "id": "H-07",
+      "name": "只读详情（RichView）中 7 个新标签 + 2 个旧 span 均保留渲染，标签文本等于存储文件名",
+      "pass": true,
+      "detail": {
+        "count": 9,
+        "types": [
+          "a:截图-20261218-101441.png",
+          "a:右键粘贴.png",
+          "a:验收说明.txt",
+          "a:验收说明 (2).txt",
+          "a:甲.md",
+          "a:乙.bin",
+          "a:拖入说明.md",
+          "span:截图-20261218-101441.png",
+          "span:验收说明.txt"
+        ]
+      }
+    },
+    {
+      "id": "H-08",
+      "name": "旧 <span data-attachment> 缺 data-kind 时按 mime 推断：image 可缩略图/原图预览，file 显示文件信息",
+      "pass": true,
+      "detail": {
+        "legacyLbOpen": true,
+        "detailStillOpen": true,
+        "legacyFileHoverText": "验收说明.txt\n类型\ntext/plain\n大小\n31 B\n编号\n—\n存储位置\n—"
+      }
+    },
+    {
+      "id": "M-07",
+      "name": "1280×720 视口下单元格弹窗仍居中且不溢出视口",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑提示词内容",
+        "left": 200,
+        "top": 150.5,
+        "right": 1080,
+        "bottom": 569.5,
+        "width": 880,
+        "height": 419,
+        "dx": 0,
+        "dy": 0,
+        "vw": 1280,
+        "vh": 720
+      }
+    },
+    {
+      "id": "M-07-mobile",
+      "name": "390×844 移动视口下单元格弹窗仍居中且不超出视口（宽度 ≤ 366）",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "label": "编辑提示词内容",
+        "left": 12,
+        "top": 197.5,
+        "right": 378,
+        "bottom": 646.5,
+        "width": 366,
+        "height": 449,
+        "dx": 0,
+        "dy": 0,
+        "vw": 390,
+        "vh": 844
+      }
+    },
+    {
+      "id": "M-09",
+      "name": "深色模式：弹窗/标签/缩略图浮层使用既有深色语义 token，正常可见（不改颜色变量）",
+      "pass": true,
+      "detail": {
+        "darkModeState": {
+          "cls": "dark",
+          "theme": "dark"
+        },
+        "darkTagStyle": {
+          "tagBg": "color(srgb 0 0.745098 0.784314 / 0.14)",
+          "tagColor": "rgb(77, 214, 222)",
+          "cardBg": "rgb(32, 32, 32)",
+          "cardBorder": "rgba(240, 240, 255, 0.075)"
+        }
+      }
+    },
+    {
+      "id": "H-10",
+      "name": "英文界面：文件信息浮层使用英文短语（Type/Size/Storage location/Code），无中文残留",
+      "pass": true,
+      "detail": {
+        "enHoverText": "验收说明.txt\nType\ntext/plain\nSize\n31 B\nCode\n—\nStorage location\n—"
+      }
+    },
+    {
+      "id": "A-07",
+      "name": "/api/stats 的 files 计数等于当前账号全部附件记录数（含提示词与记事本附件）",
+      "pass": true,
+      "detail": {
+        "statsFiles": 18,
+        "dbFiles": 18
+      }
+    },
+    {
+      "id": "P-14-export",
+      "name": "导出备份快照：磁盘附件以 base64 内嵌进 prompt_files[].data（导出不丢附件内容）",
+      "pass": true,
+      "detail": {
+        "exportedFileId": 1,
+        "dataLength": 1296,
+        "diskLength": 970
+      }
+    },
+    {
+      "id": "P-14-import",
+      "name": "导入含附件内容的备份快照：缺失文件重建、被篡改文件以快照为准覆盖恢复，记录不再保留 base64",
+      "pass": true,
+      "detail": {
+        "deleteStatus": 200,
+        "importStatus": 200,
+        "restoredPath": "projects/23/files/二进制样本.bin",
+        "hasDataField": false,
+        "rawStatus": 200,
+        "corruptBeforeImport": true,
+        "imageRestored": true
+      }
+    },
+    {
+      "id": "P-13",
+      "name": "旧版 base64 附件记录经加载/导入物化为项目文件，补齐 did/业务编号/kind/project_id/storage_path/updated_at，并清除 data",
+      "pass": true,
+      "detail": {
+        "legacyRecord": {
+          "id": 1018,
+          "owner_id": "u1",
+          "prompt_id": 45,
+          "name": "旧版附件.txt",
+          "mime": "text/plain",
+          "size": 26,
+          "created_at": "2026-12-18T18:15:05.560Z",
+          "updated_at": "2026-12-18T18:15:05.560Z",
+          "kind": "file",
+          "notebook_id": null,
+          "project_id": 12,
+          "did": "fil_689df0ed889c6dd51065c51e",
+          "code": "PF-001018",
+          "folder": "projects/12/files",
+          "storage_path": "projects/12/files/旧版附件.txt"
+        }
+      }
+    },
+    {
+      "id": "A-08",
+      "name": "按天快照备份与恢复：快照保持轻量（不含 base64），恢复后附件记录与磁盘文件仍可读取",
+      "pass": true,
+      "detail": {
+        "backupName": "db-2026-12-18.json",
+        "restoreStatus": 200,
+        "hasDataField": false,
+        "rawStatus": 200
+      }
+    },
+    {
+      "id": "A-09",
+      "name": "DELETE /api/files/:id：记录与磁盘文件同时删除，重复删除返回 404",
+      "pass": true,
+      "detail": {
+        "first": 200,
+        "second": 404,
+        "diskExists": false
+      }
+    },
+    {
+      "id": "P-12-prompt",
+      "name": "删除提示词：其附件记录与磁盘文件全部清理，不误删项目记事本附件",
+      "pass": true,
+      "detail": {
+        "deletedIds": 8,
+        "deletedPaths": 8,
+        "notebookFileKept": true
+      }
+    },
+    {
+      "id": "P-12-notebook",
+      "name": "删除记事本：其附件记录与磁盘文件清理（项目记事本与全局记事本均生效）",
+      "pass": true,
+      "detail": {
+        "notebookDeleted": 200,
+        "globalDeleted": 200,
+        "notebookFileExists": false,
+        "globalFileExists": false
+      }
+    },
+    {
+      "id": "P-12-project",
+      "name": "删除项目：项目附件记录与磁盘文件清理，其它项目（项目 12）文件不受影响",
+      "pass": true,
+      "detail": {
+        "deletedRecords": 9,
+        "remainingProject12Files": 1
+      }
+    },
+    {
+      "id": "G-06",
+      "name": "运行期控制台 0 错误、无未捕获异常",
+      "pass": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ],
+  "screenshots": [
+    "弹窗-01-单元格内容弹窗居中.png",
+    "弹窗-02-记事本弹窗居中.png",
+    "粘贴-01-图片标签缩略图.png",
+    "粘贴-02-原图弹窗.png",
+    "粘贴-03-文件标签信息.png",
+    "弹窗-03-详情弹窗居中.png",
+    "粘贴-04-深色模式标签.png"
+  ],
+  "evidence": {
+    "p01PasteMethod": "real-ctrl-v",
+    "p01InlineImgs": [],
+    "lbVisibility": "visible"
+  },
+  "fatal": null,
+  "runtimeErrors": [],
+  "finishedAt": "2026-12-18T18:15:06.296Z",
+  "summary": {
+    "total": 58,
+    "passed": 58,
+    "failed": [],
+    "fatal": null
+  }
+}

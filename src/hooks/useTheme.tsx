@@ -73,9 +73,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setThemeState(t);
   }, []);
 
+  /** 以最新排队中的 theme 计算下一次切换：连续快速点击不会读到上一帧的 resolvedTheme */
   const toggle = useCallback(() => {
-    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
-  }, [resolvedTheme, setTheme]);
+    setThemeState((current) => {
+      const currentResolved = current === 'system' ? systemTheme() : current;
+      const next: Theme = currentResolved === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, toggle }}>

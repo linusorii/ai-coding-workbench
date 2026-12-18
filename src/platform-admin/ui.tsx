@@ -39,20 +39,25 @@ export function Modal({
   footer?: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-6 overflow-auto" onClick={onClose}>
-      <div
-        className="bg-white rounded-xl shadow-xl w-full mt-10"
-        style={{ maxWidth: width }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200">
-          <div className="font-semibold text-[15px]">{title}</div>
-          <button className="p-1 rounded-lg text-ink-3 hover:bg-gray-100" onClick={onClose} title={tr('关闭')}>
-            <X size={16} />
-          </button>
+    <div className="fixed inset-0 z-50 overflow-auto bg-black/40 p-6" onClick={onClose}>
+      <div className="flex min-h-full items-center justify-center">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="bg-white rounded-xl shadow-xl w-full"
+          style={{ maxWidth: width }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200">
+            <div className="font-semibold text-[15px]">{title}</div>
+            <button className="p-1 rounded-lg text-ink-3 hover:bg-gray-100" onClick={onClose} title={tr('关闭')}>
+              <X size={16} />
+            </button>
+          </div>
+          <div className="modal-scroll p-5 max-h-[70vh] overflow-auto">{children}</div>
+          {footer ? <div className="px-5 py-3.5 border-t border-gray-200 flex justify-end gap-2">{footer}</div> : null}
         </div>
-        <div className="modal-scroll p-5 max-h-[70vh] overflow-auto">{children}</div>
-        {footer ? <div className="px-5 py-3.5 border-t border-gray-200 flex justify-end gap-2">{footer}</div> : null}
       </div>
     </div>
   );

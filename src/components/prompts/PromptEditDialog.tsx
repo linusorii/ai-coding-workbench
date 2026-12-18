@@ -174,6 +174,7 @@ function PromptForm({
             <RichTextEditor
               ref={contentRef}
               promptId={prompt.id}
+              projectId={prompt.project_id}
               initialHtml={toEditorHtml(content)}
               placeholder={tr('粘贴完整提示词，支持加粗、列表、代码')}
               minHeight={260}
@@ -192,6 +193,7 @@ function PromptForm({
             <RichTextEditor
               ref={refinedRef}
               promptId={prompt.id}
+              projectId={prompt.project_id}
               initialHtml={toEditorHtml(refined)}
               placeholder={tr('去掉具体项目信息，留下可复用的结构与约束')}
               minHeight={260}

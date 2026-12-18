@@ -373,7 +373,8 @@ try {
   mkdirSync(profile, { recursive: true });
   chrome = spawn(CHROME, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--no-proxy-server', '--proxy-bypass-list=*',
-    '--hide-scrollbars', '--window-size=1600,900', `--remote-debugging-port=${DEBUG_PORT}`,
+    '--hide-scrollbars', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding', '--window-size=1600,900', `--remote-debugging-port=${DEBUG_PORT}`,
     `--user-data-dir=${profile}`, 'about:blank',
   ]);
   await waitFor(async () => {

@@ -26,6 +26,20 @@ const BACKUP_DIR = PATHS.backupsDir;
 /** 保留最近多少份按天快照：14 份 ≈ 两周，单份不到 2MB，总量可控 */
 const BACKUP_KEEP = 14;
 const OWNER_ID = 'local';
+/** 单个附件上限：粘贴截图/文件按原始字节落盘，不做静默截断 */
+const FILE_MAX_BYTES = 20 * 1024 * 1024;
+/** 仅栅格图按图片标签处理（可缩略图/原图预览）；svg 等按文件处理 */
+const IMAGE_MIME = /^image\/(png|jpeg|webp|gif|bmp|avif)$/i;
+const MIME_EXT = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/bmp': '.bmp',
+  'image/avif': '.avif',
+  'application/pdf': '.pdf',
+};
+const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
 const now = () => new Date().toISOString();
 
@@ -88,6 +102,248 @@ function readPanelSize(value, limit) {
   return value;
 }
 
+/* ------------------------------------------------------------ 附件存储（项目文件夹）
+ * 文件本体落在 `<dataDir>/projects/<projectId>/files/`（全局记事本在 `<dataDir>/global/files/`），
+ * db.json 的 prompt_files 只保存元数据（did / 业务编号 / 存储路径 / 时间戳）。
+ * 旧版 base64 记录在加载或导入时物化为磁盘文件，导出快照时再把内容内嵌回 data，保证备份完整。
+ */
+
+const fileKind = (mime) => (IMAGE_MIME.test(String(mime || '')) ? 'image' : 'file');
+
+function folderForProject(projectId) {
+  return projectId === null || projectId === undefined ? 'global/files' : `projects/${projectId}/files`;
+}
+
+function folderAbs(folder) {
+  return path.join(DATA_DIR, ...String(folder).split('/'));
+}
+
+/** 只允许 dataDir 之内的相对路径，防止路径穿越 */
+function resolveDataPath(relative) {
+  if (!relative) return null;
+  const root = path.resolve(DATA_DIR);
+  const abs = path.resolve(root, ...String(relative).split('/'));
+  return abs.startsWith(root + path.sep) ? abs : null;
+}
+
+function stampForName() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
+function extensionForMime(mime) {
+  return MIME_EXT[String(mime || '').toLowerCase()] ?? '';
+}
+
+/** 清洗成安全的单段文件名：去掉路径、控制字符、Windows 非法字符与尾随点/空格 */
+function sanitizeFileName(raw, fallback = '粘贴文件') {
+  let name = String(raw ?? '').replace(/\\/g, '/').split('/').pop() ?? '';
+  name = name.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '_').trim();
+  name = name.replace(/[. ]+$/g, '');
+  if (!name || name === '.' || name === '..') name = fallback;
+  if (WINDOWS_RESERVED_NAME.test(name)) name = `_${name}`;
+  if (name.length > 120) {
+    const dot = name.lastIndexOf('.');
+    const ext = dot > 0 && name.length - dot <= 16 ? name.slice(dot) : '';
+    name = `${name.slice(0, 120 - ext.length)}${ext}`;
+  }
+  return name || fallback;
+}
+
+function splitFileName(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+}
+
+function fileFolderOf(file) {
+  if (file.storage_path) {
+    const index = file.storage_path.lastIndexOf('/');
+    return index >= 0 ? file.storage_path.slice(0, index) : '';
+  }
+  return file.folder || folderForProject(file.project_id ?? null);
+}
+
+function newDid(taken) {
+  for (;;) {
+    const did = `fil_${randomBytes(12).toString('hex')}`;
+    if (!taken.has(did)) return did;
+  }
+}
+
+/** 业务编号：优先由记录 id 派生 PF-000001，冲突时向后顺延；绝不复用已存在的编号 */
+function allocateFileCode(taken, id) {
+  let n = Math.max(1, Number(id) || 1);
+  let code = `PF-${String(n).padStart(6, '0')}`;
+  while (taken.has(code)) {
+    n += 1;
+    code = `PF-${String(n).padStart(6, '0')}`;
+  }
+  return code;
+}
+
+function fileMeta(file) {
+  const folder = fileFolderOf(file);
+  return {
+    id: file.id,
+    did: file.did,
+    code: file.code,
+    owner_id: file.owner_id,
+    project_id: file.project_id ?? null,
+    prompt_id: file.prompt_id ?? null,
+    notebook_id: file.notebook_id ?? null,
+    name: file.name,
+    mime: file.mime || 'application/octet-stream',
+    size: Number(file.size) || 0,
+    kind: file.kind || fileKind(file.mime),
+    folder,
+    storage_path: file.storage_path || '',
+    url: `/api/files/${file.id}/raw`,
+    created_at: file.created_at,
+    updated_at: file.updated_at || file.created_at,
+  };
+}
+
+/** 为旧数据 / 导入数据补齐附件元数据；已有的合法 did / 业务编号不覆盖 */
+function normalizeFiles(list) {
+  const dids = new Set();
+  const codes = new Set();
+  for (const file of list) {
+    if (!file.created_at) file.created_at = now();
+    if (!file.updated_at) file.updated_at = file.created_at;
+    if (!file.mime) file.mime = 'application/octet-stream';
+    if (!file.kind) file.kind = fileKind(file.mime);
+    if (!('prompt_id' in file)) file.prompt_id = null;
+    if (!('notebook_id' in file)) file.notebook_id = null;
+    if (!('project_id' in file)) {
+      const prompt = db.prompts.find((p) => p.id === file.prompt_id);
+      const notebook = db.project_notebooks.find((n) => n.id === file.notebook_id);
+      file.project_id = prompt ? prompt.project_id : notebook ? (notebook.project_id ?? null) : null;
+    }
+    if (!('folder' in file) && file.storage_path) {
+      const index = file.storage_path.lastIndexOf('/');
+      file.folder = index >= 0 ? file.storage_path.slice(0, index) : '';
+    }
+    if (!file.did || dids.has(file.did)) file.did = newDid(dids);
+    dids.add(file.did);
+    if (!file.code || codes.has(file.code)) file.code = allocateFileCode(codes, file.id);
+    codes.add(file.code);
+  }
+}
+
+/** 在指定文件夹内找一个不冲突的存储名并写入（wx 原子占位，避免并发同名覆盖） */
+async function writeUniqueFile(folder, desiredName, buffer) {
+  const dir = folderAbs(folder);
+  await mkdir(dir, { recursive: true });
+  const taken = new Set(
+    db.prompt_files
+      .filter((file) => (file.storage_path ? fileFolderOf(file) === folder : false))
+      .map((file) => path.basename(file.storage_path)),
+  );
+  const [base, ext] = splitFileName(desiredName);
+  for (let attempt = 1; ; attempt += 1) {
+    const candidate = attempt === 1 ? desiredName : `${base} (${attempt})${ext}`;
+    if (taken.has(candidate)) continue;
+    try {
+      await writeFile(path.join(dir, candidate), buffer, { flag: 'wx' });
+      return candidate;
+    } catch (err) {
+      if (err?.code === 'EEXIST') continue;
+      throw err;
+    }
+  }
+}
+
+/** 把 prompt_files 里旧版 / 导入快照内嵌的 base64 物化为磁盘文件；失败则保留 data 不丢内容 */
+async function materializeFileData() {
+  let changed = false;
+  for (const file of db.prompt_files) {
+    if (!file.data) continue;
+    try {
+      const buffer = Buffer.from(String(file.data), 'base64');
+      const existingAbs = resolveDataPath(file.storage_path);
+      if (existingAbs) {
+        // 快照内嵌的 data 是导出时的权威内容：文件缺失时重建，内容不一致时以快照为准覆盖
+        let needsWrite = !existsSync(existingAbs);
+        if (!needsWrite) {
+          try {
+            needsWrite = !(await readFile(existingAbs)).equals(buffer);
+          } catch {
+            needsWrite = true;
+          }
+        }
+        if (needsWrite) {
+          await mkdir(path.dirname(existingAbs), { recursive: true });
+          await writeFile(existingAbs, buffer);
+        }
+        file.name = path.basename(existingAbs);
+      } else {
+        const folder = folderForProject(file.project_id ?? null);
+        const desired = sanitizeFileName(file.name || `附件-${file.id}`, `附件-${file.id}`);
+        const storedName = await writeUniqueFile(folder, desired, buffer);
+        file.folder = folder;
+        file.storage_path = `${folder}/${storedName}`;
+        file.name = storedName;
+      }
+      file.size = buffer.length;
+      if (!file.kind) file.kind = fileKind(file.mime);
+      if (!file.updated_at) file.updated_at = now();
+      delete file.data;
+      changed = true;
+    } catch (err) {
+      console.error('[local-api] 附件物化失败', file.id, err);
+    }
+  }
+  return changed;
+}
+
+async function unlinkStoredFile(file) {
+  if (!file.storage_path) return;
+  if (db.prompt_files.some((other) => other.id !== file.id && other.storage_path === file.storage_path)) return;
+  const abs = resolveDataPath(file.storage_path);
+  if (!abs) return;
+  await rm(abs, { force: true }).catch(() => undefined);
+}
+
+/** 移除满足条件的附件记录并清理磁盘文件（引用同一路径的记录仍存在时保留文件） */
+async function removeFileRecordsWhere(predicate) {
+  const removed = [];
+  db.prompt_files = db.prompt_files.filter((file) => {
+    if (!predicate(file)) return true;
+    removed.push(file);
+    return false;
+  });
+  for (const file of removed) await unlinkStoredFile(file);
+  return removed.length;
+}
+
+function readBinaryBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let tooLarge = false;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        tooLarge = true;
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (tooLarge) {
+        const error = new Error('文件超过上限');
+        error.code = 'TOO_LARGE';
+        reject(error);
+        return;
+      }
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', reject);
+  });
+}
+
 async function load() {
   if (db) return db;
   const migrated = migrateLegacyData(PATHS);
@@ -109,6 +365,10 @@ async function load() {
     db = structuredClone(EMPTY_DB);
     await persist();
   }
+  normalizeFiles(db.prompt_files);
+  const maxFileId = db.prompt_files.reduce((max, file) => Math.max(max, Number(file.id) || 0), 0);
+  db.seq.prompt_files = Math.max(Number(db.seq.prompt_files) || 0, maxFileId);
+  if (await materializeFileData()) await persist();
   return db;
 }
 
@@ -334,11 +594,17 @@ function readBody(req) {
  * 只返回同源 JSON。客户端只服务 127.0.0.1 且由宿主层鉴权，
  * 不再下发通配 CORS（`Access-Control-Allow-Origin: *` 会让任意网页跨站改写本机数据）。
  */
-function send(res, status, payload) {
+function send(res, status, payload, headers) {
+  if (Buffer.isBuffer(payload)) {
+    res.writeHead(status, { 'Cache-Control': 'no-store', ...headers });
+    res.end(payload);
+    return;
+  }
   const body = payload === undefined ? '' : JSON.stringify(payload);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...headers,
   });
   res.end(body);
 }
@@ -609,7 +875,7 @@ route('GET', /^\/api\/stats$/, async (_m, req) => {
       prompts: myPrompts.length,
       notebooks: db.project_notebooks.filter((n) => n.owner_id === req.account.id).length,
       groups: db.project_groups.filter((g) => g.owner_id === req.account.id).length,
-      files: db.prompt_files.filter((f) => myPromptIds.has(f.prompt_id)).length,
+      files: db.prompt_files.filter((f) => f.owner_id === req.account.id).length,
       sizeBytes,
       dbFile: DB_FILE,
       recentProjects,
@@ -677,7 +943,7 @@ route('DELETE', /^\/api\/projects\/(\d+)$/, async (m, req) => {
   db.projects.splice(index, 1);
   const removedPrompts = db.prompts.filter((p) => p.project_id === id).map((p) => p.id);
   db.prompts = db.prompts.filter((p) => p.project_id !== id);
-  db.prompt_files = db.prompt_files.filter((f) => !removedPrompts.includes(f.prompt_id));
+  await removeFileRecordsWhere((f) => removedPrompts.includes(f.prompt_id) || f.project_id === id);
   db.project_notebooks = db.project_notebooks.filter((n) => n.project_id !== id);
   await persist();
   return [200, {}];
@@ -801,7 +1067,7 @@ route('DELETE', /^\/api\/prompts\/(\d+)$/, async (m, req) => {
   const index = db.prompts.findIndex((p) => p.id === id && p.owner_id === req.account.id);
   if (index < 0) return [404, { error: '提示词不存在或无权删除' }];
   const [prompt] = db.prompts.splice(index, 1);
-  db.prompt_files = db.prompt_files.filter((f) => f.prompt_id !== prompt.id);
+  await removeFileRecordsWhere((f) => f.prompt_id === prompt.id);
   const project = db.projects.find((p) => p.id === prompt.project_id);
   if (project) project.updated_at = now();
   await persist();
@@ -944,6 +1210,7 @@ route('DELETE', /^\/api\/notebooks\/(\d+)$/, async (m, req) => {
   const index = db.project_notebooks.findIndex((n) => n.id === id && n.owner_id === req.account.id);
   if (index < 0) return [404, { error: '记事本不存在或无权删除' }];
   db.project_notebooks.splice(index, 1);
+  await removeFileRecordsWhere((f) => f.notebook_id === id);
   await persist();
   return [200, {}];
 });
@@ -961,38 +1228,140 @@ route('POST', /^\/api\/notebooks\/arrange$/, async (_m, req) => {
 
 /* ---------------------------------------------------------------- 附件 */
 
+/**
+ * 上传：请求体为文件原始二进制流，元信息通过查询参数传递。
+ * 归属：prompt_id（提示词附件）或 project_id（记事本等）至少一个可选；都不传 = 全局。
+ */
 route('POST', /^\/api\/files$/, async (_m, req) => {
-  const body = await readBody(req);
-  const promptId = Number(body.prompt_id);
-  const prompt = db.prompts.find((p) => p.id === promptId && p.owner_id === req.account.id);
-  if (!prompt) {
-    return [400, { error: '附件必须挂在存在的提示词下' }];
+  const url = new URL(req.url, 'http://localhost');
+  const params = url.searchParams;
+  const rawPrompt = params.get('prompt_id');
+  const rawProject = params.get('project_id');
+  const rawNotebook = params.get('notebook_id');
+  let promptId = rawPrompt !== null && rawPrompt !== '' ? Number(rawPrompt) : null;
+  let projectId = rawProject !== null && rawProject !== '' ? Number(rawProject) : null;
+  let notebookId = rawNotebook !== null && rawNotebook !== '' ? Number(rawNotebook) : null;
+  if (promptId !== null && (!Number.isInteger(promptId) || promptId <= 0)) {
+    return [400, { error: 'prompt_id 不合法' }];
   }
+  if (projectId !== null && (!Number.isInteger(projectId) || projectId <= 0)) {
+    return [400, { error: 'project_id 不合法' }];
+  }
+  if (notebookId !== null && (!Number.isInteger(notebookId) || notebookId <= 0)) {
+    return [400, { error: 'notebook_id 不合法' }];
+  }
+  if (promptId !== null && notebookId !== null) {
+    return [400, { error: '附件不能同时挂在提示词与记事本下' }];
+  }
+  if (promptId !== null) {
+    const prompt = db.prompts.find((p) => p.id === promptId && p.owner_id === req.account.id);
+    if (!prompt) return [404, { error: '提示词不存在或无权访问' }];
+    if (projectId !== null && projectId !== prompt.project_id) {
+      return [400, { error: '提示词与项目不匹配' }];
+    }
+    projectId = prompt.project_id;
+  }
+  if (notebookId !== null) {
+    const notebook = db.project_notebooks.find((n) => n.id === notebookId && n.owner_id === req.account.id);
+    if (!notebook) return [404, { error: '记事本不存在或无权访问' }];
+    if (rawProject !== null && rawProject !== '' && projectId !== (notebook.project_id ?? null)) {
+      return [400, { error: '记事本与项目不匹配' }];
+    }
+    projectId = notebook.project_id ?? null;
+  }
+  if (projectId !== null) {
+    const project = db.projects.find((p) => p.id === projectId && p.owner_id === req.account.id);
+    if (!project) return [404, { error: '项目不存在或无权访问' }];
+  }
+
+  let buffer;
+  try {
+    buffer = await readBinaryBody(req, FILE_MAX_BYTES);
+  } catch (err) {
+    if (err?.code === 'TOO_LARGE') {
+      return [413, { error: `文件超过 ${FILE_MAX_BYTES / 1024 / 1024}MB 上限` }];
+    }
+    throw err;
+  }
+
+  const mime = String(params.get('mime') || 'application/octet-stream').slice(0, 160);
+  const kind = fileKind(mime);
+  const fallbackName =
+    kind === 'image' ? `截图-${stampForName()}${extensionForMime(mime)}` : `粘贴文件-${stampForName()}`;
+  const desiredName = sanitizeFileName(params.get('name') || '', fallbackName);
+  const folder = folderForProject(projectId);
+  const storedName = await writeUniqueFile(folder, desiredName, buffer);
+
+  const id = nextId('prompt_files');
+  const dids = new Set(db.prompt_files.map((file) => file.did).filter(Boolean));
+  const codes = new Set(db.prompt_files.map((file) => file.code).filter(Boolean));
+  const stamp = now();
   const file = {
-    id: nextId('prompt_files'),
+    id,
+    did: newDid(dids),
+    code: allocateFileCode(codes, id),
     owner_id: req.account.id,
+    project_id: projectId,
     prompt_id: promptId,
-    name: String(body.name ?? '附件'),
-    mime: body.mime ?? null,
-    size: Number(body.size ?? 0),
-    data: String(body.data ?? ''),
-    created_at: now(),
+    notebook_id: notebookId,
+    name: storedName,
+    mime,
+    size: buffer.length,
+    kind,
+    folder,
+    storage_path: `${folder}/${storedName}`,
+    created_at: stamp,
+    updated_at: stamp,
   };
   db.prompt_files.push(file);
   await persist();
-  return [200, { id: file.id, name: file.name, size: file.size, mime: file.mime }];
+  return [200, fileMeta(file)];
 });
 
 route('GET', /^\/api\/files\/(\d+)$/, async (m, req) => {
   const file = db.prompt_files.find((f) => f.id === Number(m[1]) && f.owner_id === req.account.id);
   if (!file) return [404, { error: '附件不存在' }];
-  return [200, file];
+  return [200, fileMeta(file)];
+});
+
+route('GET', /^\/api\/files\/(\d+)\/raw$/, async (m, req) => {
+  const file = db.prompt_files.find((f) => f.id === Number(m[1]) && f.owner_id === req.account.id);
+  if (!file) return [404, { error: '附件不存在' }];
+  let buffer = null;
+  const abs = resolveDataPath(file.storage_path);
+  if (abs && existsSync(abs)) {
+    try {
+      buffer = await readFile(abs);
+    } catch {
+      buffer = null;
+    }
+  }
+  if (!buffer && file.data) {
+    try {
+      buffer = Buffer.from(String(file.data), 'base64');
+    } catch {
+      buffer = null;
+    }
+  }
+  if (!buffer) return [404, { error: '附件文件缺失' }];
+  const name = encodeURIComponent(file.name || `file-${file.id}`);
+  return [
+    200,
+    buffer,
+    {
+      'Content-Type': file.mime || 'application/octet-stream',
+      'Content-Length': String(buffer.length),
+      'Content-Disposition': `inline; filename*=UTF-8''${name}`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, max-age=3600',
+    },
+  ];
 });
 
 route('DELETE', /^\/api\/files\/(\d+)$/, async (m, req) => {
-  const index = db.prompt_files.findIndex((f) => f.id === Number(m[1]) && f.owner_id === req.account.id);
-  if (index < 0) return [404, { error: '附件不存在' }];
-  db.prompt_files.splice(index, 1);
+  const file = db.prompt_files.find((f) => f.id === Number(m[1]) && f.owner_id === req.account.id);
+  if (!file) return [404, { error: '附件不存在' }];
+  await removeFileRecordsWhere((candidate) => candidate.id === file.id);
   await persist();
   return [200, {}];
 });
@@ -1040,6 +1409,7 @@ function applyImportedDb(incoming) {
   }
   normalizeNotebooks(db.project_notebooks);
   normalizePrompts(db.prompts);
+  normalizeFiles(db.prompt_files);
   return {
     projects: db.projects.length,
     prompts: db.prompts.length,
@@ -1058,15 +1428,29 @@ export async function importDataPayload(incoming) {
     await copyFile(DB_FILE, path.join(DATA_DIR, `db.before-import-${stamp}.json`)).catch(() => undefined);
   }
   const counts = applyImportedDb(incoming);
+  // 导入包可能带着旧版 base64 或导出快照内嵌的文件内容：一律物化到项目文件夹
+  await materializeFileData();
   await persist();
   return { imported: true, counts };
 }
 
-/** 当前数据完整快照（等写队列落盘后返回副本）——导出接口与宿主「导出备份」共用 */
+/** 当前数据完整快照（等写队列落盘后返回副本）——导出接口与宿主「导出备份」共用。
+ * 磁盘上的附件以 base64 内嵌进快照副本（db.json 本身仍保持轻量）。 */
 export async function getDataSnapshot() {
   await load();
   await writeChain;
-  return structuredClone(db);
+  const snapshot = structuredClone(db);
+  for (const file of snapshot.prompt_files ?? []) {
+    if (file.data) continue;
+    const abs = resolveDataPath(file.storage_path);
+    if (!abs || !existsSync(abs)) continue;
+    try {
+      file.data = (await readFile(abs)).toString('base64');
+    } catch {
+      /* 单文件读失败不阻断整库导出 */
+    }
+  }
+  return snapshot;
 }
 
 export async function ensureLocalData() {
@@ -1091,6 +1475,7 @@ route('POST', /^\/api\/backups\/restore$/, async (_m, req) => {
   const safety = path.join(DATA_DIR, `db.before-restore-${stamp}.json`);
   if (existsSync(DB_FILE)) await copyFile(DB_FILE, safety);
   const counts = applyImportedDb(snapshot);
+  await materializeFileData();
   await persist();
   return [200, { restored: true, name, safety: path.basename(safety), counts }];
 });
@@ -1128,8 +1513,8 @@ export async function handle(req, res) {
     const match = entry.pattern.exec(pathname);
     if (!match) continue;
     try {
-      const [status, body] = await entry.handler(match, req);
-      send(res, status, body);
+      const [status, body, headers] = await entry.handler(match, req);
+      send(res, status, body, headers);
     } catch (err) {
       console.error('[local-api]', pathname, err);
       fail(res, 500, err instanceof Error ? err.message : '服务内部错误');

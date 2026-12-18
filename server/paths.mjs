@@ -4,6 +4,8 @@
  * 客户端数据落在用户目录 `~/.promptdesk`（可用 `PD_HOME` 覆盖）：
  *   <home>/data/db.json                  数据文件
  *   <home>/data/backups/db-YYYY-MM-DD.json  按天快照
+ *   <home>/data/projects/<id>/files/     项目专属附件文件夹（粘贴的截图与文件）
+ *   <home>/data/global/files/            全局记事本的附件文件夹
  *   <home>/runtime.json                  运行中实例登记（单实例探测 + 入口 key）
  *
  * 测试与隔离环境可分别用 `PD_DATA_DIR` / `PD_HOME` 覆盖；
@@ -27,6 +29,8 @@ export function resolveClientPaths(env = process.env) {
     dataDir,
     dbFile: join(dataDir, 'db.json'),
     backupsDir: join(dataDir, 'backups'),
+    projectsDir: join(dataDir, 'projects'),
+    globalFilesDir: join(dataDir, 'global', 'files'),
     runtimeFile: join(home, 'runtime.json'),
     distDir: resolve(env.PD_DIST_DIR || join(ROOT, 'dist')),
     version: APP_VERSION,

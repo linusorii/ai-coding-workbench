@@ -9,34 +9,35 @@ import DOMPurify from 'dompurify';
  * 允许的标签只有提示词真正需要的这些——不允许 style / class / 链接，
  * 避免把 Markdown 里随手写的 `<div>` 或外部粘贴的样式带进页面。
  *
- * 图片例外：粘贴的截图会以 `data:image/...` 内联进内容（不引入外链），
- * 因此 `img` 只放行 data URL 形态的 src，外部 http(s) 图片会被 DOMPurify 剥掉。
+ * 图片例外：历史内容里粘贴的截图可能仍是 `data:image/...` 内联形态，因此 `img`
+ * 只放行 data URL；附件标签是 `<a data-attachment href="/api/files/:id/raw">`，
+ * 链接也只放行本地附件读取路径。
  */
 const ALLOWED_TAGS = [
   'p', 'br', 'strong', 'b', 'em', 'i', 's', 'strike', 'code', 'pre',
-  'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'blockquote', 'hr', 'img', 'span',
+  'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'blockquote', 'hr', 'img', 'span', 'a',
 ];
 
 /**
- * `span` 只用于附件节点（附件本身是 `<span data-attachment data-path …>`）。
- * 不放行 class / style：附件样式由 `[data-attachment]` 选择器提供，
- * 这样粘贴进来的 HTML 无法借 class 影响页面。
+ * 附件标签样式由 `[data-attachment]` 选择器提供，不放行 class / style；
+ * 粘贴进来的 HTML 无法借 class 影响页面。
  */
 const ALLOWED_ATTR = [
-  'src', 'alt', 'width', 'height', 'title',
+  'src', 'alt', 'width', 'height', 'title', 'href',
   'data-attachment', 'data-file', 'data-name', 'data-size', 'data-mime',
+  'data-kind', 'data-url', 'data-path', 'data-code',
 ];
 
-/** 只接受内联图片（data:image/...）；外链图片、脚本、外部样式一律不放行 */
-const SAFE_URI = /^(?:data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i;
+/** 只接受内联图片（data:image/...）与本地附件读取链接；外链、脚本、外部样式一律不放行 */
+const SAFE_URI = /^(?:data:image\/(?:png|jpeg|jpg|webp|gif);base64,|\/api\/files\/\d+\/raw$)/i;
 
 const RICH_PATTERN = /<(p|br|strong|b|em|i|s|strike|code|pre|ul|ol|li|h[1-3]|blockquote|hr|img)(\s|\/|>)/i;
 
 /** 这段字符串是否已是编辑器生成的 HTML */
 export function looksRich(value: string | null | undefined): boolean {
   if (!value) return false;
-  // 附件节点是 span，不在 RICH_PATTERN 的标签列表里，单独认一下
-  return RICH_PATTERN.test(value) || /<span[^>]*data-attachment/i.test(value);
+  // 附件节点是 span（历史）/ a（新标签），不在 RICH_PATTERN 的标签列表里，单独认一下
+  return RICH_PATTERN.test(value) || /<(?:span|a)[^>]*data-attachment/i.test(value);
 }
 
 export function sanitizeRich(value: string): string {

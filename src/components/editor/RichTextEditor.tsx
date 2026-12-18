@@ -4,6 +4,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type ClipboardEvent as ReactClipboardEvent,
   type ReactNode,
 } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -11,6 +12,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Image from '@tiptap/extension-image';
 import { Attachment } from './attachment';
+import { useAttachmentPreview } from './useAttachmentPreview';
 import { toast } from 'sonner';
 import {
   Bold,
@@ -26,8 +28,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { prepareImage } from '@/lib/image';
-import { downloadAttachment, isAttachmentAllowed, uploadAttachment } from '@/cloud/attachments';
+import { fileExtension, uploadAttachment } from '@/cloud/attachments';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
@@ -35,8 +36,9 @@ import { tr } from '@/lib/i18n';
  * 提示词富文本编辑器（Tiptap + shadcn 按钮）。
  *
  * 只做提示词真正需要的格式：加粗 / 斜体 / 删除线 / 行内代码 / 列表 / 引用 / 撤销，
- * 外加粘贴或拖入的截图（压缩成 data URL 内联进内容）。
- * 不引入标题层级、颜色、链接——提示词会被复制进各种 AI 工具，格式越简单越不容易变形。
+ * 外加粘贴或拖入的截图与文件：统一上传到项目专属文件夹后，正文里只插入一个
+ * 附件标签（文件名+后缀的链接），hover / 点击预览由 useAttachmentPreview 统一负责。
+ * 不引入标题层级、颜色——提示词会被复制进各种 AI 工具，格式越简单越不容易变形。
  *
  * `initialHtml` 只在挂载时读取；切换编辑对象由调用方用 `key` 强制重挂载，
  * 从而避免"受控编辑器把光标顶回开头"这类问题。
@@ -48,10 +50,14 @@ export interface RichTextEditorHandle {
 
 interface RichTextEditorProps {
   /**
-   * 附件挂在哪条提示词下（prompt_files.prompt_id）。
-   * 记事本等没有宿主提示词的场景可不传：图片仍可内联，其它文件会明确提示不支持。
+   * 附件挂在哪条提示词下（由服务端推导所属项目）。
+   * 记事本等没有宿主提示词的场景不传，改传 projectId（null = 全局记事本）。
    */
   promptId?: number;
+  /** 记事本 id：决定附件归属（删除记事本时联动清理），并据此推导项目 */
+  notebookId?: number;
+  /** 项目 id：决定附件落盘到哪个项目文件夹（null = 全局记事本） */
+  projectId?: number | null;
   initialHtml: string;
   placeholder?: string;
   onChange: (html: string) => void;
@@ -64,15 +70,13 @@ interface RichTextEditorProps {
    */
   fill?: boolean;
   onSubmit?: () => void;
-  /** 图片处理中=true：调用方据此拦住保存，避免图片还没插入就提交 */
+  /** 文件上传中=true：调用方据此拦住保存，避免文件还没落盘就提交 */
   onBusyChange?: (busy: boolean) => void;
 }
 
 /**
- * 从剪贴板/拖拽事件里取出所有文件。
- *
- * 图片走内联压缩，其它类型走对象存储 —— 分流在 insertFiles 里做，
- * 这里不过滤，否则 zip/pdf 会在入口就被丢掉（正是之前的缺陷）。
+ * 从剪贴板/拖拽事件里取出所有文件（截图在浏览器里同样以 image/png 文件出现；
+ * 右键菜单粘贴与快捷键共用同一个 paste 事件）。
  */
 function filesFrom(data: DataTransfer | null): File[] {
   if (!data) return [];
@@ -92,23 +96,47 @@ function filesFrom(data: DataTransfer | null): File[] {
   return files;
 }
 
-/** 可内联的图片类型；svg 不在其中（作为附件下载，避免内联脚本） */
-const INLINE_IMAGE = /^image\/(png|jpeg|webp|gif|bmp|avif)$/i;
+const MIME_EXTENSION: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/bmp': 'bmp',
+  'image/avif': 'avif',
+  'application/pdf': 'pdf',
+};
+/** 剪贴板截图常见无意义名（image.png / blob）→ 换成带时间戳的可读存储名 */
+const GENERIC_CLIPBOARD_NAME = /^(image|blob|untitled)(\.\w+)?$/i;
+
+function fallbackPastedName(file: File): string | undefined {
+  if (file.name && !GENERIC_CLIPBOARD_NAME.test(file.name)) return undefined;
+  const mime = (file.type || '').toLowerCase();
+  const ext = MIME_EXTENSION[mime] || fileExtension(file.name || '') || 'bin';
+  const now = new Date();
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${mime.startsWith('image/') ? '截图' : '粘贴文件'}-${stamp}.${ext}`;
+}
 
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor(
-  { promptId, initialHtml, placeholder, onChange, minHeight = 240, maxHeight, fill = false, onSubmit, onBusyChange },
+  { promptId, notebookId, projectId, initialHtml, placeholder, onChange, minHeight = 240, maxHeight, fill = false, onSubmit, onBusyChange },
   ref,
 ) {
   const [, force] = useReducer((value: number) => value + 1, 0);
   const [uploading, setUploading] = useState(0);
+  const { containerProps, overlay } = useAttachmentPreview();
 
   /** 配置只创建一次，回调必须走 ref，否则会拿到首次渲染的旧闭包 */
   const busyRef = useRef(onBusyChange);
   busyRef.current = onBusyChange;
+  const scopeRef = useRef({ promptId, notebookId, projectId });
+  scopeRef.current = { promptId, notebookId, projectId };
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      // 提示词不需要通用链接；附件标签用 <a data-attachment> 作为节点，必须关掉 StarterKit
+      // 自带的 Link mark（priority 1000 会抢先把标签解析成普通链接、丢掉附件元数据）
+      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false }),
       Placeholder.configure({ placeholder: placeholder ?? '' }),
       Image.configure({ allowBase64: true, inline: false }),
       Attachment,
@@ -122,8 +150,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         style: `min-height: ${minHeight}px`,
       },
       /**
-       * 粘贴图片（含截图）：拦下默认行为，压缩后按当前位置插入。
-       * 纯文本粘贴返回 false，交回 Tiptap 默认处理。
+       * 粘贴截图或文件（快捷键与右键粘贴都走 paste 事件）：拦下默认行为，
+       * 上传到项目文件夹后按当前位置插入标签。纯文本粘贴返回 false，交回 Tiptap 默认处理。
        */
       handlePaste: (_view, event) => {
         const files = filesFrom(event.clipboardData);
@@ -152,55 +180,48 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   useImperativeHandle(ref, () => ({ getHTML: () => editorRef.current?.getHTML() ?? '' }), []);
 
   /**
-   * 顺序插入：图片压缩成 data URL，其它文件上传到对象存储后插入附件节点。
-   * 位置逐项后移，避免多张全部叠在同一处。
+   * 顺序插入：每个文件原始字节上传到项目文件夹 → 正文插入 `<a data-attachment>` 标签。
+   * 位置逐项后移，避免多个文件叠在同一处；上传失败只报错，不插入坏节点。
    */
   async function insertFiles(files: File[], at?: number): Promise<void> {
     const instance = editorRef.current;
     if (!instance) return;
+    const { promptId: scopePromptId, notebookId: scopeNotebookId, projectId: scopeProjectId } = scopeRef.current;
     setUploading((value) => value + files.length);
     busyRef.current?.(true);
 
     let cursor = at ?? instance.state.selection.from;
     for (const file of files) {
       try {
-        if (INLINE_IMAGE.test(file.type)) {
-          const prepared = await prepareImage(file);
-          instance
-            .chain()
-            .focus()
-            .insertContentAt(cursor, {
-              type: 'image',
+        const meta = await uploadAttachment(
+          file,
+          { promptId: scopePromptId, notebookId: scopeNotebookId, projectId: scopeProjectId },
+          fallbackPastedName(file),
+        );
+        if (instance.isDestroyed) return;
+        instance
+          .chain()
+          .focus()
+          .insertContentAt(cursor, [
+            {
+              type: 'attachment',
               attrs: {
-                src: prepared.dataUrl,
-                alt: file.name || tr('粘贴的图片'),
-                title: `${prepared.width}×${prepared.height}`,
+                file: meta.id,
+                name: meta.name,
+                size: meta.size,
+                mime: meta.mime,
+                kind: meta.kind,
+                url: meta.url,
+                path: meta.storage_path,
+                code: meta.code,
               },
-            })
-            .run();
-        } else {
-          if (promptId === undefined) {
-            throw new Error(tr('这里不支持添加附件；请把文件放进提示词正文，图片仍可直接粘贴'));
-          }
-          if (!isAttachmentAllowed(file)) {
-            throw new Error(`不支持 ${file.name} 这种文件，请换用 PDF / 文档 / 压缩包 / 图片`);
-          }
-          const meta = await uploadAttachment(file, promptId);
-          instance
-            .chain()
-            .focus()
-            .insertContentAt(cursor, [
-              {
-                type: 'attachment',
-                attrs: { file: meta.id, name: meta.name, size: meta.size, mime: meta.mime },
-              },
-              { type: 'text', text: ' ' },
-            ])
-            .run();
-        }
+            },
+            { type: 'text', text: ' ' },
+          ])
+          .run();
         cursor = instance.state.selection.to;
       } catch (cause) {
-        toast.error(cause instanceof Error ? cause.message : tr('文件插入失败'));
+        toast.error(cause instanceof Error ? cause.message : tr('文件保存失败'));
       } finally {
         setUploading((value) => {
           const next = value - 1;
@@ -210,6 +231,18 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       }
     }
   }
+
+  /**
+   * 外层兜底：某些环境右键粘贴不会进入 ProseMirror 的 handlePaste，
+   * 但同一 paste 事件仍会冒泡到这里；defaultPrevented 时说明上面已处理，不重复插入。
+   */
+  const onWrapperPaste = (event: ReactClipboardEvent<HTMLDivElement>): void => {
+    if (event.defaultPrevented) return;
+    const files = filesFrom(event.clipboardData);
+    if (!files.length) return;
+    event.preventDefault();
+    void insertFiles(files);
+  };
 
   if (!editor) {
     return <div className="h-[240px] animate-pulse rounded-md border border-line bg-surface-2" />;
@@ -244,17 +277,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         'overflow-hidden rounded-md border border-line-strong bg-surface transition-colors focus-within:border-brand',
         fill && 'flex min-h-0 flex-1 flex-col',
       )}
-      onClick={(event) => {
-        // 点附件节点直接下载：正文里只存路径，签名地址在这里现签
-        const chip = (event.target as HTMLElement).closest('[data-attachment]');
-        if (!chip) return;
-        event.preventDefault();
-        const id = Number(chip.getAttribute('data-file') ?? 0);
-        const name = chip.getAttribute('data-name') ?? tr('附件');
-        void downloadAttachment(id, name).catch((cause) => {
-          toast.error(cause instanceof Error ? cause.message : tr('附件下载失败'));
-        });
-      }}
+      {...containerProps}
+      onPaste={onWrapperPaste}
     >
       <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-line-soft bg-panel px-1.5 py-1">
         {tool(tr('加粗'), editor.isActive('bold'), false, () => editor.chain().focus().toggleBold().run(), <Bold size={14} />)}
@@ -324,6 +348,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       >
         <EditorContent editor={editor} />
       </div>
+
+      {overlay}
     </div>
   );
 });

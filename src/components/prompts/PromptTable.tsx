@@ -3,7 +3,6 @@ import {
   lazy,
   Suspense,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type SyntheticEvent,
@@ -26,7 +25,7 @@ import {
 import { toast } from 'sonner';
 import type { Prompt, PromptStatus } from '@/cloud/types';
 import type { PromptPatch } from '@/cloud/data';
-import { downloadAttachment } from '@/cloud/attachments';
+import { useAttachmentPreview } from '@/components/editor/useAttachmentPreview';
 import { formatDateTime } from '@/lib/datetime';
 import {
   PROMPT_STATUS_OPTIONS,
@@ -53,7 +52,7 @@ const RichTextEditor = lazy(() =>
   import('@/components/editor/RichTextEditor').then((module) => ({ default: module.RichTextEditor })),
 );
 import { Input } from '@/components/ui/input';
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
@@ -117,7 +116,6 @@ const COMPACT_PANEL_WIDTH = Math.round(PANEL_WIDTH / 3);
 interface EditingState {
   prompt: Prompt;
   field: FieldKey;
-  anchor: HTMLElement;
 }
 
 function isBlank(value: string | null | undefined): boolean {
@@ -141,7 +139,7 @@ function CellValue({
   column: ColumnDef;
   clamp?: boolean;
   cellKey: string;
-  onOpen: (anchor: HTMLElement) => void;
+  onOpen: () => void;
 }) {
   const text = column.rich ? richToText(value) : value;
   const images = column.rich ? countRichImages(value) : 0;
@@ -154,11 +152,11 @@ function CellValue({
       tabIndex={0}
       title={tr('双击编辑')}
       data-cell={cellKey}
-      onDoubleClick={(event) => onOpen(event.currentTarget)}
+      onDoubleClick={onOpen}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === 'F2') {
           event.preventDefault();
-          onOpen(event.currentTarget);
+          onOpen();
         }
       }}
       className={cn(
@@ -232,11 +230,10 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<PanelState | null>(null);
-  const [confirmPos, setConfirmPos] = useState<PanelState | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const MENU_WIDTH = 148;
-  const CONFIRM_WIDTH = 216;
 
   const openMenu = (): void => {
     const rect = triggerRef.current?.getBoundingClientRect();
@@ -250,26 +247,17 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
   const closeAll = (): void => {
     setMenuOpen(false);
     setMenuPos(null);
-    setConfirmPos(null);
+    setConfirmOpen(false);
   };
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !confirmOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeAll();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
-
-  /** 二次确认贴在被点的「删除」项左侧：用该项的矩形反推左缘，缺口 8px。 */
-  const openConfirm = (anchor: HTMLElement): void => {
-    const rect = anchor.getBoundingClientRect();
-    const preferLeft = rect.left - CONFIRM_WIDTH - 8;
-    const left =
-      preferLeft >= 8 ? preferLeft : Math.max(8, Math.min(rect.left, window.innerWidth - 8 - CONFIRM_WIDTH));
-    setConfirmPos({ left, top: Math.max(8, rect.top - 8) });
-  };
+  }, [menuOpen, confirmOpen]);
 
   const confirmDelete = async (): Promise<void> => {
     setDeleting(true);
@@ -333,49 +321,60 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger-soft"
                   onClick={(event) => {
                     event.stopPropagation();
-                    openConfirm(event.currentTarget);
+                    setMenuOpen(false);
+                    setMenuPos(null);
+                    setConfirmOpen(true);
                   }}
                 >
                   <Trash2 size={13} /> {tr('删除')}
                 </button>
               </div>
-
-              {confirmPos ? (
-                <>
-                  <div className="fixed inset-0 z-[72]" onClick={() => setConfirmPos(null)} />
-                  <div
-                    role="dialog"
-                    aria-label={tr('确认删除提示词')}
-                    data-delete-code={prompt.code}
-                    className="fixed z-[73] rounded-xl border border-line bg-surface p-3 shadow-pop"
-                    style={{ left: confirmPos.left, top: confirmPos.top, width: CONFIRM_WIDTH }}
-                  >
-                    <div className="text-[12.5px] font-medium text-ink-1">{tr('删除这条提示词？')}</div>
-                    <div className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-ink-3">
-                      {prompt.code} · {richToText(prompt.content).trim() || tr('（空内容）')}
-                    </div>
-                    <div className="mt-3 flex justify-end gap-2">
-                      <button
-                        type="button"
-                        className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 hover:bg-hover"
-                        onClick={() => setConfirmPos(null)}
-                      >
-                        <X size={12} /> {tr('取消')}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deleting}
-                        className="inline-flex h-7 items-center gap-1 rounded-sm bg-danger px-2.5 text-[12px] font-medium text-on-danger hover:opacity-90 disabled:opacity-60"
-                        onClick={() => void confirmDelete()}
-                      >
-                        {deleting ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-                        {tr('删除')}
-                      </button>
-                    </div>
-                  </div>
-                </>
-              ) : null}
             </>,
+            document.body,
+          )
+        : null}
+
+      {confirmOpen
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[80] flex items-center justify-center bg-black/30 p-3"
+              role="presentation"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) setConfirmOpen(false);
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={tr('确认删除提示词')}
+                data-delete-code={prompt.code}
+                className="w-full max-w-[320px] rounded-xl border border-line bg-surface p-4 shadow-pop"
+                onClick={stop}
+              >
+                <div className="text-[13px] font-medium text-ink-1">{tr('删除这条提示词？')}</div>
+                <div className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-ink-3">
+                  {prompt.code} · {richToText(prompt.content).trim() || tr('（空内容）')}
+                </div>
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-line-strong bg-surface px-3 text-[12px] text-ink-1 hover:bg-hover"
+                    onClick={() => setConfirmOpen(false)}
+                  >
+                    <X size={12} /> {tr('取消')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    className="inline-flex h-8 items-center gap-1 rounded-md bg-danger px-3 text-[12px] font-medium text-on-danger hover:opacity-90 disabled:opacity-60"
+                    onClick={() => void confirmDelete()}
+                  >
+                    {deleting ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                    {tr('删除')}
+                  </button>
+                </div>
+              </div>
+            </div>,
             document.body,
           )
         : null}
@@ -405,9 +404,9 @@ function CellEditor({
     'idle',
   );
   const [savedAt, setSavedAt] = useState<number | null>(null);
-  /** 锚点上下各有多少可用高度，以及最终选哪一侧展开 */
-  const [room, setRoom] = useState<{ side: 'top' | 'bottom'; avail: number } | null>(null);
-  /** 最大化：脱离锚点，四边各留 44px */
+  /** 视口高度：弹窗垂直居中后，编辑区高度按视口而非锚点位置压缩 */
+  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
+  /** 最大化：四边各留 44px（对称布局，天然居中） */
   const [expanded, setExpanded] = useState(false);
 
   const editorRef = useRef<RichTextEditorHandle | null>(null);
@@ -441,50 +440,14 @@ function CellEditor({
     busyRef.current = busy;
   }, [busy]);
 
-  /**
-   * 窗口一变矮，弹窗不能只顾着"向上"，得看上下哪边真的放得下：
-   * 选空间大的一侧展开，并把编辑区压到剩余高度内（内部滚动），
-   * 这样输入框永远在视口里，不会被裁掉。
-   */
+  /** 视口变矮时同步上限，让编辑区在弹窗内收缩滚动而不是把弹窗顶出屏幕 */
   useEffect(() => {
-    if (!editing) {
-      setRoom(null);
-      return;
-    }
-    let frame = 0;
-    const measure = (): void => {
-      const rect = editing.anchor.getBoundingClientRect();
-      const gap = 8;
-      const padding = 12;
-      const above = rect.top - gap - padding;
-      const below = window.innerHeight - rect.bottom - gap - padding;
-      const side: 'top' | 'bottom' = above >= below ? 'top' : 'bottom';
-      const avail = expanded ? window.innerHeight - EXPANDED_MARGIN * 2 : Math.max(above, below);
-      setRoom({ side, avail: Math.max(0, avail) });
-    };
-    const schedule = (): void => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
-    };
+    if (!editing) return;
+    const measure = (): void => setViewportHeight(window.innerHeight);
     measure();
-    window.addEventListener('resize', schedule);
-    window.addEventListener('scroll', schedule, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', schedule);
-      window.removeEventListener('scroll', schedule, true);
-    };
-  }, [editing, expanded]);
-
-  const virtualRef = useMemo(
-    () => ({
-      current: {
-        getBoundingClientRect: () =>
-          editing ? editing.anchor.getBoundingClientRect() : new DOMRect(0, 0, 0, 0),
-      },
-    }),
-    [editing],
-  );
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [editing]);
 
   /** 组装补丁；返回 null 表示当前内容不合法（例如正文被清空），这一次不落库 */
   const buildPatch = (): PromptPatch | null => {
@@ -618,6 +581,8 @@ function CellEditor({
     if (!editing || !expanded) return;
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || saveStateRef.current === 'saving') return;
+      // 原图预览弹窗在最上层：Esc 仅关闭预览
+      if (document.querySelector('[data-attachment-lightbox]')) return;
       event.preventDefault();
       void closeRef.current();
     };
@@ -632,14 +597,17 @@ function CellEditor({
   const compact = editing.field === 'module' || Boolean(column.select);
   /** 弹窗里除编辑区以外的固定高度：标题行 + 内边距 + 工具栏 */
   const chrome = column.rich ? 44 + 24 + 36 : 44 + 24;
-  const avail = expanded ? Math.max(0, window.innerHeight - EXPANDED_MARGIN * 2) : room?.avail;
-  const editorMax = avail ? Math.max(96, Math.round(avail - chrome)) : undefined;
+  const panelMaxHeight = Math.max(
+    0,
+    expanded ? viewportHeight - EXPANDED_MARGIN * 2 : viewportHeight - 24,
+  );
+  const editorMax = Math.max(96, Math.round(panelMaxHeight - chrome));
   const preferred = editing.field === 'content' ? 300 : 240;
   /** 最大化时编辑区铺满面板；平时用偏好高度，空间不够就压缩 */
-  const editorMin = expanded ? (editorMax ?? preferred) : editorMax ? Math.min(preferred, editorMax) : preferred;
+  const editorMin = expanded ? editorMax : Math.min(preferred, editorMax);
 
   const status = busy
-    ? tr('图片处理中…')
+    ? tr('正在处理文件…')
     : saveState === 'saving'
       ? tr('保存中…')
       : saveState === 'dirty'
@@ -742,6 +710,7 @@ function CellEditor({
             <RichTextEditor
               ref={editorRef}
               promptId={editing.prompt.id}
+              projectId={editing.prompt.project_id}
               key={`${editing.prompt.id}-${editing.field}-${seed}`}
               initialHtml={toEditorHtml(draft)}
               placeholder={tr(column.placeholder)}
@@ -805,6 +774,7 @@ function CellEditor({
           role="dialog"
           aria-modal="true"
           aria-label={tr('编辑{column}', { column: tr(column.label) })}
+          data-cell-editor=""
           className="fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
           style={{ inset: EXPANDED_MARGIN }}
         >
@@ -815,20 +785,19 @@ function CellEditor({
     );
   }
 
+  /** 居中弹窗：四边留 12px，内容超出时在内部滚动 */
   return (
-    <Popover
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) void close();
       }}
     >
-      <PopoverAnchor virtualRef={virtualRef} />
-      <PopoverContent
-        side={room?.side ?? 'top'}
-        align="start"
-        sideOffset={8}
-        collisionPadding={12}
-        className="flex max-h-[calc(100dvh-24px)] flex-col overflow-hidden p-0"
+      <DialogContent
+        showCloseButton={false}
+        data-cell-editor=""
+        aria-label={tr('编辑{column}', { column: tr(column.label) })}
+        className="flex max-h-[calc(100dvh-24px)] max-w-none flex-col gap-0 overflow-hidden rounded-xl border border-line bg-surface p-0 shadow-pop sm:max-w-none"
         style={{
           width: `min(${compact ? COMPACT_PANEL_WIDTH : PANEL_WIDTH}px, calc(100vw - 24px))`,
         }}
@@ -838,8 +807,8 @@ function CellEditor({
         }}
       >
         {panel}
-      </PopoverContent>
-    </Popover>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -886,8 +855,7 @@ export function PromptTable({
   useEffect(() => {
     if (!focusId) return;
     const prompt = rows.find((row) => row.id === focusId);
-    const anchor = document.querySelector<HTMLElement>(`[data-cell="${focusId}-content"]`);
-    if (prompt && anchor) setEditing({ prompt, field: 'content', anchor });
+    if (prompt) setEditing({ prompt, field: 'content' });
     onFocusConsumed();
   }, [focusId, rows, onFocusConsumed]);
 
@@ -993,7 +961,7 @@ export function PromptTable({
                       column={column}
                       clamp={column.rich}
                       cellKey={`${prompt.id}-${column.key}`}
-                      onOpen={(anchor) => setEditing({ prompt, field: column.key, anchor })}
+                      onOpen={() => setEditing({ prompt, field: column.key })}
                     />
                   </div>
                 ))}
@@ -1054,7 +1022,9 @@ export function PromptDetailDialog({
   useEffect(() => {
     if (!prompt) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Escape') return;
+      if (document.querySelector('[data-attachment-lightbox]')) return;
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1074,16 +1044,18 @@ export function PromptDetailDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/40 p-3 sm:p-6"
+      className="fixed inset-0 z-[80] overflow-y-auto bg-black/40 p-3 sm:p-6"
       onClick={onClose}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={tr('提示词详情')}
-        className="mt-4 w-[min(920px,calc(100vw-24px))] rounded-xl border border-line bg-surface shadow-pop"
-        onClick={stop}
-      >
+      <div className="flex min-h-full items-center justify-center">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr('提示词详情')}
+          data-prompt-detail-dialog=""
+          className="w-[min(920px,calc(100vw-24px))] rounded-xl border border-line bg-surface shadow-pop"
+          onClick={stop}
+        >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -1157,6 +1129,7 @@ export function PromptDetailDialog({
             <Meta label={tr('排序')} value={String(prompt.sort_order)} mono />
           </div>
         </div>
+        </div>
       </div>
     </div>,
     document.body,
@@ -1164,6 +1137,7 @@ export function PromptDetailDialog({
 }
 
 function RichView({ value, empty, className }: { value: string | null; empty: string; className?: string }) {
+  const { containerProps, overlay } = useAttachmentPreview();
   if (isRichEmpty(value)) {
     return (
       <div
@@ -1177,24 +1151,17 @@ function RichView({ value, empty, className }: { value: string | null; empty: st
     );
   }
   return (
-    <div
-      className={cn(
-        'rt-view overflow-auto rounded-md border border-line-soft bg-panel px-4 py-3 text-[12.5px] text-ink-1',
-        className,
-      )}
-      onClick={(event) => {
-        const chip = (event.target as HTMLElement).closest('[data-attachment]');
-        if (!chip) return;
-        event.preventDefault();
-        void downloadAttachment(
-          Number(chip.getAttribute('data-file') ?? 0),
-          chip.getAttribute('data-name') ?? tr('附件'),
-        ).catch((cause) => {
-          toast.error(cause instanceof Error ? cause.message : tr('附件下载失败'));
-        });
-      }}
-      dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(value)) }}
-    />
+    <>
+      <div
+        className={cn(
+          'rt-view overflow-auto rounded-md border border-line-soft bg-panel px-4 py-3 text-[12.5px] text-ink-1',
+          className,
+        )}
+        {...containerProps}
+        dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(value)) }}
+      />
+      {overlay}
+    </>
   );
 }
 

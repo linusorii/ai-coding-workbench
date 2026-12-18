@@ -39,6 +39,7 @@ import type { ProjectNotebook } from '@/cloud/types';
 import { useAuth } from '@/cloud/auth';
 import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/autosave';
 import { normalizeRich, toEditorHtml } from '@/lib/richtext';
+import { isAttachmentPreviewActive } from '@/components/editor/attachmentPreviewState';
 import { cn } from '@/lib/utils';
 import { usePhrase, tr } from '@/lib/i18n';
 
@@ -461,6 +462,7 @@ export function NotebooksBar({
         <NotebookEditor
           key={openNotebook.id}
           notebook={openNotebook}
+          projectId={projectId}
           onClose={() => setOpenId(null)}
           onSaved={async (updated) => {
             const saved = await updateNotebookContent(updated.id, updated.content);
@@ -511,6 +513,8 @@ interface ResizeSession {
 
 interface NotebookEditorProps {
   notebook: ProjectNotebook;
+  /** 所属项目；null = 全局记事本（附件存 dataDir/global/files） */
+  projectId: number | null;
   onClose: () => void;
   /** 落库并同步缓存；抛错时编辑器停在「保存失败」 */
   onSaved: (notebook: ProjectNotebook) => Promise<void>;
@@ -521,7 +525,7 @@ interface NotebookEditorProps {
 }
 
 /** 单个记事本的编辑弹窗：自动保存节拍与单元格弹窗一致（防抖 900ms / 心跳 10s / 关闭 flush）。 */
-function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: NotebookEditorProps) {
+function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onResized }: NotebookEditorProps) {
   /** 最新 props 走 ref：关闭流程 / 定时器 / 指针事件里读到的始终是当前值 */
   const notebookRef = useRef(notebook);
   notebookRef.current = notebook;
@@ -676,7 +680,8 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
       session.width = clamp(session.startWidth + dx * 2, PANEL_MIN_WIDTH, viewportMaxWidth());
     }
     if (session.edge === 's' || session.edge === 'se') {
-      session.height = clamp(session.startHeight + dy, PANEL_MIN_HEIGHT, viewportMaxHeight());
+      // 弹窗垂直居中：高度按中心对称变化，下边缘 1:1 跟随指针
+      session.height = clamp(session.startHeight + dy * 2, PANEL_MIN_HEIGHT, viewportMaxHeight());
     }
     setResizing((current) => {
       const nextWidth = session.edge !== 's' ? session.width : undefined;
@@ -820,6 +825,8 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || saveStateRef.current === 'saving') return;
+      // 原图预览弹窗在最上层：Esc 先关闭预览，不连带关闭记事本
+      if (document.querySelector('[data-attachment-lightbox]')) return;
       event.preventDefault();
       void closeRef.current();
     };
@@ -840,6 +847,8 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
       if (!target) return;
       if (panelRef.current?.contains(target)) return;
       if (target.closest('[data-notebooks-bar]')) return;
+      // 原图预览弹窗打开（或刚被遮罩 pointerdown 关闭）时，不关闭记事本
+      if (isAttachmentPreviewActive()) return;
       void closeRef.current();
     };
     document.addEventListener('mousedown', onDown);
@@ -934,6 +943,8 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
         >
           <RichTextEditor
             ref={editorRef}
+            notebookId={notebook.id}
+            projectId={projectId}
             initialHtml={toEditorHtml(draft)}
             placeholder={tr('记录账号、地址、部署信息等重要内容，自动保存')}
             minHeight={260}
@@ -973,11 +984,11 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
     );
   }
 
-  // 未最大化：页面水平居中、距顶 32px；宽高优先用后端记忆值，并受当前视口约束
+  // 未最大化：页面上下左右居中；宽高优先用后端记忆值，并受当前视口约束
   const panelStyle: CSSProperties = {
-    top: PANEL_TOP,
+    top: '50%',
     left: '50%',
-    transform: 'translateX(-50%)',
+    transform: 'translate(-50%, -50%)',
     width:
       resizing?.width !== undefined
         ? resizing.width
