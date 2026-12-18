@@ -141,7 +141,7 @@ export default function ProjectDetail() {
         <button
           type="button"
           onClick={() => navigate('/projects')}
-          className="mt-4 h-9 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white hover:opacity-90"
+          className="mt-4 h-9 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover"
         >
           返回项目列表
         </button>
@@ -161,9 +161,10 @@ export default function ProjectDetail() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            data-action="add-prompt"
             onClick={() => void add()}
             disabled={adding}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
             {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />}
             新增提示词
@@ -178,7 +179,7 @@ export default function ProjectDetail() {
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="搜索编号、模块、内容、工具或模型"
-            className="h-9 w-full rounded-md border border-line bg-surface pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
           />
         </div>
         <div className="text-[11.5px] text-ink-3">
@@ -200,7 +201,7 @@ export default function ProjectDetail() {
         </div>
       ) : rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line-strong bg-surface px-6 py-16 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-soft text-brand">
+          <span className="grid h-12 w-12 place-items-center rounded-xl bg-surface-2 text-ink-2">
             <FileText size={20} />
           </span>
           <div className="text-[14px] font-medium text-ink-1">这个项目还没有提示词</div>
@@ -211,7 +212,7 @@ export default function ProjectDetail() {
             type="button"
             onClick={() => void add()}
             disabled={adding}
-            className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+            className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
             {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />} 新增第一条提示词
           </button>

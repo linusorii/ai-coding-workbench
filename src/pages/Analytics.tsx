@@ -129,14 +129,14 @@ export default function Analytics() {
           type="button"
           whileTap={{ scale: 0.97 }}
           onClick={() => toast.success('Insight draft created — check Reports')}
-          className="flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-[13px] font-medium text-white shadow-card transition-colors duration-150 hover:bg-brand-strong"
+          className="flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-[13px] font-medium text-on-primary shadow-card transition-colors duration-150 hover:bg-primary-hover"
         >
           <Sparkles size={14} /> New insight
         </motion.button>
       </motion.div>
 
       {/* sticky filter bar */}
-      <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-line bg-surface/80 px-4 py-2.5 backdrop-blur-md lg:-mx-6 lg:px-6">
+      <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-line bg-surface px-4 py-2.5 lg:-mx-6 lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
           {METRICS.map((m, i) => {
             const active = activeMetrics.includes(m.id);

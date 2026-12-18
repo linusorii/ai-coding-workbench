@@ -59,10 +59,7 @@ export default class ErrorBoundary extends Component<Props, State> {
     return (
       <div className="flex min-h-[420px] items-center justify-center px-4 py-10">
         <div className="v-card flex w-full max-w-[520px] flex-col items-center gap-4 px-6 py-10 text-center">
-          <span
-            className="grid h-14 w-14 place-items-center rounded-lg text-danger"
-            style={{ backgroundColor: 'color-mix(in srgb, var(--danger) 12%, transparent)' }}
-          >
+          <span className="grid h-14 w-14 place-items-center rounded-lg bg-danger-soft text-danger">
             <AlertTriangle size={24} />
           </span>
 
@@ -91,14 +88,14 @@ export default class ErrorBoundary extends Component<Props, State> {
                 }
                 this.reset();
               }}
-              className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-1 transition-colors duration-150 hover:border-line-strong hover:bg-surface-2"
+              className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-1 transition-colors duration-150 hover:bg-hover"
             >
               <RotateCcw size={14} className="text-ink-3" />
               {chunkFailed ? '重新加载页面' : '重试'}
             </button>
             <a
               href="/"
-              className="flex h-9 items-center rounded-md bg-brand px-3 text-[13px] font-medium text-white transition-opacity duration-150 hover:opacity-90"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover"
             >
               回到我的项目
             </a>

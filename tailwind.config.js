@@ -11,18 +11,23 @@ module.exports = {
         ring: "var(--accent)",
         background: "var(--bg)",
         foreground: "var(--text-1)",
+        /* 主操作 = 墨色（openfilm 体系：浅色近黑 / 深色近白） */
         primary: {
-          DEFAULT: "var(--accent)",
-          foreground: "#FFFFFF",
+          DEFAULT: "var(--primary)",
+          foreground: "var(--on-primary)",
         },
+        "primary-hover": "var(--primary-hover)",
+        "on-primary": "var(--on-primary)",
         secondary: {
           DEFAULT: "var(--surface-2)",
           foreground: "var(--text-1)",
         },
         destructive: {
           DEFAULT: "var(--danger)",
-          foreground: "#FFFFFF",
+          foreground: "var(--on-danger)",
         },
+        "on-danger": "var(--on-danger)",
+        "on-accent": "var(--on-accent)",
         muted: {
           DEFAULT: "var(--surface-2)",
           foreground: "var(--text-2)",
@@ -39,8 +44,13 @@ module.exports = {
           DEFAULT: "var(--surface)",
           foreground: "var(--text-1)",
         },
-        /* Vantage design tokens */
+        /* PromptDesk · openfilm 语义令牌 */
         canvas: "var(--bg)",
+        panel: "var(--surface-panel)",
+        selected: "var(--bg-selected)",
+        hover: "var(--bg-hover)",
+        pressed: "var(--bg-pressed)",
+        field: "var(--surface-2)",
         surface: {
           DEFAULT: "var(--surface)",
           2: "var(--surface-2)",
@@ -49,6 +59,7 @@ module.exports = {
         line: {
           DEFAULT: "var(--border)",
           strong: "var(--border-strong)",
+          soft: "var(--border-soft)",
         },
         ink: {
           DEFAULT: "var(--text-1)",
@@ -63,18 +74,23 @@ module.exports = {
           soft: "var(--accent-soft)",
           bg: "var(--accent-soft)",
           2: "var(--accent-2)",
+          on: "var(--on-accent)",
         },
         success: "var(--success)",
+        "success-soft": "var(--success-soft)",
         warning: "var(--warning)",
+        "warning-soft": "var(--warning-soft)",
         danger: "var(--danger)",
+        "danger-soft": "var(--danger-soft)",
         info: "var(--info)",
+        "info-soft": "var(--info-soft)",
         chart: {
-          1: "#6366F1",
-          2: "#22D3EE",
-          3: "#A78BFA",
-          4: "#34D399",
-          5: "#FBBF24",
-          6: "#FB7185",
+          1: "var(--chart-1)",
+          2: "var(--chart-2)",
+          3: "var(--chart-3)",
+          4: "var(--chart-4)",
+          5: "var(--chart-5)",
+          6: "var(--chart-6)",
         },
       },
       fontFamily: {

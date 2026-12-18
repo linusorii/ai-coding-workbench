@@ -63,7 +63,7 @@ export default function Login() {
       }
     >
       {restoreError ? (
-        <div className="mb-4 rounded-md border border-warning/30 bg-warning/[0.07] px-3 py-2 text-[12px] leading-5 text-ink-2">
+        <div className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-[12px] leading-5 text-ink-2">
           上次登录状态恢复超时（网络较慢），已按未登录处理。重新登录即可，账号数据不受影响。
         </div>
       ) : null}
@@ -72,7 +72,7 @@ export default function Login() {
         <label className="block">
           <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">邮箱</span>
           <input
-            className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -89,7 +89,7 @@ export default function Login() {
           <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">密码</span>
           <span className="relative block">
             <input
-              className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 pr-10 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+              className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 pr-10 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               placeholder="至少 8 位"
@@ -113,7 +113,7 @@ export default function Login() {
         {error ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-danger/25 bg-danger/[0.06] px-3 py-2 text-[12.5px] leading-5 text-danger"
+            className="flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-[12.5px] leading-5 text-danger"
           >
             <AlertCircle size={14} className="mt-0.5 shrink-0" />
             <span>{error}</span>
@@ -123,7 +123,7 @@ export default function Login() {
         <button
           type="submit"
           disabled={pending}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-brand text-[13.5px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-[13.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending ? <Loader2 size={15} className="animate-spin" /> : null}
           {pending ? '登录中…' : '登录'}

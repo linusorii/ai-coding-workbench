@@ -1,16 +1,18 @@
 # PromptDesk · 提示词管理台
 
-多租户 SaaS：把日常与 AI 协作时反复打磨的提示词，按项目沉淀下来。
-一个账号 = 一个租户，可创建多个项目；项目之间、租户之间由数据库行级安全（RLS）隔离。
+把日常与 AI 协作时反复打磨的提示词，按项目沉淀下来的本地客户端（无 Electron：本地 Node 宿主 + 浏览器页面）。
+客户端数据只保存在本机 `~/.promptdesk`，双击 `一键启动.bat` 即用；同一份代码也可切回云端多租户 SaaS 模式
+（`src/local-mode.ts` 的 `LOCAL_MODE = false`，项目之间、租户之间由 RLS 隔离）。
 
 ## 功能结构
 
 | 区域 | 路径 | 说明 |
 |---|---|---|
-| 登录 / 注册 | `/login`、`/register` | 邮箱验证码 + 密码。注册即建立租户档案 |
 | 我的项目 | `/projects` | 项目列表：新建、编辑、删除、搜索、提示词计数 |
 | 项目详情 | `/projects/:id` | 提示词表格（卡片行，4px 间距）；双击单元格直接编辑 |
-| 平台总后台 | `/admin` | 运营概览 / 租户管理 / 项目总览 / 提示词总览 / 操作审计 |
+| 数据与备份 | `/data` | 本地客户端：客户端信息、数据概览、导出/立即备份、按天快照恢复、从备份文件/云端导入、关闭服务 |
+| 登录 / 注册 | `/login`、`/register` | 仅云端模式（`LOCAL_MODE = false`）：邮箱验证码 + 密码，注册即建立租户档案 |
+| 平台总后台 | `/admin` | 仅云端模式：运营概览 / 租户管理 / 项目总览 / 提示词总览 / 操作审计；本地模式下重定向到 `/data` |
 | 演示看板 | `/demo/*` | 原项目保留的 mock 数据页面，与真实业务分开 |
 
 提示词表列：`#`、`编号`、`状态`、`模块`、`提示词内容`、`提炼总结`、`使用工具`、`使用模型`、`操作`。
@@ -42,9 +44,17 @@
 
 ## 技术栈与数据层
 
-- React 19 + TypeScript + Vite 7 + Tailwind 3（工作台设计令牌沿用原项目）
-- 云服务：WorkBuddy Cloud Service（托管 PostgreSQL + Auth），前端直连数据面
-- 客户端：`@tencent-ai/workbuddy-cloud-sdk`，配置集中在 `src/cloud/config.ts`
+- React 19 + TypeScript + Vite 7 + Tailwind 3
+- **色彩体系**：用户端设计令牌取自 OpenFilm 的色彩风格体系（`src/index.css` 的 `:root` / `.dark`）——
+  三级表面（地面 `#ededed`/`#141414` → 侧栏 panel `#f8f8f8`/`#191919` → 内容/弹窗 raised `#ffffff`/`#202020`）、
+  主操作 = 墨色（`#1c1c1c` / `#ebebed`）、强调色只有一支青绿（`#006b73` / `#00bec8`，仅用于选中/当前/聚焦）、
+  成功/警告/危险沿用 ok/warn/err；半透明字段/悬停/按下与语义浅底都在令牌层用 `color-mix` 生成
+  （Tailwind 3 对 `var()` 颜色加 `/xx` 不生效，组件里禁止写 `bg-xxx/xx`）
+- 本地客户端：`server/local-server.mjs`（无 Electron 的 Node 宿主，静态页 + `/api/*` + `/host/invoke` 同源）、
+  `server/local-api.mjs`（JSON 文件 + 原子写 + 快照）、`server/host-api.mjs`（原生能力通道）、
+  `public/native-web.js` + `src/lib/native.ts`（预加载桥 `window.promptdeskNative`）
+- 云服务（仅云端模式）：WorkBuddy Cloud Service（托管 PostgreSQL + Auth），前端直连数据面；
+  客户端 `@tencent-ai/workbuddy-cloud-sdk`，配置集中在 `src/cloud/config.ts`
 
 ### 表结构（`public`）
 
@@ -65,15 +75,29 @@
 - 注册：邮箱验证码 → 设置密码（平台身份服务要求先验证邮箱归属，无纯用户名注册）
 - 租户被停用：登录被拒；已登录会话刷新后进入「账号已停用」拦截页；数据库写策略同时拒绝
 
-## 本地运行
+## 本地运行（客户端）
 
 ```bash
 npm install
-npm run dev     # http://localhost:42433
+npm run dev     # http://localhost:42433（Vite 代理 /api 与 /host 到 42435 的本地数据服务）
 ```
 
-`一键启动.bat` 会挑一个满足 Vite 7 要求的 Node（≥20.19 / ≥22.12），缺 `dist/` 时自动构建，
-然后启动本地服务，并同时打开「工作台」与「管理系统」两个入口。
+日常使用直接双击 **`一键启动.bat`**：
+
+1. 自动挑一个满足 Vite 7 要求的 Node（≥20.19 / ≥22.12）；
+2. 缺依赖时 `npm install`；`dist/` 缺失或比源码旧时自动 `tsc -b && vite build`（`scripts/ensure-dist.mjs`）；
+3. 启动客户端宿主 `server/local-server.mjs`（127.0.0.1:42433，占用时顺延），**宿主自己打开默认浏览器**并把入口地址
+   `/?key=<一次性密钥>` 换成本机会话 Cookie（`HttpOnly; SameSite=Strict`）后 302 去掉 key；
+4. 已有健康实例时只打开新入口并退出（单实例）；`runtime.json` 记录在 `~/.promptdesk`。
+
+- **数据目录**：`~/.promptdesk/data/db.json`（`PD_HOME` / `PD_DATA_DIR` 可覆盖）；首次使用默认目录时会把仓库遗留的
+  `data/db.json` 与 `data/backups/*.json` **复制**过去（源文件保留）。按天快照在 `~/.promptdesk/data/backups/`，保留 14 份。
+- **备份 / 恢复**：在客户端侧栏「本机 → 数据与备份」（`/data`）完成——导出备份（原生保存对话框）、立即备份、
+  按天快照恢复（恢复前自动另存 `db.before-restore-*.json`）、从备份文件导入（覆盖前另存 `db.before-import-*.json`）、
+  在资源管理器中显示数据文件、关闭本地服务。离线恢复仍可用 `npm run restore-backup -- --list / --file <快照名>`。
+- **安全边界**：宿主只监听回环地址；`/api/*`、`/host/invoke` 需会话 Cookie 或 `x-pd-key` 头（脚本 / 工具用）；
+  未授权访问页面得到 401 说明页；带跨源 `Origin` 或 `Sec-Fetch-Site: cross-site` 的请求一律 403；不再下发通配 CORS。
+- **测试用环境变量**：`PD_NO_BROWSER=1`（不自动开浏览器）、`PD_HOME`（独立客户端目录）、`PD_DATA_DIR`、`PD_DIST_DIR`、`PORT`。
 
 ## 平台管理员
 
@@ -96,6 +120,12 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-18 色彩体系（openfilm 风格）与本地客户端**：
+  - `node docs/tools/verify-client.mjs` 19 项全部通过（数据目录与迁移、runtime 契约、401/Cookie/Origin 校验、无通配 CORS、宿主桥 export/pick/confirm/quit、快照与恢复含安全副本、单实例、端口顺延、未构建保护）；
+  - `node docs/tools/verify-theme-client.mjs` 45 项全部通过（明/暗令牌值、三级表面、主按钮墨色、导航青绿强调条、表格/弹窗层级、对比度 浅色主文 17.04 / 弱文 5.74、深色主文 14.30 / 弱文 4.88、旧靛蓝/紫色残留 0、`vantage-accent` 不再覆盖 `--accent`、`/data` 页与 `/admin` 重定向、控制台 0 错误），截图 `docs/验收/色彩-*.png`；
+  - `node docs/tools/verify-project-detail.mjs`（走 `PD_VERIFY_PREFIX=回归-`）52 项全部通过（深色背景断言更新为新令牌，`/admin` 断言改为重定向到 `/data`）；
+  - 一键启动实测：Node 检查 → 过期构建自动重建 → 启动宿主（42433）→ 旧数据复制到 `C:\Users\PC\.promptdesk\data`（14 项目 / 17 提示词 / 9 记事本 / 3 分组，源文件保留）→ `client:quit` 后 runtime 清除、端口释放；
+  - 详见 `docs/验收/2026-12-18-色彩体系与客户端-验收文档.md` 与 `docs/验收/验收结果-2026-12-18-*.json`。
 - 2026-12-18 项目详情与框架优化：`node docs/tools/verify-project-detail.mjs` 52 项断言全部通过（标题关闭保存、弹窗拖拽与后端持久化、新增默认内容弹窗、模块弹窗 293px 与两行输入、列宽、状态列、左右卡片框架与唯一收起按钮、顶部提示条），控制台 0 错误；详见 `docs/验收/2026-12-18-项目详情与框架优化-验收文档.md`。
 - 注册（真实邮箱验证码）、登录、会话刷新恢复：通过
 - 项目创建 / 打开 / 提示词新增：通过
@@ -116,9 +146,10 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 已知边界
 
-- 平台管理员没有 UI 授权入口，只能按上面的 SQL 维护（见 `docs/系统开发负债记录.md` D-20）
+- 平台管理员没有 UI 授权入口，只能按上面的 SQL 维护（见 `docs/系统开发负债记录.md` D-20）；该后台只在云端模式存在
 - 演示看板仍使用 mock 数据（按需求保留），不要把其中的数字当真实指标
-- 前端未引入自动化测试框架；本轮验收使用 CDP 无头脚本，脚本未入库（D-24）
+- 本地客户端没有 Electron 壳 / 安装包 / 自动更新器：交付形态是 `一键启动.bat` + 默认浏览器页面（与 OpenFilm Web 客户端一致）
+- 验收脚本入库存于 `docs/tools/`（`verify-client.mjs`、`verify-theme-client.mjs`、`verify-project-detail.mjs`），仍未引入单元测试框架
 
 ## 我的项目（卡片看板）
 
@@ -152,8 +183,8 @@ npm run build && node scripts/serve.mjs
 **懒加载失败的兜底**：`main.tsx` 监听 `vite:preloadError`，失败时自动整页重载一次（30 秒节流，避免产物真缺失时死循环）；
 `ErrorBoundary` 区分「分块加载失败」与「渲染报错」，前者主按钮是「重新加载页面」——对已失败的 `React.lazy` 按「重试」是无效的。
 
-**数据只有一份**：本地开发与线上连的是**同一个云数据库**（`src/cloud/config.ts` 的 endpoint 就是线上域名），
-不存在「本地库」与「云库」两套数据，本地建的项目刷新线上即见。
+**数据源按模式分开**：本地客户端模式（`LOCAL_MODE = true`）数据在 `~/.promptdesk/data/db.json`，不连云数据库；
+云端模式（`LOCAL_MODE = false`）本地开发与线上连的是同一个云数据库（`src/cloud/config.ts` 的 endpoint 就是线上域名）。
 
 ## 项目详情页
 
@@ -177,39 +208,39 @@ npm run build && node scripts/serve.mjs
 export const LOCAL_MODE = true;   // true = 本机单机；false = 云端多租户 SaaS
 ```
 
-### 本地单机版（当前默认）
+### 本地客户端（当前默认）
 
-**数据存在本机 `data/db.json`，不依赖云服务、不依赖账号。**
+**数据只存在本机客户端目录 `~/.promptdesk`，不依赖云服务、不依赖账号。**
 
 ```
-双击 一键启动.bat        # 首次会构建，之后直接启动
-→ 工作台    http://127.0.0.1:42433/
-→ 管理系统  http://127.0.0.1:42433/admin
+双击 一键启动.bat        # 首次自动安装依赖并构建；之后检查源码是否变更后启动
+→ 宿主自动打开浏览器 http://127.0.0.1:42433/  （入口带一次性 key，换 Cookie 后 302 去掉）
+→ 侧栏「本机 → 数据与备份」(/data)：备份 / 恢复 / 导入 / 客户端信息 / 关闭服务
 ```
 
-一个进程同时提供界面与数据（`server/local-server.mjs`）：
+一个进程（`server/local-server.mjs`）同时提供界面、数据与原生能力：
 
 | 部分 | 位置 | 说明 |
 |---|---|---|
-| 界面 | `dist/`（`npm run build` 产物） | 静态文件 + SPA fallback |
+| 界面 | `dist/`（`npm run build` 产物） | 静态文件 + SPA fallback；预加载 `native-web.js` 暴露 `window.promptdeskNative` |
 | 数据 API | `server/local-api.mjs` | `/api/*`，JSON 文件存储 + 原子写 |
-| 数据文件 | `data/db.json` | 直接复制即完成备份 |
-| 每日快照 | `data/backups/db-YYYY-MM-DD.json` | 每天首次写入时自动生成，保留最近 14 份 |
+| 原生能力 | `server/host-api.mjs` → `/host/invoke` | `client:hello / reveal / export-backup / pick-backup / confirm-import / quit` |
+| 数据文件 | `~/.promptdesk/data/db.json` | 首次启动从仓库 `data/db.json` 复制（源文件保留） |
+| 每日快照 | `~/.promptdesk/data/backups/db-YYYY-MM-DD.json` | 每天首次写入时自动生成，保留最近 14 份 |
+| 运行登记 | `~/.promptdesk/runtime.json` | pid / port / origin / key（单实例探测 + 启动器复用入口） |
 
-**身份**：`src/local-mode.ts` 的 `LOCAL_MODE = true` 时没有登录——会话固定为本机用户，
-侧边栏不再显示后台入口与退出登录，改为「导出数据备份 / 从云端导入数据」。
+**身份**：`LOCAL_MODE = true` 时没有登录——会话固定为本机用户，侧栏头像菜单提供「数据与备份 / 导出数据备份」。
 
-**备份与恢复**：服务每天首次写入数据时自动生成一份按天快照（保留 14 份）。
-查看/恢复：`npm run restore-backup -- --list`、`npm run restore-backup -- --file db-2026-10-31.json`
-（恢复前会把当前数据另存为 `db.before-restore-<时间戳>.json`，恢复后需重启服务）。
+**备份与恢复**：优先在客户端 `/data` 页操作（无需重启）：按天快照恢复、从备份文件导入、导出到自选路径；
+覆盖前会自动留安全副本。离线恢复：`npm run restore-backup -- --list`、`npm run restore-backup -- --file db-2026-12-18.json`
+（恢复前会把当前数据另存为 `db.before-restore-<时间戳>.json`，恢复后需重启客户端）。
 
-**迁移旧数据**：进入 `/import`（侧边栏头像菜单 →「从云端导入数据」），用原来的云端账号登录一次，
-把项目、提示词、分组、附件整包读入本机。导入是覆盖式的，页面会先警告。
+**迁移旧数据**：`/data` →「从云端导入旧数据」（`/import`），用原来的云端账号登录一次，把项目、提示词、分组、附件整包读入本机。导入是覆盖式的，页面会先警告并留安全副本。
 
-**开发**：`npm run dev` 会同时起数据服务（42435）与 Vite（42433，已把 `/api` 代理过去）。
+**开发**：`npm run dev` 同时起数据服务（42435）与 Vite（42433，已把 `/api` 与 `/host` 代理过去）；与客户端共用同一套契约。
 
 ### 云端 SaaS 版
 
 把 `LOCAL_MODE` 改成 `false` 后重新 `npm run build` 即可——云端实现（`src/cloud/data.cloud.ts`、
-`data.types.ts`）一直随仓库维护，不需要还原任何文件。发布与商业化前置条件见
+`data.types.ts`）一直随仓库维护，不需要还原任何文件；`/admin` 恢复为平台总后台。发布与商业化前置条件见
 `docs/双模式说明.md`（其中「建表 `project_notebooks`」与「应用归属账号」是当前两个硬阻塞）。

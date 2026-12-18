@@ -1,12 +1,17 @@
 @echo off
 REM ============================================================
-REM  PromptDesk - one-click launcher (local single-machine edition)
+REM  PromptDesk - local client launcher (no Electron)
 REM
-REM  Starts the local server on http://127.0.0.1:42433 and opens
-REM  BOTH entries:
-REM     tenant workspace : http://127.0.0.1:42433/
-REM     admin console    : http://127.0.0.1:42433/admin
-REM  Data file: data\db.json  (just copy it to back up)
+REM  Flow:
+REM    1. locate Node.js (PATH, WorkBuddy binaries, Program Files)
+REM    2. ensure node_modules
+REM    3. ensure dist is fresh (scripts\ensure-dist.mjs)
+REM    4. start client host (server\local-server.mjs)
+REM       - the host opens the browser itself, reuses a running
+REM         instance (single instance) and serves page + API +
+REM         native bridge on 127.0.0.1:42433 (or next free port)
+REM       - first run copies legacy data\db.json to the client
+REM         data folder %USERPROFILE%\.promptdesk\data (source kept)
 REM
 REM  NOTE: keep this file ASCII-only. cmd.exe parses .bat files
 REM  with the system code page (GBK on zh-CN); UTF-8 Chinese
@@ -14,32 +19,13 @@ REM  comments break parsing and the window closes instantly.
 REM  Only the FILE NAME is Chinese - that is a Unicode path, not
 REM  file content, so it is safe.
 REM ============================================================
-setlocal EnableExtensions EnableDelayedExpansion
+setlocal EnableExtensions
 cd /d "%~dp0"
 
 set "PORT=42433"
 set "NODE_EXE="
 
-REM --- the entry points this product exposes; add new ones here only ---
-set "BASE=http://127.0.0.1:%PORT%"
-set "ENTRY_TENANT=%BASE%/"
-set "ENTRY_ADMIN=%BASE%/admin"
-
-echo [1/4] Checking dependencies...
-if not exist "node_modules\vite\bin\vite.js" (
-    echo       node_modules missing, running npm install...
-    call npm install --no-audit --no-fund
-    if errorlevel 1 (
-        echo.
-        echo       FAILED: dependency install error.
-        pause
-        exit /b 1
-    )
-) else (
-    echo       OK.
-)
-
-echo [2/4] Checking Node.js...
+echo [1/4] Checking Node.js...
 call :probe node
 if not errorlevel 1 set "NODE_EXE=node"
 
@@ -73,56 +59,42 @@ if not defined NODE_EXE (
 for %%D in ("%NODE_EXE%") do set "PATH=%%~dpD;%PATH%"
 for /f "delims=" %%V in ('"%NODE_EXE%" -v') do echo       OK, Node %%V
 
-echo [3/4] Checking port %PORT%...
-set "PORT_BUSY="
-for /f "tokens=*" %%L in ('netstat -ano ^| findstr /r /c:"TCP.*:%PORT% .*LISTENING"') do set "PORT_BUSY=1"
-if defined PORT_BUSY (
-    echo       Port %PORT% is already listening - opening both entries.
-    echo       ^(If that listener is not this app, close it and run again.^)
-    call :open_entries now
-    exit /b 0
-)
-echo       OK.
-
-if not exist "dist\index.html" (
-    echo [build] First run, bundling front-end...
-    call npm run build
+echo [2/4] Checking dependencies...
+if not exist "node_modules\vite\bin\vite.js" (
+    echo       node_modules missing, running npm install...
+    call npm install --no-audit --no-fund
     if errorlevel 1 (
         echo.
-        echo       FAILED: build error, see messages above.
+        echo       FAILED: dependency install error.
         pause
         exit /b 1
     )
+) else (
+    echo       OK.
 )
 
-echo [4/4] Starting %BASE% ...
+echo [3/4] Checking front-end build...
+"%NODE_EXE%" "scripts\ensure-dist.mjs"
+if errorlevel 1 (
+    echo.
+    echo       FAILED: front-end build error, see messages above.
+    pause
+    exit /b 1
+)
+
+echo [4/4] Starting PromptDesk client on http://127.0.0.1:%PORT% ...
 echo.
-call :open_entries wait
+echo       The default browser opens automatically.
+echo       Keep this window open while using the client; close it or press Ctrl+C to stop.
+echo.
 "%NODE_EXE%" "server\local-server.mjs"
-
+set "EXIT_CODE=%errorlevel%"
 echo.
-echo Server stopped. Data file: data\db.json
-pause
-goto :eof
-
-REM ------------------------------------------------------------
-REM  %1 = now  : the port already listens, open both entries at once
-REM  %1 = wait : the server is about to start, so let a hidden
-REM              helper poll the port and open both entries the
-REM              moment it accepts connections (no fixed sleep,
-REM              no "connection refused" tab)
-REM ------------------------------------------------------------
-:open_entries
-if /i "%~1"=="now" goto :open_now
-REM The helper reads PORT / ENTRY_TENANT / ENTRY_ADMIN from this process
-REM environment (set above), waits for the port, then opens both entries.
-start "" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0scripts\open-entries.ps1"
-exit /b 0
-
-:open_now
-start "" "%ENTRY_TENANT%"
-start "" "%ENTRY_ADMIN%"
-exit /b 0
+if not "%EXIT_CODE%"=="0" (
+    echo Client host exited with code %EXIT_CODE%. See messages above.
+    pause
+)
+exit /b %EXIT_CODE%
 
 REM --- %1 = node path; errorlevel 0 when it satisfies Vite's requirement ---
 :probe

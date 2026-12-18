@@ -100,7 +100,7 @@ export default function Overview() {
                   onClick={() => setRange(r)}
                   className={cn(
                     'flex w-full items-center rounded-sm px-2.5 py-1.5 text-left text-[13px] transition-colors duration-100',
-                    r === range ? 'bg-brand-soft font-medium text-brand' : 'text-ink-2 hover:bg-surface-2 hover:text-ink-1',
+                    r === range ? 'bg-selected font-medium text-brand' : 'text-ink-2 hover:bg-hover hover:text-ink-1',
                   )}
                 >
                   {r}

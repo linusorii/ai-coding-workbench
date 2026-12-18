@@ -18,7 +18,7 @@ export default function NotFound() {
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
         className="v-card flex w-full max-w-[560px] flex-col items-center gap-5 px-6 py-12 text-center"
       >
-        <span className="grid h-14 w-14 place-items-center rounded-lg bg-brand-soft text-brand">
+        <span className="grid h-14 w-14 place-items-center rounded-lg bg-surface-2 text-ink-2">
           <Compass size={24} />
         </span>
 
@@ -44,14 +44,14 @@ export default function NotFound() {
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Link
             to="/"
-            className="flex h-9 items-center rounded-md bg-brand px-3.5 text-[13px] font-medium text-white transition-opacity duration-150 hover:opacity-90"
+            className="flex h-9 items-center rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover"
           >
             回到我的项目
           </Link>
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-1 transition-colors duration-150 hover:border-line-strong hover:bg-surface-2"
+            className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-1 transition-colors duration-150 hover:bg-hover"
           >
             <ArrowLeft size={14} className="text-ink-3" />
             返回上一页

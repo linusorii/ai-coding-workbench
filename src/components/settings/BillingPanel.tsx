@@ -9,7 +9,7 @@ const GRADIENT_STYLE = `
 @property --v-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 @keyframes v-angle-spin { to { --v-angle: 360deg; } }
 .v-plan-border {
-  background: conic-gradient(from var(--v-angle), #6366F1, #8B5CF6, #D946EF, #6366F1);
+  background: conic-gradient(from var(--v-angle), var(--brand-wind-from), var(--brand-wind-to), var(--brand-wind-mid), var(--brand-wind-from));
   animation: v-angle-spin 6s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) { .v-plan-border { animation: none; } }

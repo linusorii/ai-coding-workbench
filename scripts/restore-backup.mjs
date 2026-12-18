@@ -6,17 +6,22 @@
  *   node scripts/restore-backup.mjs --file db-2026-10-31.json
  *
  * 安全措施：
- *   1. 覆盖前先把**当前** data/db.json 另存为 db.before-restore-<时间戳>.json，
+ *   1. 覆盖前先把**当前** db.json 另存为 db.before-restore-<时间戳>.json，
  *      恢复错了还能换回来；
  *   2. 只接受 backups 目录里的文件名，不接受任意路径（防止误传别的文件）；
  *   3. 恢复后提示重启服务 —— 运行中的进程内存里还是旧数据，不重启会写回去。
+ *
+ * 日常更推荐在客户端「数据与备份」页（/data）点「恢复」：由运行中的宿主进程
+ * 在内存里直接切换快照并自动留安全副本，不需要重启。本脚本用于服务停止时的离线恢复。
  */
 import { readdir, copyFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { resolveClientPaths } from '../server/paths.mjs';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const BACKUP_DIR = path.join(DATA_DIR, 'backups');
-const DB_FILE = path.join(DATA_DIR, 'db.json');
+const PATHS = resolveClientPaths();
+const DATA_DIR = PATHS.dataDir;
+const BACKUP_DIR = PATHS.backupsDir;
+const DB_FILE = PATHS.dbFile;
 
 const args = process.argv.slice(2);
 const listOnly = args.includes('--list');
@@ -70,5 +75,5 @@ try {
 }
 
 await copyFile(path.join(BACKUP_DIR, target), DB_FILE);
-console.log(`已恢复：${target} → data/db.json`);
-console.log('\n请重启服务（关闭 一键启动.bat 窗口后重新双击），否则运行中的进程会用手里的旧数据覆盖回去。');
+console.log(`已恢复：${target} → ${DB_FILE}`);
+console.log('\n请先关闭正在运行的 PromptDesk 客户端窗口再重新启动，否则运行中的进程会用手里的旧数据覆盖回去。');

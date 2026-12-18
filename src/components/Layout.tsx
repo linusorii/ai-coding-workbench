@@ -62,7 +62,7 @@ export default function Layout() {
 
   return (
     <LiveProvider>
-      <div className="flex h-[100dvh] gap-3 overflow-hidden bg-canvas p-3">
+      <div data-app-shell className="flex h-[100dvh] gap-3 overflow-hidden bg-canvas p-3">
         <Navbar collapsed={collapsed} mobileOpen={mobileOpen} onMobileClose={closeDrawer} />
 
         <div

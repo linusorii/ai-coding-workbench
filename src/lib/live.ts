@@ -89,12 +89,12 @@ export function randomEvent(at = Date.now()): LiveEvent {
 /* ----------------------------- avatar gradients -------------------------- */
 
 const AVATAR_GRADIENTS = [
-  'linear-gradient(135deg,#6366F1,#8B5CF6)',
-  'linear-gradient(135deg,#22D3EE,#6366F1)',
-  'linear-gradient(135deg,#A78BFA,#D946EF)',
-  'linear-gradient(135deg,#34D399,#22D3EE)',
-  'linear-gradient(135deg,#FBBF24,#FB7185)',
-  'linear-gradient(135deg,#FB7185,#A78BFA)',
+  'linear-gradient(135deg, var(--chart-1), var(--chart-2))',
+  'linear-gradient(135deg, var(--chart-2), var(--chart-6))',
+  'linear-gradient(135deg, var(--chart-3), var(--chart-1))',
+  'linear-gradient(135deg, var(--chart-4), var(--chart-5))',
+  'linear-gradient(135deg, var(--chart-5), var(--chart-6))',
+  'linear-gradient(135deg, var(--chart-6), var(--chart-1))',
 ];
 
 export function avatarGradient(name: string): string {
@@ -139,4 +139,4 @@ export function fmtClock(d: Date): string {
 
 /* ------------------------------ chart palette ---------------------------- */
 
-export const CHART_COLORS = ['#6366F1', '#22D3EE', '#A78BFA', '#34D399', '#FBBF24', '#FB7185'];
+export const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'];

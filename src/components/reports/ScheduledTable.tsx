@@ -12,9 +12,9 @@ import type { ScheduledReport } from './data';
  */
 
 const CADENCE_STYLE: Record<ScheduledReport['cadence'], string> = {
-  Daily: 'bg-brand-soft text-brand',
+  Daily: 'bg-selected text-brand',
   'Weekly Mon': 'bg-surface-2 text-ink-2',
-  'Monthly 1st': 'bg-[rgba(139,92,246,0.12)] text-[#8B5CF6] dark:text-[#A78BFA]',
+  'Monthly 1st': 'bg-brand-soft text-brand',
 };
 
 function AvatarStack({ names }: { names: string[] }) {

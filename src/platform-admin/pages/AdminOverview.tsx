@@ -1,21 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import {
-  ArrowUpRight,
-  Building2,
-  Database,
-  Download,
-  FolderKanban,
-  HardDrive,
-  MessagesSquare,
-  NotebookPen,
-  ShieldOff,
-  UserPlus,
-} from 'lucide-react';
+import { ArrowUpRight, Building2, FolderKanban, MessagesSquare, ShieldOff, UserPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { fetchAdminOverview, listAdminAudit, listTenants } from '@/cloud/data';
-import { LOCAL_MODE } from '@/local-mode';
-import { formatBytes } from '@/cloud/attachments';
 import { formatDateTime } from '@/lib/datetime';
 import { Empty, Loading, PageHead, StatusBadge } from '../ui';
 import { actionLabel } from '../labels';
@@ -27,10 +14,6 @@ import { actionLabel } from '../labels';
  * 它会让运营把假数据当成真的。
  */
 export default function AdminOverview() {
-  return LOCAL_MODE ? <LocalDataOverview /> : <CloudAdminOverview />;
-}
-
-function CloudAdminOverview() {
   const { data, isPending, error } = useQuery({
     queryKey: ['admin', 'overview'],
     queryFn: async () => {
@@ -163,146 +146,6 @@ function Kpi({ icon, label, value }: { icon: ReactNode; label: string; value: Re
       </div>
       <div className="kpi-value mt-1.5">
         {typeof value === 'number' ? value.toLocaleString('zh-CN') : value}
-      </div>
-    </div>
-  );
-}
-
-/**
- * 本地单机版的数据总览。
- *
- * 只显示能从本机数据算出来的事实：项目 / 提示词 / 记事本 / 分组数量、数据文件大小、
- * 最近修改的项目。没有"活跃用户、留存、收入"这类本机算不出的指标 —— 编不出来就不显示。
- */
-function LocalDataOverview() {
-  const { data, isPending, error } = useQuery({
-    queryKey: ['admin', 'local-stats'],
-    queryFn: fetchAdminOverview,
-    staleTime: 5_000,
-    refetchOnWindowFocus: false,
-  });
-
-  if (isPending) return <Loading />;
-  if (error) {
-    return (
-      <div className="card">
-        <div className="text-[13px] text-red-600">
-          概览加载失败：{error instanceof Error ? error.message : '未知错误'}（本地数据服务可能没运行）
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <PageHead
-        title="数据总览"
-        desc="本机 data/db.json 的规模、大小与最近变动。数字由本地服务实时统计，不含云端数据。"
-        extra={
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              void (async () => {
-                const res = await fetch('/api/export');
-                if (!res.ok) return;
-                const blob = await res.blob();
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `promptdesk-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 10_000);
-              })();
-            }}
-          >
-            <Download size={13} /> 导出数据备份
-          </button>
-        }
-      />
-
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Kpi icon={<FolderKanban size={14} />} label="项目" value={data.projects} />
-        <Kpi icon={<MessagesSquare size={14} />} label="提示词" value={data.prompts} />
-        <Kpi icon={<NotebookPen size={14} />} label="记事本" value={data.notebooks ?? 0} />
-        <Kpi icon={<Building2 size={14} />} label="分组" value={data.groups ?? 0} />
-        <Kpi
-          icon={<HardDrive size={14} />}
-          label="数据文件"
-          value={formatBytes(data.sizeBytes ?? 0)}
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-        <div className="card">
-          <div className="card-title">
-            <span>最近修改的项目</span>
-            <Link to="/admin/projects" className="text-[12px] font-normal text-brand hover:underline">
-              全部
-            </Link>
-          </div>
-          {(data.recentProjects ?? []).length === 0 ? (
-            <Empty text="还没有项目" />
-          ) : (
-            <table className="w-full">
-              <thead>
-                <tr>
-                  <th className="th">项目</th>
-                  <th className="th">提示词</th>
-                  <th className="th">最近修改</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data.recentProjects ?? []).map((row) => (
-                  <tr key={row.id}>
-                    <td className="td">
-                      <Link
-                        to={`/projects/${row.id}`}
-                        className="max-w-[240px] truncate font-medium text-ink hover:text-brand"
-                      >
-                        {row.name}
-                      </Link>
-                    </td>
-                    <td className="td font-mono text-[12px]">{row.prompt_count}</td>
-                    <td className="td text-[12px] text-ink-2">{formatDateTime(row.updated_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        <div className="card">
-          <div className="card-title">
-            <span>数据文件</span>
-            <span className="text-[11.5px] font-normal text-ink-3">复制该文件即完成备份</span>
-          </div>
-          <div className="space-y-2.5 text-[12.5px] leading-5">
-            <div className="flex items-start gap-2">
-              <Database size={13} className="mt-0.5 shrink-0 text-ink-3" />
-              <code className="min-w-0 break-all rounded-sm bg-gray-50 px-1.5 py-0.5 font-mono text-[11.5px] text-ink-2">
-                {data.dbFile ?? 'data/db.json'}
-              </code>
-            </div>
-            <div className="flex items-center justify-between text-ink-2">
-              <span className="text-ink-3">文件大小</span>
-              <span className="font-mono">{formatBytes(data.sizeBytes ?? 0)}</span>
-            </div>
-            <div className="flex items-center justify-between text-ink-2">
-              <span className="text-ink-3">附件</span>
-              <span className="font-mono">{data.files ?? 0} 个</span>
-            </div>
-            <div className="flex items-center justify-between text-ink-2">
-              <span className="text-ink-3">数据范围</span>
-              <span>单机 · 仅本机</span>
-            </div>
-            <p className="border-t border-gray-100 pt-2 text-[11.5px] leading-5 text-ink-3">
-              本地版没有租户与操作审计：这两块依赖云端多租户模型，本机不存在对应数据，因此不在此展示。
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   );

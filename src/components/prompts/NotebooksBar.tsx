@@ -175,7 +175,7 @@ export function NotebooksBar({
   }, [openNotebook, onEditorOpenChange]);
 
   return (
-    <div data-notebooks-bar className="rounded-lg border border-line bg-surface">
+    <div data-notebooks-bar className="rounded-xl border border-line bg-surface">
       {/* 标题栏：与项目页分组容器同款 */}
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-ink-2">
@@ -191,18 +191,18 @@ export function NotebooksBar({
           type="button"
           onClick={() => void add()}
           disabled={creating}
-          className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong px-2 text-[11.5px] text-ink-2 transition-colors hover:border-brand hover:text-brand disabled:opacity-60"
+          className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 disabled:opacity-60"
         >
           {creating ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
           {isGlobal ? '新建全局记事本' : '新建项目记事本'}
         </button>
       </div>
 
-      <div className="border-t border-line/70 px-3 py-2">
+      <div className="border-t border-line-soft px-3 py-2">
         {listQuery.isPending ? (
           <div className="py-1 text-[12px] text-ink-3">正在加载记事本…</div>
         ) : listQuery.error ? (
-          <div className="rounded-md border border-danger/25 bg-danger/[0.06] px-2.5 py-2 text-[11.5px] leading-5 text-ink-2">
+          <div className="rounded-md bg-danger-soft px-2.5 py-2 text-[11.5px] leading-5 text-ink-2">
             <span className="inline-flex items-center gap-1.5 font-medium text-danger">
               <TriangleAlert size={13} />
               记事本加载失败
@@ -251,9 +251,9 @@ export function NotebooksBar({
                     if (from !== null) void reorder(from, index + 1);
                   }}
                   className={cn(
-                    'group/nb flex items-center gap-0.5 rounded-md border border-line bg-surface pl-2.5 pr-1 text-[12px] text-ink-1 transition-colors',
-                    dragId === notebook.id ? 'opacity-60' : 'hover:border-brand/60',
-                    openId === notebook.id && 'border-brand bg-brand-soft/40',
+                    'group/nb flex items-center gap-0.5 rounded-md border pl-2.5 pr-1 text-[12px] text-ink-1 transition-colors',
+                    dragId === notebook.id ? 'opacity-60' : 'hover:border-line-strong',
+                    openId === notebook.id ? 'border-brand bg-selected' : 'border-line bg-surface',
                   )}
                 >
                   <button
@@ -271,7 +271,7 @@ export function NotebooksBar({
                       aria-label={`记事本菜单：${notebook.name}`}
                       aria-expanded={menuId === notebook.id}
                       onClick={() => setMenuId(menuId === notebook.id ? null : notebook.id)}
-                      className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+                      className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
                     >
                       <ChevronDown size={12} />
                     </button>
@@ -280,12 +280,12 @@ export function NotebooksBar({
                         <div className="fixed inset-0 z-[60]" onClick={() => setMenuId(null)} />
                         <div
                           role="menu"
-                          className="absolute right-0 top-7 z-[61] w-32 rounded-lg border border-line bg-surface py-1 shadow-pop"
+                          className="absolute right-0 top-7 z-[61] w-32 rounded-xl border border-line bg-surface py-1.5 shadow-pop"
                         >
                           <button
                             type="button"
                             role="menuitem"
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-surface-2"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
                             onClick={() => {
                               setMenuId(null);
                               setRenaming(notebook);
@@ -298,7 +298,7 @@ export function NotebooksBar({
                             <button
                               type="button"
                               role="menuitem"
-                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-surface-2"
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
                               onClick={() => {
                                 setMenuId(null);
                                 void (async () => {
@@ -322,7 +322,7 @@ export function NotebooksBar({
                           <button
                             type="button"
                             role="menuitem"
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger/[0.06]"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger-soft"
                             onClick={() => {
                               setMenuId(null);
                               setDeleteTarget(notebook);
@@ -363,20 +363,20 @@ export function NotebooksBar({
               autoFocus
               value={renameValue}
               onChange={(event) => setRenameValue(event.target.value)}
-              className="mt-3 h-9 w-full rounded-md border border-line bg-surface px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
+              className="mt-3 h-9 w-full rounded-md border border-line bg-surface-2 px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setRenaming(null)}
-                className="h-8 rounded-md border border-line-strong px-3 text-[12.5px] text-ink-1 hover:bg-surface-2"
+                className="h-8 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={!renameValue.trim()}
-                className="h-8 rounded-md bg-brand px-3 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+                className="h-8 rounded-md bg-primary px-3 text-[12.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
                 保存
               </button>
@@ -414,7 +414,7 @@ export function NotebooksBar({
                   key={step}
                   className={cn(
                     'h-1 flex-1 rounded-full',
-                    step <= deleteStep ? 'bg-danger/70' : 'bg-line',
+                    step <= deleteStep ? 'bg-danger' : 'bg-line',
                   )}
                 />
               ))}
@@ -426,7 +426,7 @@ export function NotebooksBar({
                   setDeleteTarget(null);
                   setDeleteStep(0);
                 }}
-                className="h-8 rounded-md border border-line-strong px-3 text-[12.5px] text-ink-1 hover:bg-surface-2"
+                className="h-8 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
               >
                 取消
               </button>
@@ -441,8 +441,10 @@ export function NotebooksBar({
                 }}
                 disabled={deleting}
                 className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-60',
-                  deleteStep === 3 ? 'bg-danger' : 'bg-brand',
+                  'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium transition-colors disabled:opacity-60',
+                  deleteStep === 3
+                    ? 'bg-danger text-on-danger hover:opacity-90'
+                    : 'bg-primary text-on-primary hover:bg-primary-hover',
                 )}
               >
                 {deleting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
@@ -881,14 +883,14 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
                 }
               }}
               aria-label="记事本标题"
-              className="w-[min(320px,50vw)] rounded-sm border border-brand/60 bg-surface px-1 py-0 text-[13.5px] font-medium text-ink-1 outline-none"
+              className="w-[min(320px,50vw)] rounded-sm border border-brand bg-surface-2 px-1 py-0 text-[13.5px] font-medium text-ink-1 outline-none"
             />
           ) : (
             <button
               type="button"
               onClick={beginEditTitle}
               title="点击修改标题"
-              className="-mx-1 max-w-[320px] cursor-text truncate rounded-sm px-1 text-left text-[13.5px] font-medium text-ink-1 transition-colors hover:bg-surface-2"
+              className="-mx-1 max-w-[320px] cursor-text truncate rounded-sm px-1 text-left text-[13.5px] font-medium text-ink-1 transition-colors hover:bg-hover"
             >
               {renaming ? '保存中…' : notebook.name}
             </button>
@@ -908,7 +910,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
             onClick={() => setExpanded((value) => !value)}
             aria-label={expanded ? '还原' : '最大化'}
             title={expanded ? '还原' : '最大化'}
-            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
@@ -916,7 +918,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
             type="button"
             onClick={() => void close()}
             aria-label="关闭"
-            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             <X size={15} />
           </button>
@@ -945,7 +947,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
         </Suspense>
 
         {error ? (
-          <div className="mt-2 rounded-sm border border-danger/25 bg-danger/[0.06] px-2.5 py-1.5 text-[11.5px] text-danger">
+          <div className="mt-2 rounded-sm bg-danger-soft px-2.5 py-1.5 text-[11.5px] text-danger">
             {error}
           </div>
         ) : null}
@@ -960,7 +962,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
           role="dialog"
           aria-modal="true"
           aria-label={`编辑${notebook.name}`}
-          className="fixed flex flex-col overflow-hidden rounded-md border border-line bg-surface shadow-pop"
+          className="fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
           style={{ inset: EXPANDED_MARGIN }}
         >
           {panel}
@@ -996,7 +998,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
       role="dialog"
       aria-modal="false"
       aria-label={`编辑${notebook.name}`}
-      className="fixed z-[85] flex flex-col overflow-hidden rounded-md border border-line bg-surface shadow-pop"
+      className="fixed z-[85] flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
       style={panelStyle}
       onPointerMove={moveResize}
       onPointerUp={finishResize}

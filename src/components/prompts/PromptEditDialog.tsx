@@ -208,7 +208,7 @@ function PromptForm({
           <select
             value={status}
             onChange={(event) => setStatus(normalizePromptStatus(event.target.value))}
-            className="h-9 w-full rounded-md border border-line bg-surface px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
+            className="h-9 w-full rounded-md border border-line bg-surface-2 px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
           >
             {PROMPT_STATUS_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -238,7 +238,7 @@ function PromptForm({
       </div>
 
       {error ? (
-        <div className="rounded-md border border-danger/25 bg-danger/[0.06] px-3 py-2 text-[12.5px] text-danger">
+        <div className="rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
           {error}
         </div>
       ) : null}
@@ -247,7 +247,7 @@ function PromptForm({
         <button
           type="button"
           onClick={onCancel}
-          className="h-9 rounded-md border border-line-strong px-3.5 text-[13px] text-ink-1 hover:bg-surface-2"
+          className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
         >
           取消
         </button>
@@ -255,7 +255,7 @@ function PromptForm({
         <button
           type="submit"
           disabled={saving || busy > 0}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
           保存

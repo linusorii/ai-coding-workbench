@@ -243,7 +243,7 @@ function BuilderPanel({
                 type="button"
                 aria-label="Close"
                 onClick={onClose}
-                className="grid h-8 w-8 place-items-center rounded-md text-ink-3 transition-colors duration-150 hover:bg-surface-2 hover:text-ink-1"
+                className="grid h-8 w-8 place-items-center rounded-md text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink-1"
               >
                 <X size={16} />
               </button>
@@ -274,10 +274,10 @@ function BuilderPanel({
                       aria-pressed={active}
                       className={cn(
                         'flex items-start gap-2 rounded-md border p-2.5 text-left transition-colors duration-150',
-                        active ? 'border-brand bg-brand-soft' : 'border-line bg-surface hover:bg-surface-2',
+                        active ? 'border-brand bg-selected' : 'border-line bg-surface hover:bg-hover',
                       )}
                     >
-                      <span className={cn('mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-sm border', active ? 'border-brand bg-brand text-white' : 'border-line-strong')}>
+                      <span className={cn('mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-sm border', active ? 'border-brand bg-brand text-on-accent' : 'border-line-strong')}>
                         {active && <Check size={11} strokeWidth={3} />}
                       </span>
                       <span className="min-w-0">
@@ -351,7 +351,7 @@ function BuilderPanel({
                 axis="y"
                 values={blocks}
                 onReorder={setBlocks}
-                className="mt-1.5 space-y-2 rounded-md border border-line bg-surface-2/50 p-2"
+                className="mt-1.5 space-y-2 rounded-md border border-line-soft bg-panel p-2"
               >
                 <AnimatePresence initial={false}>
                   {blocks.map((b) => (
@@ -376,7 +376,7 @@ function BuilderPanel({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-ink-1"
+                className="rounded-md px-3 py-2 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink-1"
               >
                 Cancel
               </button>
@@ -384,7 +384,7 @@ function BuilderPanel({
                 type="button"
                 whileTap={{ scale: 0.97 }}
                 onClick={() => onCreate({ name, blocks, cadence, recipients })}
-                className="rounded-md bg-brand px-4 py-2 text-[13px] font-medium text-white shadow-card transition-colors duration-150 hover:bg-brand-strong"
+                className="rounded-md bg-primary px-4 py-2 text-[13px] font-medium text-on-primary shadow-card transition-colors duration-150 hover:bg-primary-hover"
               >
                 Create report
               </motion.button>

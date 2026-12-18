@@ -43,11 +43,15 @@ export default defineConfig({
     /** 云端域名由平台分配，无法预先枚举；关闭 Host 校验 */
     allowedHosts: true,
     /**
-     * 本地数据服务（`server/local-api.mjs`）跑在 42435。
-     * 开发时把 `/api` 代理过去，前端就能用相对路径调用，无需关心端口。
+     * 本地数据服务（`server/local-api.mjs`）跑在 42435：数据接口 `/api` 与
+     * 客户端宿主原生通道 `/host` 都代理过去，开发态与客户端宿主保持同一套契约。
      */
     proxy: {
       '/api': {
+        target: 'http://127.0.0.1:42435',
+        changeOrigin: true,
+      },
+      '/host': {
         target: 'http://127.0.0.1:42435',
         changeOrigin: true,
       },

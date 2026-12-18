@@ -144,6 +144,8 @@ function CellValue({
 }) {
   const text = column.rich ? richToText(value) : value;
   const images = column.rich ? countRichImages(value) : 0;
+  /** 层级：模块与提示词内容是一级文字；提炼总结、工具、模型、编号为二级（弱化） */
+  const primaryColumn = column.key === 'module' || column.key === 'content';
 
   return (
     <div
@@ -159,7 +161,7 @@ function CellValue({
         }
       }}
       className={cn(
-        'group/cell relative flex min-h-[48px] w-full cursor-text items-start px-3 outline-none transition-colors focus-visible:bg-brand-soft/40',
+        'group/cell relative flex min-h-[48px] w-full cursor-text items-start px-3 outline-none transition-colors focus-visible:bg-selected',
         column.align === 'center' && 'justify-center',
       )}
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
@@ -171,7 +173,8 @@ function CellValue({
       ) : (
         <span
           className={cn(
-            'min-w-0 whitespace-pre-wrap break-words text-[12.5px] leading-5 text-ink-1',
+            'min-w-0 whitespace-pre-wrap break-words text-[12.5px] leading-5',
+            primaryColumn ? 'text-ink-1' : 'text-ink-2',
             column.mono && 'font-mono text-[11.5px]',
             clamp && 'line-clamp-2',
           )}
@@ -284,7 +287,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
       <button
         type="button"
         onClick={onDetail}
-        className="inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[12px] text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink-1"
+        className="inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
       >
         <Eye size={13} /> 详情
       </button>
@@ -295,7 +298,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
         aria-expanded={menuOpen}
         onClick={() => (menuOpen ? closeAll() : openMenu())}
         className={cn(
-          'inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[12px] text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink-1',
+          'inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1',
           menuOpen && 'bg-surface-2 text-ink-1',
         )}
       >
@@ -308,14 +311,14 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
               <div className="fixed inset-0 z-[70]" onClick={closeAll} />
               <div
                 role="menu"
-                className="fixed z-[71] rounded-lg border border-line bg-surface py-1 shadow-pop"
+                className="fixed z-[71] rounded-xl border border-line bg-surface py-1.5 shadow-pop"
                 style={{ left: menuPos.left, top: menuPos.top, width: MENU_WIDTH }}
                 onClick={stop}
               >
                 <button
                   type="button"
                   role="menuitem"
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-surface-2"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
                   onClick={() => {
                     setMenuOpen(false);
                     onEdit();
@@ -326,7 +329,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                 <button
                   type="button"
                   role="menuitem"
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger/[0.06]"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger-soft"
                   onClick={(event) => {
                     event.stopPropagation();
                     openConfirm(event.currentTarget);
@@ -343,7 +346,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                     role="dialog"
                     aria-label="确认删除提示词"
                     data-delete-code={prompt.code}
-                    className="fixed z-[73] rounded-lg border border-line bg-surface p-3 shadow-pop"
+                    className="fixed z-[73] rounded-xl border border-line bg-surface p-3 shadow-pop"
                     style={{ left: confirmPos.left, top: confirmPos.top, width: CONFIRM_WIDTH }}
                   >
                     <div className="text-[12.5px] font-medium text-ink-1">删除这条提示词？</div>
@@ -353,7 +356,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                     <div className="mt-3 flex justify-end gap-2">
                       <button
                         type="button"
-                        className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong px-2.5 text-[12px] text-ink-1 hover:bg-surface-2"
+                        className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 hover:bg-hover"
                         onClick={() => setConfirmPos(null)}
                       >
                         <X size={12} /> 取消
@@ -361,7 +364,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                       <button
                         type="button"
                         disabled={deleting}
-                        className="inline-flex h-7 items-center gap-1 rounded-sm bg-danger px-2.5 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+                        className="inline-flex h-7 items-center gap-1 rounded-sm bg-danger px-2.5 text-[12px] font-medium text-on-danger hover:opacity-90 disabled:opacity-60"
                         onClick={() => void confirmDelete()}
                       >
                         {deleting ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
@@ -676,7 +679,7 @@ function CellEditor({
                 setSeed((value) => value + 1);
                 scheduleSave();
               }}
-              className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong px-2 text-[11.5px] text-ink-2 hover:border-brand hover:text-brand"
+              className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
             >
               <Copy size={12} /> 复制原文
             </button>
@@ -686,7 +689,7 @@ function CellEditor({
             onClick={() => setExpanded((value) => !value)}
             aria-label={expanded ? '还原' : '最大化'}
             title={expanded ? '还原' : '最大化'}
-            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
@@ -694,7 +697,7 @@ function CellEditor({
             type="button"
             onClick={() => void close()}
             aria-label="关闭"
-            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+            className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             <X size={15} />
           </button>
@@ -716,12 +719,12 @@ function CellEditor({
                   onClick={() => chooseStatus(option.value)}
                   className={cn(
                     'flex h-8 items-center gap-2 rounded-md px-2.5 text-left text-[12.5px] transition-colors',
-                    active ? 'bg-brand-soft font-medium text-brand' : 'text-ink-1 hover:bg-surface-2',
+                    active ? 'bg-selected font-medium text-ink-1' : 'text-ink-1 hover:bg-hover',
                   )}
                 >
                   <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', option.dotClassName)} />
                   <span className="flex-1">{option.label}</span>
-                  {active ? <Check size={13} className="shrink-0" /> : null}
+                  {active ? <Check size={13} className="shrink-0 text-brand" /> : null}
                 </button>
               );
             })}
@@ -763,7 +766,7 @@ function CellEditor({
               scheduleSave();
             }}
             placeholder={column.placeholder}
-            className="w-full resize-none rounded-md border border-line bg-surface px-3 py-2 text-[13px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            className="w-full resize-none rounded-md border border-line bg-surface-2 px-3 py-2 text-[13px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
           />
         ) : (
           <Input
@@ -786,7 +789,7 @@ function CellEditor({
         )}
 
         {error ? (
-          <div className="mt-2 rounded-sm border border-danger/25 bg-danger/[0.06] px-2.5 py-1.5 text-[11.5px] text-danger">
+          <div className="mt-2 rounded-sm bg-danger-soft px-2.5 py-1.5 text-[11.5px] text-danger">
             {error}
           </div>
         ) : null}
@@ -796,12 +799,12 @@ function CellEditor({
 
   if (expanded) {
     return createPortal(
-      <div className="fixed inset-0 z-[90] bg-black/25" role="presentation">
+      <div className="fixed inset-0 z-[90] bg-black/30" role="presentation">
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`编辑${column.label}`}
-          className="fixed flex flex-col overflow-hidden rounded-md border border-line bg-surface shadow-pop"
+          className="fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
           style={{ inset: EXPANDED_MARGIN }}
         >
           {panel}
@@ -891,7 +894,8 @@ export function PromptTable({
     <div className="overflow-x-auto pb-1">
       <div style={{ minWidth: MIN_WIDTH }}>
         <div
-          className="grid items-center rounded-md border border-line bg-surface-2/60 py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-ink-3"
+          data-prompt-table-header
+          className="grid items-center rounded-md border border-line bg-panel py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-ink-3"
           style={{ gridTemplateColumns: GRID }}
         >
           <div className="px-2 text-center">#</div>
@@ -912,8 +916,10 @@ export function PromptTable({
                 <div data-drop-indicator className="h-0.5 rounded-full bg-brand" />
               ) : null}
               <div
+                key={prompt.id}
+                data-prompt-row={prompt.id}
                 className={cn(
-                  'group grid items-stretch rounded-md border border-line bg-surface transition-colors hover:border-line-strong hover:bg-surface/80',
+                  'group grid items-stretch rounded-md border border-line bg-surface transition-colors hover:border-line-strong hover:bg-hover',
                   dragId === prompt.id && 'opacity-60',
                 )}
                 style={{ gridTemplateColumns: GRID }}
@@ -980,7 +986,7 @@ export function PromptTable({
                 </div>
 
                 {COLUMNS.map((column) => (
-                  <div key={column.key} className="min-w-0 border-l border-line/70">
+                  <div key={column.key} data-col-divider className="min-w-0 border-l border-line-soft">
                     <CellValue
                       value={(prompt[column.key] as string | null) ?? ''}
                       column={column}
@@ -991,7 +997,7 @@ export function PromptTable({
                   </div>
                 ))}
 
-                <div className="min-w-0 border-l border-line/70">
+                <div data-col-divider className="min-w-0 border-l border-line-soft">
                   <RowActions
                     prompt={prompt}
                     onDetail={() => onDetail(prompt)}
@@ -1012,7 +1018,7 @@ export function PromptTable({
                 type="button"
                 onClick={onAdd}
                 disabled={adding}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
                 {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />}
                 新增提示词
@@ -1080,10 +1086,10 @@ export function PromptDetailDialog({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="rounded-sm bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] text-brand">
+              <span className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-2">
                 {prompt.code}
               </span>
-              <span className="text-[13px] font-medium text-ink-2">{prompt.module?.trim() || '未分模块'}</span>
+              <span className="text-[13px] font-medium text-ink-1">{prompt.module?.trim() || '未分模块'}</span>
             </div>
             <div className="mt-1.5 text-[11.5px] text-ink-3">
               创建 {formatDateTime(prompt.created_at)} · 更新 {formatDateTime(prompt.updated_at)}
@@ -1093,7 +1099,7 @@ export function PromptDetailDialog({
             <button
               type="button"
               onClick={() => void copy(richToText(prompt.content), 'content')}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[12px] text-ink-1 hover:border-brand hover:text-brand"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 transition-colors hover:bg-hover"
             >
               {copied === 'content' ? <Check size={13} className="text-success" /> : <Copy size={13} />}
               {copied === 'content' ? '已复制' : '复制内容'}
@@ -1101,7 +1107,7 @@ export function PromptDetailDialog({
             <button
               type="button"
               onClick={() => onEdit(prompt)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[12px] text-ink-1 hover:border-brand hover:text-brand"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 transition-colors hover:bg-hover"
             >
               <Pencil size={13} /> 编辑
             </button>
@@ -1109,7 +1115,7 @@ export function PromptDetailDialog({
               type="button"
               onClick={onClose}
               aria-label="关闭"
-              className="grid h-8 w-8 place-items-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+              className="grid h-8 w-8 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink-1"
             >
               <X size={16} />
             </button>
@@ -1129,7 +1135,7 @@ export function PromptDetailDialog({
                 type="button"
                 disabled={isRichEmpty(prompt.refined_summary)}
                 onClick={() => void copy(richToText(prompt.refined_summary), 'refined')}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-line-strong px-2 text-[11.5px] text-ink-2 hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-line-strong bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {copied === 'refined' ? <Check size={12} className="text-success" /> : <Copy size={12} />}
                 {copied === 'refined' ? '已复制' : '复制总结'}
@@ -1161,7 +1167,7 @@ function RichView({ value, empty, className }: { value: string | null; empty: st
     return (
       <div
         className={cn(
-          'rounded-md border border-line bg-surface-2/50 px-4 py-3 text-[12px] leading-5 text-ink-3',
+          'rounded-md border border-line-soft bg-panel px-4 py-3 text-[12px] leading-5 text-ink-3',
           className,
         )}
       >
@@ -1172,7 +1178,7 @@ function RichView({ value, empty, className }: { value: string | null; empty: st
   return (
     <div
       className={cn(
-        'rt-view overflow-auto rounded-md border border-line bg-surface-2/50 px-4 py-3 text-[12.5px] text-ink-1',
+        'rt-view overflow-auto rounded-md border border-line-soft bg-panel px-4 py-3 text-[12.5px] text-ink-1',
         className,
       )}
       onClick={(event) => {
@@ -1193,7 +1199,7 @@ function RichView({ value, empty, className }: { value: string | null; empty: st
 
 function Meta({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="rounded-md border border-line bg-surface-2/40 px-3 py-2">
+    <div className="rounded-md border border-line-soft bg-panel px-3 py-2">
       <div className="text-[10.5px] uppercase tracking-[0.04em] text-ink-3">{label}</div>
       <div
         className={cn('mt-1 truncate text-[12.5px] text-ink-1', mono && 'font-mono text-[11.5px]')}

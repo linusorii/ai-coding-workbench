@@ -139,7 +139,7 @@ export default function Reports() {
           transition={{ delay: 0.2, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           whileTap={{ scale: 0.97 }}
           onClick={() => openBuilder(null)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-[13px] font-medium text-white shadow-card transition-colors duration-150 hover:bg-brand-strong"
+          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-[13px] font-medium text-on-primary shadow-card transition-colors duration-150 hover:bg-primary-hover"
         >
           <Plus size={15} />
           New report

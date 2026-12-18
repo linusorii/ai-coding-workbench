@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { ChevronRight, ChevronsLeft, ChevronsRight, Menu, NotebookPen, ShieldCheck } from 'lucide-react';
+import { ChevronRight, ChevronsLeft, ChevronsRight, Database, Menu, NotebookPen, ShieldCheck } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
@@ -17,6 +17,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 function crumbsFor(pathname: string): string[] {
   if (pathname.startsWith('/projects/')) return ['AI项目', '我的项目', '项目详情'];
   if (pathname.startsWith('/projects')) return ['AI项目', '我的项目'];
+  if (pathname.startsWith('/data')) return ['本机', '数据与备份'];
+  if (pathname.startsWith('/import')) return ['本机', '从云端导入数据'];
   if (pathname.startsWith('/demo/overview')) return ['演示看板', '运营概览'];
   if (pathname.startsWith('/demo/analytics')) return ['演示看板', '分析'];
   if (pathname.startsWith('/demo/reports')) return ['演示看板', '报表'];
@@ -51,7 +53,7 @@ export default function Topbar({
         type="button"
         onClick={onMenu}
         aria-label="打开菜单"
-        className="grid h-8 w-8 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-surface-2 md:hidden"
+        className="grid h-8 w-8 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-hover hover:text-ink-1 md:hidden"
       >
         <Menu size={16} />
       </button>
@@ -60,7 +62,7 @@ export default function Topbar({
         onClick={onToggleCollapse}
         aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
         title={collapsed ? '展开侧边栏' : '收起侧边栏'}
-        className="hidden h-8 w-8 shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink-1 md:grid"
+        className="hidden h-8 w-8 shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink-1 md:grid"
       >
         {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
       </button>
@@ -91,7 +93,7 @@ export default function Topbar({
               type="button"
               aria-label="全局记事本"
               title="全局记事本"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] text-ink-2 transition-colors hover:border-brand hover:text-brand data-[state=open]:border-brand data-[state=open]:text-brand"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 data-[state=open]:border-brand data-[state=open]:text-ink-1"
             >
               <NotebookPen size={13} />
               <span className="hidden sm:inline">全局记事本</span>
@@ -117,10 +119,11 @@ export default function Topbar({
         {isAdmin ? (
           <button
             type="button"
-            onClick={() => navigate('/admin')}
-            className="hidden h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] text-ink-2 transition-colors hover:border-brand hover:text-brand sm:inline-flex"
+            onClick={() => navigate(LOCAL_MODE ? '/data' : '/admin')}
+            className="hidden h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 sm:inline-flex"
           >
-            <ShieldCheck size={13} /> {LOCAL_MODE ? '数据总览' : '平台总后台'}
+            {LOCAL_MODE ? <Database size={13} /> : <ShieldCheck size={13} />}
+            {LOCAL_MODE ? '数据与备份' : '平台总后台'}
           </button>
         ) : null}
         <ThemeToggle />

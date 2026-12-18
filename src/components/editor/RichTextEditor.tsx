@@ -231,7 +231,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       aria-pressed={active}
       disabled={disabled}
       onClick={action}
-      className={cn('h-7 w-7 shrink-0 p-0', active && 'bg-brand-soft text-brand hover:bg-brand-soft')}
+      className={cn('h-7 w-7 shrink-0 p-0', active && 'bg-selected text-brand hover:bg-selected')}
     >
       {icon}
     </Button>
@@ -255,7 +255,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         });
       }}
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-line bg-surface-2/50 px-1.5 py-1">
+      <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-line-soft bg-panel px-1.5 py-1">
         {tool('加粗', editor.isActive('bold'), false, () => editor.chain().focus().toggleBold().run(), <Bold size={14} />)}
         {tool('斜体', editor.isActive('italic'), false, () => editor.chain().focus().toggleItalic().run(), <Italic size={14} />)}
         {tool(

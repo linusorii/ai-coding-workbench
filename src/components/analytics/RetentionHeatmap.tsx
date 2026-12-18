@@ -92,7 +92,7 @@ export default function RetentionHeatmap({ index = 0 }: { index?: number }) {
                   {v >= 40 && (
                     <span
                       className="tnum font-mono text-[10px] font-medium"
-                      style={{ color: v >= 62 ? '#FFFFFF' : 'var(--text-1)' }}
+                      style={{ color: v >= 62 ? 'var(--surface)' : 'var(--text-1)' }}
                     >
                       {v}
                     </span>

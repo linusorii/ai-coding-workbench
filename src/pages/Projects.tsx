@@ -310,7 +310,7 @@ export default function Projects() {
     <div
       key={key}
       data-drop-placeholder
-      className="min-h-[104px] rounded-lg border-2 border-dashed border-brand/50 bg-brand-soft/25"
+      className="min-h-[104px] rounded-lg border-2 border-dashed border-brand bg-selected"
     />
   );
 
@@ -328,14 +328,15 @@ export default function Projects() {
           <button
             type="button"
             onClick={() => setGroupForm({ mode: 'create' })}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong px-3.5 text-[13px] font-medium text-ink-1 transition-colors hover:border-brand hover:text-brand"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink-1 transition-colors hover:bg-hover"
           >
             <FolderPlus size={15} /> 新建分组
           </button>
           <button
             type="button"
+            data-action="new-project"
             onClick={() => setForm({ mode: 'create' })}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover"
           >
             <Plus size={15} /> 新建项目
           </button>
@@ -349,7 +350,7 @@ export default function Projects() {
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="搜索项目名称或描述"
-            className="h-9 w-full rounded-md border border-line bg-surface pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
           />
         </div>
         <div className="text-[12px] text-ink-3">
@@ -372,14 +373,14 @@ export default function Projects() {
           <button
             type="button"
             onClick={() => void refetch()}
-            className="h-8 rounded-md border border-line-strong px-3 text-[12.5px] text-ink-1 hover:border-brand hover:text-brand"
+            className="h-8 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
           >
             重试
           </button>
         </div>
       ) : (projects?.length ?? 0) === 0 && groups.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line-strong bg-surface px-6 py-16 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-soft text-brand">
+          <span className="grid h-12 w-12 place-items-center rounded-xl bg-surface-2 text-ink-2">
             <FolderPlus size={20} />
           </span>
           <div className="text-[14px] font-medium text-ink-1">
@@ -394,7 +395,7 @@ export default function Projects() {
             <button
               type="button"
               onClick={() => setForm({ mode: 'create' })}
-              className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white hover:opacity-90"
+              className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover"
             >
               <Plus size={15} /> 新建第一个项目
             </button>
@@ -419,9 +420,9 @@ export default function Projects() {
               <section
                 key={group.id}
                 className={cn(
-                  'rounded-xl border bg-surface-2/40 p-3 transition-colors',
+                  'rounded-xl border bg-panel p-3 transition-colors',
                   groupDropAt === index || groupDropAt === index + 1 ? 'border-brand' : 'border-line',
-                  active && 'border-brand bg-brand-soft/15',
+                  active && 'border-brand bg-selected',
                 )}
                 onDragOver={(event) => {
                   if (dragState?.kind !== 'group') return;
@@ -464,7 +465,7 @@ export default function Projects() {
                 >
                   <GripVertical size={14} className="text-ink-3" />
                   <span className="text-[13px] font-medium text-ink-1">{group.name}</span>
-                  <span className="rounded-pill bg-surface-3/70 px-2 py-0.5 text-[11px] text-ink-3">
+                  <span className="rounded-pill bg-surface-2 px-2 py-0.5 text-[11px] text-ink-3">
                     {list.length} 个项目
                   </span>
                   <div className="ml-auto" onClick={(event) => event.stopPropagation()}>
@@ -473,7 +474,7 @@ export default function Projects() {
                         <button
                           type="button"
                           aria-label="分组操作"
-                          className="grid h-7 w-7 place-items-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink-1"
+                          className="grid h-7 w-7 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink-1"
                         >
                           <MoreHorizontal size={15} />
                         </button>
@@ -483,10 +484,7 @@ export default function Projects() {
                           <Pencil size={14} className="mr-2" /> 重命名分组
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-danger focus:text-danger"
-                          onSelect={() => setGroupRemoving(group)}
-                        >
+                        <DropdownMenuItem variant="destructive" onSelect={() => setGroupRemoving(group)}>
                           <Trash2 size={14} className="mr-2" /> 删除分组
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -572,7 +570,7 @@ export default function Projects() {
           <DialogFooter className="gap-2">
             <button
               type="button"
-              className="h-9 rounded-md border border-line-strong px-3.5 text-[13px] text-ink-1 hover:bg-surface-2"
+              className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
               onClick={() => setRemoving(null)}
             >
               取消
@@ -581,7 +579,7 @@ export default function Projects() {
               type="button"
               disabled={remove.isPending}
               onClick={() => removing && remove.mutate(removing.id)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-on-danger transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {remove.isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
               确认删除
@@ -606,7 +604,7 @@ export default function Projects() {
           <DialogFooter className="gap-2">
             <button
               type="button"
-              className="h-9 rounded-md border border-line-strong px-3.5 text-[13px] text-ink-1 hover:bg-surface-2"
+              className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
               onClick={() => setGroupRemoving(null)}
             >
               取消
@@ -615,7 +613,7 @@ export default function Projects() {
               type="button"
               disabled={removeGroup.isPending}
               onClick={() => groupRemoving && removeGroup.mutate(groupRemoving.id)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-on-danger transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {removeGroup.isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
               删除分组
@@ -678,7 +676,7 @@ function ProjectCard({
         }
       }}
       className={cn(
-        'group flex min-h-[116px] cursor-pointer flex-col justify-between rounded-lg border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-surface-2/40',
+        'group flex min-h-[116px] cursor-pointer flex-col justify-between rounded-lg border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-hover',
         dragging && 'opacity-50',
       )}
     >
@@ -691,7 +689,7 @@ function ProjectCard({
           onClick={(event) => event.stopPropagation()}
           title={dragEnabled ? '拖动调整项目位置 / 分组' : undefined}
           className={cn(
-            'grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-[15px] font-semibold text-brand',
+            'grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-[15px] font-semibold text-ink-1',
             dragEnabled && 'cursor-grab select-none active:cursor-grabbing',
           )}
         >
@@ -699,7 +697,7 @@ function ProjectCard({
             {project.name.slice(0, 1).toUpperCase()}
           </span>
           {dragEnabled ? (
-            <GripVertical size={16} className="hidden text-brand group-hover:block" />
+            <GripVertical size={16} className="hidden text-ink-2 group-hover:block" />
           ) : null}
         </div>
 
@@ -707,7 +705,7 @@ function ProjectCard({
           <div className="truncate text-[14px] font-medium text-ink-1" title={project.name}>
             {project.name}
           </div>
-          <div className="mt-1 line-clamp-2 text-[12.5px] leading-5 text-ink-3">
+          <div className="mt-1 line-clamp-2 text-[12.5px] leading-5 text-ink-2">
             {project.description?.trim() || '暂无描述'}
           </div>
         </div>
@@ -718,7 +716,7 @@ function ProjectCard({
               <button
                 type="button"
                 aria-label="更多操作"
-                className="grid h-8 w-8 place-items-center rounded-md text-ink-3 transition-colors hover:bg-surface-3 hover:text-ink-1"
+                className="grid h-8 w-8 place-items-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
                 onKeyDown={(event) => event.stopPropagation()}
               >
                 <MoreHorizontal size={16} />
@@ -732,7 +730,7 @@ function ProjectCard({
                 <Pencil size={14} className="mr-2" /> 编辑项目
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-danger focus:text-danger" onSelect={onDelete}>
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
                 <Trash2 size={14} className="mr-2" /> 删除项目
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -850,12 +848,12 @@ function GroupNameForm({
           maxLength={40}
           onChange={(event) => setValue(event.target.value)}
           placeholder="例如：前端 / 数据 / 写作"
-          className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-ink-1 outline-none placeholder:text-ink-3 focus:border-brand"
+          className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
         />
       </label>
 
       {error ? (
-        <div className="rounded-md border border-danger/25 bg-danger/[0.06] px-3 py-2 text-[12.5px] text-danger">
+        <div className="rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
           {error}
         </div>
       ) : null}
@@ -864,14 +862,14 @@ function GroupNameForm({
         <button
           type="button"
           onClick={onCancel}
-          className="h-9 rounded-md border border-line-strong px-3.5 text-[13px] text-ink-1 hover:bg-surface-2"
+          className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
         >
           取消
         </button>
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {pending ? <Loader2 size={14} className="animate-spin" /> : null}
           {editing ? '保存名称' : '创建分组'}
@@ -997,7 +995,7 @@ function ProjectForm({
           maxLength={60}
           onChange={(event) => setName(event.target.value)}
           placeholder="例如：前端重构 · 代码评审"
-          className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-ink-1 outline-none placeholder:text-ink-3 focus:border-brand"
+          className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
         />
       </label>
       <label className="block">
@@ -1010,12 +1008,12 @@ function ProjectForm({
           maxLength={200}
           onChange={(event) => setDescription(event.target.value)}
           placeholder="这个项目解决什么问题、提示词大致怎么用"
-          className="w-full resize-none rounded-md border border-line-strong bg-surface px-3 py-2 text-[13px] leading-5 text-ink-1 outline-none placeholder:text-ink-3 focus:border-brand"
+          className="w-full resize-none rounded-md border border-line bg-surface-2 px-3 py-2 text-[13px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
         />
       </label>
 
       {error ? (
-        <div className={cn('rounded-md border border-danger/25 bg-danger/[0.06] px-3 py-2 text-[12.5px] text-danger')}>
+        <div className={cn('rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger')}>
           {error}
         </div>
       ) : null}
@@ -1024,14 +1022,14 @@ function ProjectForm({
         <button
           type="button"
           onClick={onCancel}
-          className="h-9 rounded-md border border-line-strong px-3.5 text-[13px] text-ink-1 hover:bg-surface-2"
+          className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
         >
           取消
         </button>
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {pending ? <Loader2 size={14} className="animate-spin" /> : null}
           {editing ? '保存修改' : '创建项目'}

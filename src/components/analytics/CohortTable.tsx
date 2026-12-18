@@ -162,7 +162,7 @@ export default function CohortTable({ index = 0 }: { index?: number }) {
                     onClick={() => setExpanded(isOpen ? null : row.month)}
                     className={cn(
                       'cursor-pointer border-b border-line transition-colors duration-150',
-                      isOpen ? 'bg-brand-soft' : 'hover:bg-surface-2',
+                      isOpen ? 'bg-selected' : 'hover:bg-hover',
                     )}
                   >
                     <td className="px-5 py-3 text-[13px] font-medium text-ink-1">{row.month}</td>
@@ -189,7 +189,7 @@ export default function CohortTable({ index = 0 }: { index?: number }) {
                   <AnimatePresence>
                     {isOpen && (
                       <tr key={`${row.month}-detail`}>
-                        <td colSpan={COLUMNS.length + 1} className="border-b border-line bg-surface-2/50">
+                        <td colSpan={COLUMNS.length + 1} className="border-b border-line bg-surface-2">
                           <motion.div
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: 'auto', opacity: 1 }}

@@ -22,16 +22,16 @@ export default function AuthShell({
   return (
     <div className="min-h-[100dvh] bg-canvas">
       <div className="grid min-h-[100dvh] lg:grid-cols-[1.02fr_1fr]">
-        <aside className="relative hidden overflow-hidden bg-[#0B1020] p-10 text-white lg:flex lg:flex-col lg:justify-between">
+        <aside className="relative hidden overflow-hidden bg-[#141414] p-10 text-white lg:flex lg:flex-col lg:justify-between">
           <div
             aria-hidden
-            className="pointer-events-none absolute -left-24 top-1/3 h-[420px] w-[420px] rounded-full opacity-40 blur-[90px]"
-            style={{ background: 'radial-gradient(circle, #6366F1 0%, transparent 70%)' }}
+            className="pointer-events-none absolute -left-24 top-1/3 h-[420px] w-[420px] rounded-full opacity-30 blur-[90px]"
+            style={{ background: 'radial-gradient(circle, var(--brand-wind-mid) 0%, transparent 70%)' }}
           />
           <div
             aria-hidden
-            className="pointer-events-none absolute -right-16 -top-16 h-[300px] w-[300px] rounded-full opacity-30 blur-[80px]"
-            style={{ background: 'radial-gradient(circle, #22D3EE 0%, transparent 70%)' }}
+            className="pointer-events-none absolute -right-16 -top-16 h-[300px] w-[300px] rounded-full opacity-25 blur-[80px]"
+            style={{ background: 'radial-gradient(circle, var(--brand-wind-to) 0%, transparent 70%)' }}
           />
 
           <Link to="/login" className="relative z-10 flex items-center gap-2.5">

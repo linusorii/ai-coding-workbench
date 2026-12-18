@@ -20,16 +20,16 @@ const TABS = ['Usage', 'Billing', 'Activity'] as const;
 type Tab = (typeof TABS)[number];
 
 const PLAN_STYLE: Record<Plan, string> = {
-  Enterprise: 'bg-[rgba(139,92,246,0.12)] text-[#8B5CF6] dark:text-[#A78BFA]',
-  Scale: 'bg-brand-soft text-brand',
+  Enterprise: 'bg-brand-soft text-brand',
+  Scale: 'bg-selected text-brand',
   Starter: 'bg-surface-2 text-ink-2',
 };
 
 const STATUS_STYLE: Record<Status, string> = {
-  Active: 'bg-[rgba(14,169,104,0.10)] text-success',
-  Trialing: 'bg-[rgba(2,132,199,0.10)] text-info',
-  'Past due': 'bg-[rgba(217,119,6,0.10)] text-warning',
-  Churned: 'bg-[rgba(225,29,72,0.10)] text-danger',
+  Active: 'bg-success-soft text-success',
+  Trialing: 'bg-info-soft text-info',
+  'Past due': 'bg-warning-soft text-warning',
+  Churned: 'bg-danger-soft text-danger',
 };
 
 function MiniKpi({ label, value, index }: { label: string; value: number; index: number }) {
@@ -335,7 +335,7 @@ function DrawerPanel({ customer, onClose }: { customer: Customer; onClose: () =>
                     whileTap={{ scale: 0.97 }}
                     onClick={postNote}
                     disabled={!note.trim()}
-                    className="rounded-md bg-brand px-3 py-1.5 text-[12.5px] font-medium text-white transition-colors duration-150 hover:bg-brand-strong disabled:opacity-40"
+                    className="rounded-md bg-primary px-3 py-1.5 text-[12.5px] font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover disabled:opacity-40"
                   >
                     Post
                   </motion.button>

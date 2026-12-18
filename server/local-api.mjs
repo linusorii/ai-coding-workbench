@@ -12,12 +12,16 @@
  *   · 没有平台管理员那套（后台在本机没有意义），admin 接口一律返回空。
  */
 import { createServer } from 'node:http';
-import { readFile, writeFile, rename, mkdir, stat, readdir, rm } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, stat, readdir, rm, copyFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { resolveClientPaths, migrateLegacyData, SNAPSHOT_NAME } from './paths.mjs';
+import { createHostApi } from './host-api.mjs';
 
-const DATA_DIR = process.env.PD_DATA_DIR || path.join(process.cwd(), 'data');
-const DB_FILE = path.join(DATA_DIR, 'db.json');
-const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+const PATHS = resolveClientPaths();
+const DATA_DIR = PATHS.dataDir;
+const DB_FILE = PATHS.dbFile;
+const BACKUP_DIR = PATHS.backupsDir;
 /** 保留最近多少份按天快照：14 份 ≈ 两周，单份不到 2MB，总量可控 */
 const BACKUP_KEEP = 14;
 const OWNER_ID = 'local';
@@ -81,6 +85,10 @@ function readPanelSize(value, limit) {
 
 async function load() {
   if (db) return db;
+  const migrated = migrateLegacyData(PATHS);
+  if (migrated.migrated) {
+    console.log(`[local-api] 已把仓库遗留数据复制到客户端数据目录：${migrated.to}（源文件保留）`);
+  }
   try {
     const raw = await readFile(DB_FILE, 'utf8');
     db = JSON.parse(raw);
@@ -206,14 +214,15 @@ function readBody(req) {
   });
 }
 
+/**
+ * 只返回同源 JSON。客户端只服务 127.0.0.1 且由宿主层鉴权，
+ * 不再下发通配 CORS（`Access-Control-Allow-Origin: *` 会让任意网页跨站改写本机数据）。
+ */
 function send(res, status, payload) {
   const body = payload === undefined ? '' : JSON.stringify(payload);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
   });
   res.end(body);
 }
@@ -224,7 +233,8 @@ const fail = (res, status, message) => send(res, status, { error: message });
 const routes = [];
 const route = (method, pattern, handler) => routes.push({ method, pattern, handler });
 
-route('GET', /^\/api\/health$/, async () => [200, { ok: true, dbFile: DB_FILE }]);
+/** 健康检查：唯一无需启动密钥的接口，只暴露应用标识与版本（供单实例探测） */
+route('GET', /^\/api\/health$/, async () => [200, { ok: true, app: 'promptdesk', version: PATHS.version }]);
 
 route('GET', /^\/api\/profile$/, async () => [200, db.profile]);
 route('PATCH', /^\/api\/profile$/, async (_m, req) => {
@@ -645,12 +655,12 @@ route('DELETE', /^\/api\/files\/(\d+)$/, async (m) => {
   return [200, {}];
 });
 
-/* ---------------------------------------------------------------- 导入 / 导出 */
+/* ---------------------------------------------------------------- 导入 / 导出 / 快照 */
 
 route('GET', /^\/api\/backups$/, async () => {
   let names = [];
   try {
-    names = (await readdir(BACKUP_DIR)).filter((n) => /^db-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse();
+    names = (await readdir(BACKUP_DIR)).filter((n) => SNAPSHOT_NAME.test(n)).sort().reverse();
   } catch {
     names = [];
   }
@@ -668,44 +678,92 @@ route('GET', /^\/api\/backups$/, async () => {
 
 route('POST', /^\/api\/backups$/, async () => {
   const target = await backupIfNeeded(true);
-  if (!target) return [500, { error: '备份失败，请检查 data 目录写入权限' }];
+  if (!target) return [500, { error: '备份失败，请检查客户端数据目录写入权限' }];
   return [200, { created: path.basename(target) }];
 });
 
-route('GET', /^\/api\/export$/, async () => [200, db]);
-
-route('POST', /^\/api\/import$/, async (_m, req) => {
-  const incoming = await readBody(req);
-  if (!incoming || !Array.isArray(incoming.projects)) return [400, { error: '导入数据格式不正确' }];
+/** 把导入 / 恢复的数据包放进内存并重算序号（不落盘）；唯一的数据包规范化入口 */
+function applyImportedDb(incoming) {
   db = {
     ...structuredClone(EMPTY_DB),
     ...incoming,
     profile: { ...EMPTY_DB.profile, ...(incoming.profile || {}) },
+    meta: { ...EMPTY_DB.meta, ...(incoming.meta || {}) },
   };
-  // 序号按现有最大 id 重算，避免后续新增撞号
+  db.seq = { ...EMPTY_DB.seq, ...(db.seq || {}) };
   for (const table of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files']) {
-    const list = db[table] || [];
+    const list = Array.isArray(db[table]) ? db[table] : [];
     db[table] = list;
     db.seq[table] = list.reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
   }
   normalizeNotebooks(db.project_notebooks);
   normalizePrompts(db.prompts);
-  await persist();
-  return [200, { imported: true, counts: {
+  return {
     projects: db.projects.length,
     prompts: db.prompts.length,
     notebooks: db.project_notebooks.length,
     groups: db.project_groups.length,
-  } }];
+  };
+}
+
+/** 导入写入口：POST /api/import 与宿主 client:confirm-import 共用同一份逻辑 */
+export async function importDataPayload(incoming) {
+  if (!incoming || !Array.isArray(incoming.projects)) throw new Error('导入数据格式不正确');
+  await load();
+  // 覆盖前先把当前数据另存一份安全副本，导入错了还能换回来
+  if (existsSync(DB_FILE)) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    await copyFile(DB_FILE, path.join(DATA_DIR, `db.before-import-${stamp}.json`)).catch(() => undefined);
+  }
+  const counts = applyImportedDb(incoming);
+  await persist();
+  return { imported: true, counts };
+}
+
+/** 当前数据完整快照（等写队列落盘后返回副本）——导出接口与宿主「导出备份」共用 */
+export async function getDataSnapshot() {
+  await load();
+  await writeChain;
+  return structuredClone(db);
+}
+
+export async function ensureLocalData() {
+  await load();
+}
+
+route('POST', /^\/api\/backups\/restore$/, async (_m, req) => {
+  const body = await readBody(req);
+  const name = String(body?.name ?? '');
+  if (!SNAPSHOT_NAME.test(name)) return [400, { error: '无效的快照文件名' }];
+  const source = path.join(BACKUP_DIR, name);
+  if (!existsSync(source)) return [404, { error: `快照不存在：${name}` }];
+  let snapshot;
+  try {
+    snapshot = JSON.parse(await readFile(source, 'utf8'));
+  } catch {
+    return [400, { error: '快照文件不是合法 JSON' }];
+  }
+  if (!snapshot || !Array.isArray(snapshot.projects)) return [400, { error: '快照内容不是有效的 PromptDesk 数据' }];
+  // 覆盖前给当前数据留安全副本（文件名固定前缀，和离线恢复脚本保持一致）
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const safety = path.join(DATA_DIR, `db.before-restore-${stamp}.json`);
+  if (existsSync(DB_FILE)) await copyFile(DB_FILE, safety);
+  const counts = applyImportedDb(snapshot);
+  await persist();
+  return [200, { restored: true, name, safety: path.basename(safety), counts }];
+});
+
+route('GET', /^\/api\/export$/, async () => [200, await getDataSnapshot()]);
+
+route('POST', /^\/api\/import$/, async (_m, req) => {
+  const incoming = await readBody(req);
+  if (!incoming || !Array.isArray(incoming.projects)) return [400, { error: '导入数据格式不正确' }];
+  return [200, await importDataPayload(incoming)];
 });
 
 /* ---------------------------------------------------------------- 服务 */
 
 export async function handle(req, res) {
-  if (req.method === 'OPTIONS') {
-    send(res, 204);
-    return;
-  }
   const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname;
   if (!pathname.startsWith('/api/')) {
@@ -733,14 +791,32 @@ export async function handle(req, res) {
   fail(res, 404, `未实现的接口：${req.method} ${pathname}`);
 }
 
-/** 单独运行（开发时 Vite 代理过来） */
+/**
+ * 单独运行（开发模式：Vite 把 /api 与 /host 代理过来）。
+ * 生产客户端模式下由 server/local-server.mjs 在同端口直接挂载 handle 与宿主通道，
+ * 加上启动密钥与会话 Cookie；这里只绑回环地址，供本机开发用。
+ */
 export function startLocalApi(port = Number(process.env.PD_API_PORT ?? 42435)) {
+  const origin = `http://127.0.0.1:${port}`;
+  const hostApi = createHostApi({
+    paths: PATHS,
+    origin,
+    startedAt: new Date().toISOString(),
+    getSnapshot: getDataSnapshot,
+    importData: importDataPayload,
+    quit: () => process.exit(0),
+  });
   void load().then(() => backupIfNeeded(true));
   const server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', origin);
+    if (url.pathname.startsWith('/host/')) {
+      void hostApi.handle(req, res);
+      return;
+    }
     void handle(req, res);
   });
   server.listen(port, '127.0.0.1', () => {
-    console.log(`[local-api] http://127.0.0.1:${port}  (data: ${DB_FILE})`);
+    console.log(`[local-api] ${origin}  (data: ${DB_FILE})`);
   });
   return server;
 }

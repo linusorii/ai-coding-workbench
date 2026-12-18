@@ -93,14 +93,14 @@ export default function ConversionFunnel({ segment, index = 0 }: { segment: Segm
                   transition={{ delay: reduced ? 0 : 0.35 + i * 0.12, duration: 0.4 }}
                   pointerEvents="none"
                 >
-                  <text x={12} y={y + 19} fontSize={12} fontWeight={600} fill="#FFFFFF" style={{ fontFamily: 'Inter, sans-serif' }}>
+                  <text x={12} y={y + 19} fontSize={12} fontWeight={600} fill="var(--surface)" style={{ fontFamily: 'Inter, sans-serif' }}>
                     {stage.name}
                   </text>
-                  <text x={12} y={y + 36} fontSize={12} fontWeight={500} fill="#FFFFFF" fillOpacity={0.85} className="tnum" style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                  <text x={12} y={y + 36} fontSize={12} fontWeight={500} fill="var(--surface)" fillOpacity={0.85} className="tnum" style={{ fontFamily: "'JetBrains Mono', monospace" }}>
                     <CountText value={stage.liveValue} /> · {stage.pct}%
                   </text>
                   {i === 1 && (
-                    <circle cx={topW - 16} cy={y + 14} r={3.5} fill="#FFFFFF">
+                    <circle cx={topW - 16} cy={y + 14} r={3.5} fill="var(--surface)">
                       <animate attributeName="opacity" values="1;0.3;1" dur="2s" repeatCount="indefinite" />
                     </circle>
                   )}

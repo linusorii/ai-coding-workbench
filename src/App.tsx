@@ -65,6 +65,7 @@ const Reports = page(() => import('@/pages/Reports'))
 const Customers = page(() => import('@/pages/Customers'))
 const Settings = page(() => import('@/pages/Settings'))
 const ImportFromCloud = page(() => import('@/pages/ImportFromCloud'))
+const Data = page(() => import('@/pages/Data'))
 const Login = page(() => import('@/pages/Login'))
 const Register = page(() => import('@/pages/Register'))
 const NotFound = page(() => import('@/pages/NotFound'))
@@ -76,16 +77,24 @@ export default function App() {
       <Route path="/login" element={<Suspense fallback={<RouteFallback />}><Login /></Suspense>} />
       <Route path="/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
 
-      <Route
-        path="/admin/*"
-        element={
-          <RequireAdmin>
-            <Suspense fallback={<RouteFallback />}>
-              <AdminApp />
-            </Suspense>
-          </RequireAdmin>
-        }
-      />
+      {/*
+        本地单机版 = 客户端：统一使用工作台外壳，「数据与备份」在 /data；
+        旧的 /admin 数据总览入口重定向过去。云端版仍是平台总后台。
+      */}
+      {LOCAL_MODE ? (
+        <Route path="/admin/*" element={<Navigate to="/data" replace />} />
+      ) : (
+        <Route
+          path="/admin/*"
+          element={
+            <RequireAdmin>
+              <Suspense fallback={<RouteFallback />}>
+                <AdminApp />
+              </Suspense>
+            </RequireAdmin>
+          }
+        />
+      )}
 
       <Route
         element={
@@ -97,7 +106,8 @@ export default function App() {
         <Route index element={<Navigate to="/projects" replace />} />
         <Route path="projects" element={<Projects />} />
         <Route path="projects/:id" element={<ProjectDetail />} />
-        {/* 整库导入只有单机版有意义：云端版的数据在云数据库里，不提供覆盖式导入 */}
+        {/* /data（数据与备份）与整库导入只有单机客户端有意义：云端数据在云数据库里 */}
+        {LOCAL_MODE ? <Route path="data" element={<Data />} /> : null}
         {LOCAL_MODE ? <Route path="import" element={<ImportFromCloud />} /> : null}
 
         <Route path="demo/overview" element={<Overview />} />

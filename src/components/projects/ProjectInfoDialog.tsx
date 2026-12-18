@@ -61,7 +61,7 @@ export function ProjectInfoDialog({ project, count, groupName, onClose }: Projec
             type="button"
             onClick={onClose}
             aria-label="关闭"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             <X size={15} />
           </button>
@@ -80,7 +80,7 @@ export function ProjectInfoDialog({ project, count, groupName, onClose }: Projec
           <button
             type="button"
             onClick={onClose}
-            className="h-8 rounded-md border border-line-strong px-3 text-[12.5px] text-ink-1 hover:bg-surface-2"
+            className="h-8 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
           >
             关闭
           </button>

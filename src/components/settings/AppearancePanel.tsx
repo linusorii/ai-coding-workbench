@@ -5,7 +5,7 @@ import { EXPO } from '@/components/settings/bits';
 import { Switch } from '@/components/ui/switch';
 import { useTheme } from '@/hooks/useTheme';
 import type { Theme } from '@/hooks/useTheme';
-import { ACCENTS, setAccent, setDensity, setInterfacePref, usePrefs } from '@/components/settings/prefs';
+import { setDensity, setInterfacePref, usePrefs } from '@/components/settings/prefs';
 import { cn } from '@/lib/utils';
 
 /* ------------------------- mini dashboard previews ------------------------ */
@@ -20,21 +20,21 @@ interface MockTokens {
 }
 
 const LIGHT: MockTokens = {
-  bg: '#F6F7F9',
-  surface: '#FFFFFF',
-  surface2: '#F0F2F5',
-  border: '#E4E7ED',
-  ink: '#0B1020',
-  ink3: '#8B94AB',
+  bg: '#ededed',
+  surface: '#ffffff',
+  surface2: 'rgba(0, 0, 0, 0.055)',
+  border: 'rgba(0, 0, 0, 0.085)',
+  ink: '#1c1c1c',
+  ink3: '#666666',
 };
 
 const DARK: MockTokens = {
-  bg: '#090B11',
-  surface: '#10131C',
-  surface2: '#171B28',
-  border: '#1E2432',
-  ink: '#F3F5F9',
-  ink3: '#5E6880',
+  bg: '#141414',
+  surface: '#202020',
+  surface2: 'rgba(255, 255, 255, 0.08)',
+  border: 'rgba(240, 240, 255, 0.075)',
+  ink: '#f0f0f0',
+  ink3: '#8c8c94',
 };
 
 const CHART_LINE = 'M0 22 L15 18 L30 20 L45 12 L60 15 L75 8 L90 11 L105 5 L120 8';
@@ -126,7 +126,7 @@ function ModeCard({ mode, index }: { mode: (typeof MODES)[number]; index: number
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.8, opacity: 0 }}
               transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-              className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-brand text-white shadow-pop"
+              className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-brand text-on-accent shadow-pop"
             >
               <Check size={12} strokeWidth={3} />
             </motion.span>
@@ -139,45 +139,6 @@ function ModeCard({ mode, index }: { mode: (typeof MODES)[number]; index: number
         <span className="text-[11px] text-ink-3">· {mode.caption}</span>
       </div>
     </motion.button>
-  );
-}
-
-/* ------------------------------ accent picker ----------------------------- */
-
-function AccentPicker() {
-  const { accentId } = usePrefs();
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      {ACCENTS.map((a) => {
-        const selected = a.id === accentId;
-        return (
-          <motion.button
-            key={a.id}
-            type="button"
-            title={a.name}
-            aria-label={`${a.name} accent`}
-            aria-pressed={selected}
-            onClick={() => setAccent(a.id)}
-            whileTap={{ scale: 0.9 }}
-            animate={selected ? { scale: [1.15, 1] } : { scale: 1 }}
-            transition={{ duration: 0.2 }}
-            className="relative grid h-7 w-7 place-items-center rounded-full"
-            style={{ backgroundColor: a.swatch }}
-          >
-            {selected && (
-              <>
-                <span
-                  className="absolute -inset-[4px] rounded-full border-2"
-                  style={{ borderColor: a.swatch }}
-                />
-                <Check size={13} strokeWidth={3.5} className="relative text-white drop-shadow" />
-              </>
-            )}
-          </motion.button>
-        );
-      })}
-      <span className="ml-1 text-[12px] capitalize text-ink-3">{ACCENTS.find((a) => a.id === accentId)?.name}</span>
-    </div>
   );
 }
 
@@ -273,15 +234,11 @@ export default function AppearancePanel() {
         </div>
       </SectionCard>
 
-      <SectionCard title="Accent color" description="Re-skins buttons, charts and active states live." index={1}>
-        <AccentPicker />
-      </SectionCard>
-
-      <SectionCard title="Density" description="How much data fits on a screen." index={2}>
+      <SectionCard title="Density" description="How much data fits on a screen." index={1}>
         <DensityToggle />
       </SectionCard>
 
-      <SectionCard title="Interface" description="Fine-tune how the app behaves." index={3}>
+      <SectionCard title="Interface" description="Fine-tune how the app behaves." index={2}>
         <div className="flex flex-col divide-y divide-line">
           {INTERFACE_SWITCHES.map((row) => (
             <div key={row.key} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">

@@ -108,7 +108,7 @@ export default function ImportFromCloud() {
         把以前存在 WorkBuddy 云服务里的项目、提示词、分组与附件搬到本机。用当年那个云端账号登录一次即可。
       </p>
 
-      <div className="mt-4 rounded-lg border border-warning/30 bg-warning/[0.07] px-3 py-2 text-[11.5px] leading-5 text-ink-2">
+      <div className="mt-4 rounded-lg bg-warning-soft px-3 py-2 text-[11.5px] leading-5 text-ink-2">
         <ShieldAlert size={13} className="mr-1 inline text-warning" />
         导入会<strong className="font-medium text-ink-1">覆盖本机现有数据</strong>。如果本机已经有内容，请先在侧边栏「导出数据备份」存一份。
       </div>
@@ -127,7 +127,7 @@ export default function ImportFromCloud() {
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="h-9 w-full rounded-md border border-line bg-surface px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
+            className="h-9 w-full rounded-md border border-line bg-surface-2 px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
             placeholder="name@example.com"
           />
         </label>
@@ -138,14 +138,14 @@ export default function ImportFromCloud() {
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="h-9 w-full rounded-md border border-line bg-surface px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
+            className="h-9 w-full rounded-md border border-line bg-surface-2 px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
           />
         </label>
 
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {busy ? <Loader2 size={14} className="animate-spin" /> : <CloudDownload size={14} />}
           读取并导入本机
@@ -153,7 +153,7 @@ export default function ImportFromCloud() {
       </form>
 
       {error ? (
-        <div className="mt-3 rounded-md border border-danger/25 bg-danger/[0.06] px-3 py-2 text-[12px] text-danger">
+        <div className="mt-3 rounded-md bg-danger-soft px-3 py-2 text-[12px] text-danger">
           {error}
         </div>
       ) : null}
@@ -165,7 +165,7 @@ export default function ImportFromCloud() {
       ) : null}
 
       {done ? (
-        <div className="mt-3 rounded-md border border-success/25 bg-success/[0.07] px-3 py-2 text-[12px] text-ink-1">
+        <div className="mt-3 rounded-md bg-success-soft px-3 py-2 text-[12px] text-ink-1">
           导入完成：{done.projects} 个项目 · {done.prompts} 条提示词 · {done.groups} 个分组。
           <a href="/projects" className="ml-2 text-brand underline">
             打开我的项目

@@ -61,6 +61,9 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+/** 供客户端数据页（src/client/api.ts）复用同一个本地请求入口与错误口径 */
+export { api as localRequest };
+
 /* ------------------------------------------------------------------ 本机档案 */
 
 export async function fetchMyProfile(_ownerId?: string): Promise<Profile | null> {

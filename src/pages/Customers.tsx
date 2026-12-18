@@ -138,13 +138,13 @@ export default function Customers() {
             onClick={() => setFilterOpen((v) => !v)}
             className={cn(
               'inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors duration-150',
-              activeFilterCount > 0 ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink-1',
+              activeFilterCount > 0 ? 'border-brand bg-selected text-brand' : 'border-line bg-surface text-ink-2 hover:bg-hover hover:text-ink-1',
             )}
           >
             <ListFilter size={15} />
             Filter
             {activeFilterCount > 0 && (
-              <span className="grid h-4 min-w-4 place-items-center rounded-pill bg-brand px-1 text-[10px] font-semibold text-white">
+              <span className="grid h-4 min-w-4 place-items-center rounded-pill bg-brand px-1 text-[10px] font-semibold text-on-accent">
                 {activeFilterCount}
               </span>
             )}
@@ -171,7 +171,7 @@ export default function Customers() {
                           aria-pressed={planFilter.includes(item)}
                           className={cn(
                             'rounded-pill border px-2 py-0.5 text-[11.5px] font-medium transition-colors duration-150',
-                            planFilter.includes(item) ? 'border-brand bg-brand-soft text-brand' : 'border-line text-ink-2 hover:bg-surface-2',
+                            planFilter.includes(item) ? 'border-brand bg-selected text-brand' : 'border-line text-ink-2 hover:bg-hover',
                           )}
                         >
                           {item}
@@ -190,7 +190,7 @@ export default function Customers() {
                           aria-pressed={statusFilter.includes(item)}
                           className={cn(
                             'rounded-pill border px-2 py-0.5 text-[11.5px] font-medium transition-colors duration-150',
-                            statusFilter.includes(item) ? 'border-brand bg-brand-soft text-brand' : 'border-line text-ink-2 hover:bg-surface-2',
+                            statusFilter.includes(item) ? 'border-brand bg-selected text-brand' : 'border-line text-ink-2 hover:bg-hover',
                           )}
                         >
                           {item}
@@ -209,7 +209,7 @@ export default function Customers() {
                           aria-pressed={healthFilter.includes(r.key)}
                           className={cn(
                             'rounded-pill border px-2 py-0.5 text-[11.5px] font-medium transition-colors duration-150',
-                            healthFilter.includes(r.key) ? 'border-brand bg-brand-soft text-brand' : 'border-line text-ink-2 hover:bg-surface-2',
+                            healthFilter.includes(r.key) ? 'border-brand bg-selected text-brand' : 'border-line text-ink-2 hover:bg-hover',
                           )}
                         >
                           {r.label}
@@ -225,7 +225,7 @@ export default function Customers() {
                         setStatusFilter([]);
                         setHealthFilter([]);
                       }}
-                      className="w-full rounded-md border border-line px-2 py-1.5 text-[12px] font-medium text-ink-2 transition-colors duration-150 hover:bg-surface-2"
+                      className="w-full rounded-md border border-line px-2 py-1.5 text-[12px] font-medium text-ink-2 transition-colors duration-150 hover:bg-hover"
                     >
                       Clear all filters
                     </button>
@@ -240,7 +240,7 @@ export default function Customers() {
           type="button"
           whileTap={{ scale: 0.97 }}
           onClick={() => toast('Invite flow coming soon', { description: 'Add customers manually once provisioning ships.' })}
-          className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-[13px] font-medium text-white shadow-card transition-colors duration-150 hover:bg-brand-strong"
+          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-[13px] font-medium text-on-primary shadow-card transition-colors duration-150 hover:bg-primary-hover"
         >
           <UserPlus size={15} />
           Add customer
@@ -263,7 +263,7 @@ export default function Customers() {
               onClick={() => setSegment(s)}
               className={cn(
                 'rounded-pill px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-150',
-                active ? 'bg-brand-soft text-brand' : 'text-ink-2 hover:bg-surface-2',
+                active ? 'bg-selected text-brand' : 'text-ink-2 hover:bg-hover',
               )}
             >
               {s} <span className={cn('font-mono text-[11px]', active ? 'text-brand' : 'text-ink-3')}>({SEGMENT_COUNTS[s].toLocaleString('en-US')})</span>

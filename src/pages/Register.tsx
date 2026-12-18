@@ -131,7 +131,7 @@ export default function Register() {
             租户名称 <span className="text-ink-3">（可选，默认取邮箱前缀）</span>
           </span>
           <input
-            className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
             placeholder="例如：张三的工作室"
             maxLength={40}
             value={displayName}
@@ -142,7 +142,7 @@ export default function Register() {
         <label className="block">
           <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">邮箱</span>
           <input
-            className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -161,7 +161,7 @@ export default function Register() {
           <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">邮箱验证码</span>
           <span className="flex gap-2">
             <input
-              className="h-10 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-3 text-[13.5px] tracking-[0.2em] text-ink-1 outline-none transition-colors placeholder:tracking-normal placeholder:text-ink-3 focus:border-brand"
+              className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 text-[13.5px] tracking-[0.2em] text-ink-1 outline-none transition-colors placeholder:tracking-normal placeholder:text-ink-3 focus:border-brand"
               inputMode="numeric"
               maxLength={6}
               placeholder="6 位数字"
@@ -172,7 +172,7 @@ export default function Register() {
               type="button"
               onClick={() => void sendCode()}
               disabled={sending || cooldown > 0}
-              className="h-10 shrink-0 rounded-md border border-line-strong px-3 text-[12.5px] font-medium text-ink-1 transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:text-ink-3"
+              className="h-10 shrink-0 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-ink-1 transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:text-ink-3"
             >
               {sending ? '发送中…' : cooldown > 0 ? `${cooldown}s 后重发` : '获取验证码'}
             </button>
@@ -183,7 +183,7 @@ export default function Register() {
           <label className="block">
             <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">密码</span>
             <input
-              className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+              className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
               type="password"
               autoComplete="new-password"
               placeholder="至少 8 位"
@@ -194,7 +194,7 @@ export default function Register() {
           <label className="block">
             <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">确认密码</span>
             <input
-              className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+              className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
               type="password"
               autoComplete="new-password"
               placeholder="再输一次"
@@ -214,7 +214,7 @@ export default function Register() {
         {error ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-danger/25 bg-danger/[0.06] px-3 py-2 text-[12.5px] leading-5 text-danger"
+            className="flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-[12.5px] leading-5 text-danger"
           >
             <AlertCircle size={14} className="mt-0.5 shrink-0" />
             <span>{error}</span>
@@ -224,7 +224,7 @@ export default function Register() {
         <button
           type="submit"
           disabled={pending}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-brand text-[13.5px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-[13.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending ? <Loader2 size={15} className="animate-spin" /> : null}
           {pending ? '创建中…' : '创建账号'}

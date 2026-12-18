@@ -1,7 +1,7 @@
 {
   "name": "my-app",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -14,7 +14,10 @@
     "dev:vite": "vite",
     "start": "node server/local-server.mjs",
     "restore-backup": "node scripts/restore-backup.mjs",
-    "rls-check": "node scripts/rls-check.mjs"
+    "rls-check": "node scripts/rls-check.mjs",
+    "client": "node server/local-server.mjs",
+    "verify:client": "node docs/tools/verify-client.mjs",
+    "verify:ui": "node docs/tools/verify-theme-client.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -92,5 +95,6 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
-  }
+  },
+  "description": "PromptDesk 本地客户端：本地 Node 宿主 + React 页面（无 Electron），管理提示词数据"
 }

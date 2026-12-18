@@ -17,14 +17,15 @@
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:42433';
 const CHROME = process.argv[3] || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const OUT = join(ROOT, 'docs', '验收', '验收结果-2026-12-18.json');
+const OUT = process.env.PD_VERIFY_OUT || join(ROOT, 'docs', '验收', '验收结果-2026-12-18.json');
+const SHOT_PREFIX = process.env.PD_VERIFY_PREFIX || '';
 const BASELINE_FILE = join(ROOT, 'docs', '验收', '基线-2026-12-18.json');
 const DEBUG_PORT = 9342;
 const PROJECT_ID = 12;
@@ -33,6 +34,28 @@ const NOTEBOOK_NAME = '记事本 4';
 const OTHER_NOTEBOOK_NAME = '记事本 5';
 const OUTSIDE = { x: 800, y: 20 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * 客户端宿主启动后，/api 需要会话 Cookie 或 x-pd-key。
+ * 从运行中实例的 runtime.json 读取本次启动密钥（PD_HOME 可指定客户端目录）。
+ */
+function readRuntime() {
+  const candidates = [];
+  if (process.env.PD_HOME) candidates.push(join(process.env.PD_HOME, 'runtime.json'));
+  candidates.push(join(homedir(), '.promptdesk', 'runtime.json'));
+  for (const file of candidates) {
+    try {
+      const rt = JSON.parse(readFileSync(file, 'utf8'));
+      if (rt?.app === 'promptdesk' && rt.key) return rt;
+    } catch {
+      /* 继续找下一个 */
+    }
+  }
+  return null;
+}
+const RUNTIME = readRuntime();
+const AUTH_HEADERS = RUNTIME?.key ? { 'x-pd-key': RUNTIME.key } : {};
+const ENTRY_URL = RUNTIME?.key ? `${BASE}/?key=${encodeURIComponent(RUNTIME.key)}` : `${BASE}/`;
 
 const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : null;
 const results = { startedAt: new Date().toISOString(), assertions: [], screenshots: [], fatal: null };
@@ -46,7 +69,7 @@ const assert = (id, name, pass, detail) => {
 
 async function api(path, init) {
   const res = await fetch(`${BASE}/api${path}`, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...AUTH_HEADERS },
     ...init,
   });
   const text = await res.text();
@@ -122,7 +145,7 @@ const chrome = spawn(CHROME, [
   '--window-size=1600,900',
   `--remote-debugging-port=${DEBUG_PORT}`,
   `--user-data-dir=${profile}`,
-  'about:blank',
+  ENTRY_URL,
 ]);
 
 let cdp = null;
@@ -215,7 +238,7 @@ async function dblclick(selector, options) {
 }
 async function shot(name) {
   const s = await cdp.send('Page.captureScreenshot', { format: 'png' });
-  const file = join(ROOT, 'docs', '验收', name);
+  const file = join(ROOT, 'docs', '验收', SHOT_PREFIX + name);
   writeFileSync(file, Buffer.from(s.data, 'base64'));
   results.screenshots.push(name);
 }
@@ -843,11 +866,11 @@ try {
     }
     return out;
   })()`);
-  assert('T2.1', '右/下/右下角热区透明无边框，cursor 正确，弹窗边框圆角不变', (
+  assert('T2.1', '右/下/右下角热区透明无边框，cursor 正确，弹窗边框保持 12px 圆角与 1px 细线', (
     handles.e && handles.s && handles.se &&
     handles.e.cursor === 'col-resize' && handles.s.cursor === 'row-resize' && handles.se.cursor === 'nwse-resize' &&
     [handles.e, handles.s, handles.se].every((h) => h.bg === 'rgba(0, 0, 0, 0)' && parseFloat(h.borderWidth) === 0) &&
-    initialRect.radius === '7px' && initialRect.borderWidth === '1px'
+    initialRect.radius === '12px' && initialRect.borderWidth === '1px'
   ), { initialRect, handles });
 
   // T2.2 拖右边 +120 → 宽 +240，高不变
@@ -1092,8 +1115,8 @@ try {
   await click('button[aria-label="Switch to light mode"]');
   await sleep(450);
   const lightBg = await evJson(`getComputedStyle(document.querySelector('[data-app-content]')).backgroundColor`);
-  assert('T6.7', '深色模式下两卡片使用深色语义 token（与 --surface 一致），无硬编码新色', (
-    dark.isDark === true && dark.contentBg === 'rgb(16, 19, 28)' && dark.sidebarBg === 'rgb(16, 19, 28)' && lightBg === 'rgb(255, 255, 255)'
+  assert('T6.7', '深色模式下地面/侧栏/内容卡片使用 openfilm 深色令牌（panel / raised），浅色内容卡仍为 raised', (
+    dark.isDark === true && dark.contentBg === 'rgb(32, 32, 32)' && dark.sidebarBg === 'rgb(25, 25, 25)' && lightBg === 'rgb(255, 255, 255)'
   ), { dark, lightBg });
 
   // T6.8 演示页 sticky 筛选栏
@@ -1117,9 +1140,9 @@ try {
   await waitForPage('/demo/overview', `!!document.querySelector('[data-app-main]') && (document.body.innerText || '').length > 100`);
   const overviewOk = await evJson(`(document.querySelectorAll('[data-app-sidebar]').length === 1)`);
   await cdp.send('Page.navigate', { url: `${BASE}/admin` });
-  await waitFor(() => ev(`document.readyState === 'complete' && (document.body.innerText || '').includes('本机数据')`), 12000, 200, '管理后台渲染');
-  const adminOk = await evJson(`(document.body.innerText || '').includes('数据总览') || (document.body.innerText || '').includes('本机数据')`);
-  assert('T6.9', '/projects、/demo/overview、/admin 均正常渲染', projectsOk === true && overviewOk === true && adminOk === true, { projectsOk, overviewOk, adminOk });
+  await waitFor(() => ev(`document.readyState === 'complete' && location.pathname === '/data' && (document.body.innerText || '').includes('数据与备份')`), 12000, 200, '本地客户端 /admin 重定向到 /data');
+  const adminOk = await evJson(`location.pathname === '/data' && (document.body.innerText || '').includes('数据与备份')`);
+  assert('T6.9', '/projects、/demo/overview、/admin（本地模式重定向到数据与备份）均正常渲染', projectsOk === true && overviewOk === true && adminOk === true, { projectsOk, overviewOk, adminOk });
 
   /* ============================================================ 运行期错误 */
   const errs = await evJson(`window.__errs || []`);

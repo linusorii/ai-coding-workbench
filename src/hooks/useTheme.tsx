@@ -44,7 +44,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const apply = useCallback((t: Theme) => {
     const resolved = t === 'system' ? systemTheme() : t;
     setResolvedTheme(resolved);
-    document.documentElement.classList.toggle('dark', resolved === 'dark');
+    const root = document.documentElement;
+    root.classList.toggle('dark', resolved === 'dark');
+    // data-theme 与 class 同步（openfilm 的主题约定；两者都是令牌选择器）
+    root.dataset.theme = resolved;
   }, []);
 
   useEffect(() => {

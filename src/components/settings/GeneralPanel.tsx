@@ -82,7 +82,7 @@ export default function GeneralPanel() {
             className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-full"
             aria-label="Change avatar"
           >
-            <span className="v-brand-gradient grid h-full w-full place-items-center text-[16px] font-semibold text-white">
+            <span className="v-brand-gradient grid h-full w-full place-items-center text-[16px] font-semibold text-[#04241c]">
               AR
             </span>
             <span className="absolute inset-0 grid place-items-center bg-black/55 text-[11px] font-semibold text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100">
@@ -110,7 +110,7 @@ export default function GeneralPanel() {
             <div className="sm:col-span-2">
               <FieldLabel>Timezone</FieldLabel>
               <Select value={profile.tz} onValueChange={(v) => setProfile((s) => ({ ...s, tz: v }))}>
-                <SelectTrigger className="w-full border-line-strong bg-surface text-[13px] text-ink-1">
+                <SelectTrigger className="w-full border-line bg-surface-2 text-[13px] text-ink-1">
                   <SelectValue placeholder="Select timezone" />
                 </SelectTrigger>
                 <SelectContent>

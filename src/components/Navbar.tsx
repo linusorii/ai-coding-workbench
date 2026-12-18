@@ -3,10 +3,11 @@ import { LOCAL_MODE } from '@/local-mode';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
-  CloudDownload,
   Database,
+  Download,
   FileBarChart2,
   FolderKanban,
+  HardDrive,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -16,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/cloud/auth';
+import { errorText, getClientBridge } from '@/lib/native';
 import { cn } from '@/lib/utils';
 
 /**
@@ -59,6 +62,18 @@ const GROUPS: NavGroup[] = [
     defaultOpen: true,
     children: [{ to: '/projects', label: '我的项目', icon: FolderKanban }],
   },
+  // 本地客户端：统一在工作台里管理数据与备份（旧的 /admin 数据总览入口重定向到 /data）
+  ...(LOCAL_MODE
+    ? [
+        {
+          key: 'client',
+          label: '本机',
+          icon: HardDrive,
+          defaultOpen: true,
+          children: [{ to: '/data', label: '数据与备份', icon: Database }],
+        } satisfies NavGroup,
+      ]
+    : []),
   {
     key: 'demo',
     label: '演示看板',
@@ -162,7 +177,7 @@ function SidebarBody({
                   className={cn(
                     'flex h-10 w-full items-center gap-2.5 rounded-md px-3 text-[13.5px] font-medium transition-colors',
                     collapsed && 'justify-center px-0',
-                    active ? 'text-ink-1' : 'text-ink-2 hover:bg-surface-2 hover:text-ink-1',
+                    active ? 'text-ink-1' : 'text-ink-2 hover:bg-hover hover:text-ink-1',
                   )}
                   aria-expanded={open}
                 >
@@ -200,14 +215,21 @@ function SidebarBody({
                             <NavLink
                               to={child.to}
                               onClick={onNavigate}
+                              data-nav-active={childActive ? 'true' : undefined}
                               className={cn(
                                 'relative my-0.5 flex h-9 items-center gap-2.5 rounded-md pl-10 pr-3 text-[13px] transition-colors',
                                 childActive
-                                  ? 'bg-brand-soft font-medium text-brand'
-                                  : 'text-ink-2 hover:bg-surface-2 hover:text-ink-1',
+                                  ? 'bg-selected font-medium text-ink-1'
+                                  : 'text-ink-2 hover:bg-hover hover:text-ink-1',
                               )}
                             >
-                              <ChildIcon size={15} className="shrink-0 opacity-80" />
+                              {childActive ? (
+                                <span
+                                  data-nav-active-bar
+                                  className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r-full bg-brand"
+                                />
+                              ) : null}
+                              <ChildIcon size={15} className={cn('shrink-0', childActive ? 'opacity-90' : 'opacity-70')} />
                               <span className="truncate">{child.label}</span>
                             </NavLink>
                           </li>
@@ -228,11 +250,11 @@ function SidebarBody({
             <button
               type="button"
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface-2',
+                'flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-hover',
                 collapsed && 'justify-center px-0',
               )}
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-soft text-[12px] font-semibold text-brand">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-[12px] font-semibold text-ink-2">
                 {displayName.slice(0, 1).toUpperCase()}
               </span>
               {!collapsed && (
@@ -247,46 +269,38 @@ function SidebarBody({
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-56">
             <DropdownMenuLabel className="text-[11px] font-normal text-ink-3">
-              {LOCAL_MODE ? '本机数据' : isAdmin ? '平台管理员' : '租户账号'}
+              {LOCAL_MODE ? '本机客户端' : isAdmin ? '平台管理员' : '租户账号'}
             </DropdownMenuLabel>
             {LOCAL_MODE ? (
               <>
-              <DropdownMenuItem onSelect={() => navigate('/import')}>
-                <CloudDownload size={15} className="mr-2" /> 从云端导入数据
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  void (async () => {
-                    try {
-                      const res = await fetch('/api/export');
-                      if (!res.ok) throw new Error('导出失败');
-                      const blob = await res.blob();
-                      const url = URL.createObjectURL(blob);
-                      const link = document.createElement('a');
-                      const stamp = new Date().toISOString().slice(0, 10);
-                      link.href = url;
-                      link.download = `promptdesk-backup-${stamp}.json`;
-                      document.body.appendChild(link);
-                      link.click();
-                      link.remove();
-                      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-                    } catch {
-                      window.alert('导出失败：请确认本地服务正在运行');
-                    }
-                  })();
-                }}
-              >
-                <Database size={15} className="mr-2" /> 导出数据备份
-              </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigate('/data')}>
+                  <Database size={15} className="mr-2" /> 数据与备份
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    void (async () => {
+                      try {
+                        const today = new Date().toISOString().slice(0, 10);
+                        const result = await getClientBridge().exportBackup({
+                          suggestedName: `promptdesk-backup-${today}.json`,
+                        });
+                        if (result.saved) toast.success(`备份已保存到 ${result.path}`);
+                      } catch (cause) {
+                        toast.error(errorText(cause, '导出失败：请确认本地服务正在运行'));
+                      }
+                    })();
+                  }}
+                >
+                  <Download size={15} className="mr-2" /> 导出数据备份
+                </DropdownMenuItem>
               </>
-            ) : null}
-            {isAdmin ? (
-              <DropdownMenuItem onSelect={() => navigate('/admin')}>
-                <ShieldCheck size={15} className="mr-2" /> {LOCAL_MODE ? '数据总览' : '平台总后台'}
-              </DropdownMenuItem>
-            ) : null}
-            {LOCAL_MODE ? null : (
+            ) : (
               <>
+                {isAdmin ? (
+                  <DropdownMenuItem onSelect={() => navigate('/admin')}>
+                    <ShieldCheck size={15} className="mr-2" /> 平台总后台
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => {
@@ -307,11 +321,11 @@ function SidebarBody({
 export default function Navbar({ collapsed, mobileOpen, onMobileClose }: NavbarProps) {
   return (
     <>
-      {/* 桌面端：导航是一张独立卡片，高度跟随外层 flex 容器 */}
+      {/* 桌面端：导航是一张面板卡片（panel 表面），高度跟随外层 flex 容器 */}
       <aside
         data-app-sidebar
         className={cn(
-          'themed hidden h-full shrink-0 overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-[width] [transition-duration:250ms] ease-out md:block',
+          'themed hidden h-full shrink-0 overflow-hidden rounded-xl border border-line bg-panel transition-[width] [transition-duration:250ms] ease-out md:block',
           collapsed ? 'w-[68px]' : 'w-[264px]',
         )}
       >
@@ -335,13 +349,13 @@ export default function Navbar({ collapsed, mobileOpen, onMobileClose }: NavbarP
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="fixed inset-y-3 left-3 z-50 w-[264px] overflow-hidden rounded-xl border border-line bg-surface shadow-pop md:hidden"
+              className="fixed inset-y-3 left-3 z-50 w-[264px] overflow-hidden rounded-xl border border-line bg-panel shadow-pop md:hidden"
             >
               <button
                 type="button"
                 onClick={onMobileClose}
                 aria-label="关闭菜单"
-                className="absolute right-3 top-4 z-10 grid h-8 w-8 place-items-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink-1"
+                className="absolute right-3 top-4 z-10 grid h-8 w-8 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink-1"
               >
                 <X size={16} />
               </button>

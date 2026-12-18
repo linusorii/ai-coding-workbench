@@ -20,10 +20,10 @@ export interface MetricDef {
 }
 
 export const METRICS: readonly MetricDef[] = [
-  { id: 'signups', label: 'Signups', color: '#6366F1', unit: 'count', seed: 101, base: 1180 },
-  { id: 'users', label: 'Active users', color: '#22D3EE', unit: 'count', seed: 202, base: 22100 },
-  { id: 'revenue', label: 'Revenue', color: '#34D399', unit: 'currency', seed: 303, base: 9400 },
-  { id: 'conversion', label: 'Conversion', color: '#FBBF24', unit: 'percent', seed: 404, base: 3.35 },
+  { id: 'signups', label: 'Signups', color: 'var(--chart-1)', unit: 'count', seed: 101, base: 1180 },
+  { id: 'users', label: 'Active users', color: 'var(--chart-2)', unit: 'count', seed: 202, base: 22100 },
+  { id: 'revenue', label: 'Revenue', color: 'var(--chart-3)', unit: 'currency', seed: 303, base: 9400 },
+  { id: 'conversion', label: 'Conversion', color: 'var(--chart-4)', unit: 'percent', seed: 404, base: 3.35 },
 ];
 
 export const MAX_ACTIVE_METRICS = 3;
@@ -89,10 +89,10 @@ export interface FunnelStage {
 }
 
 export const FUNNEL_STAGES: readonly FunnelStage[] = [
-  { name: 'Visited site', value: 84210, pct: 100, note: '100% of traffic', color: '#6366F1', timeToNext: '3h 12m', spark: seededSeries(11, 14, 80, 6, 0.5) },
-  { name: 'Signed up', value: 21846, pct: 25.9, note: '25.9% of visits', color: '#22D3EE', timeToNext: '2d 4h', spark: seededSeries(22, 14, 21, 1.6, 0.12) },
-  { name: 'Activated', value: 9422, pct: 43.1, note: '43.1% of signups', color: '#A78BFA', timeToNext: '6d 18h', spark: seededSeries(33, 14, 9.2, 0.8, 0.05) },
-  { name: 'Upgraded', value: 3118, pct: 33.1, note: '33.1% of activated', color: '#34D399', timeToNext: '—', spark: seededSeries(44, 14, 3.1, 0.3, 0.02) },
+  { name: 'Visited site', value: 84210, pct: 100, note: '100% of traffic', color: 'var(--chart-1)', timeToNext: '3h 12m', spark: seededSeries(11, 14, 80, 6, 0.5) },
+  { name: 'Signed up', value: 21846, pct: 25.9, note: '25.9% of visits', color: 'var(--chart-2)', timeToNext: '2d 4h', spark: seededSeries(22, 14, 21, 1.6, 0.12) },
+  { name: 'Activated', value: 9422, pct: 43.1, note: '43.1% of signups', color: 'var(--chart-6)', timeToNext: '6d 18h', spark: seededSeries(33, 14, 9.2, 0.8, 0.05) },
+  { name: 'Upgraded', value: 3118, pct: 33.1, note: '33.1% of activated', color: 'var(--chart-3)', timeToNext: '—', spark: seededSeries(44, 14, 3.1, 0.3, 0.02) },
 ];
 
 /** drop-off between stage i-1 and i */
