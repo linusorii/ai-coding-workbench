@@ -1,0 +1,303 @@
+/**
+ * PromptDesk 桌面客户端（Electron 主进程）。
+ *
+ * 与 OpenFilm 桌面端同一形态：Electron 提供原生窗口与系统集成，业务页面仍是同一套 React 产物，
+ * 本地宿主（server/local-server.mjs）直接在主进程内启动，不依赖用户机器上另装 Node，
+ * 也不打开系统浏览器。数据目录与浏览器宿主完全共用 `~/.promptdesk`（PD_HOME 可覆盖）。
+ *
+ * 主进程只做这些事：
+ *   · 单实例锁（第二次启动聚焦已有窗口）；
+ *   · 在进程内启动宿主（随机端口、会话密钥、只监听 127.0.0.1），原生文件对话框交给 Electron；
+ *   · 创建窗口加载入口地址（`/?key=` 换 HttpOnly 会话 Cookie 后 302 去掉 key）；
+ *   · 外链用系统浏览器打开、阻止窗口内跳转到宿主以外的地址；
+ *   · 记忆窗口位置与大小；退出时关闭宿主并清理 runtime.json。
+ */
+import { app, BrowserWindow, Menu, dialog, nativeTheme, screen, shell } from 'electron';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startLocalHost } from './server/local-server.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const isMac = process.platform === 'darwin';
+const APP_ID = 'dev.promptdesk.app';
+const APP_NAME = 'PromptDesk';
+
+/* 调试 / 验收用：PD_DEBUG_PORT 打开 Chromium 远程调试端口（仅本地回环） */
+if (process.env.PD_DEBUG_PORT) {
+  app.commandLine.appendSwitch('remote-debugging-port', String(Number(process.env.PD_DEBUG_PORT)));
+}
+
+app.setName(APP_NAME);
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
+/* 固定 userData 位置：窗口状态与 Chromium 会话 Cookie 跟随应用名，不随开发目录变化 */
+app.setPath('userData', path.join(app.getPath('appData'), APP_NAME));
+
+let host = null;
+let mainWindow = null;
+let cleanupStarted = false;
+
+/* ---------------------------------------------------------------- 窗口状态 */
+
+function stateFile() {
+  return path.join(app.getPath('userData'), 'window-state.json');
+}
+
+function readWindowState() {
+  try {
+    const raw = JSON.parse(readFileSync(stateFile(), 'utf8'));
+    const width = Number(raw.width);
+    const height = Number(raw.height);
+    const state = {
+      width: Number.isFinite(width) ? Math.max(1024, Math.min(3600, Math.round(width))) : 1320,
+      height: Number.isFinite(height) ? Math.max(680, Math.min(2400, Math.round(height))) : 840,
+    };
+    if (Number.isFinite(raw.x) && Number.isFinite(raw.y)) {
+      const bounds = { x: Math.round(raw.x), y: Math.round(raw.y), width: state.width, height: state.height };
+      const visible = screen.getAllDisplays().some((display) => {
+        const area = display.workArea;
+        return (
+          bounds.x < area.x + area.width - 80 &&
+          bounds.x + bounds.width > area.x + 80 &&
+          bounds.y < area.y + area.height - 40 &&
+          bounds.y + bounds.height > area.y + 40
+        );
+      });
+      if (visible) {
+        state.x = bounds.x;
+        state.y = bounds.y;
+      }
+    }
+    if (raw.maximized === true) state.maximized = true;
+    return state;
+  } catch {
+    return { width: 1320, height: 840 };
+  }
+}
+
+function saveWindowState(win) {
+  try {
+    if (!win || win.isDestroyed()) return;
+    const maximized = win.isMaximized();
+    const bounds = maximized ? win.getNormalBounds() : win.getBounds();
+    mkdirSync(path.dirname(stateFile()), { recursive: true });
+    writeFileSync(stateFile(), JSON.stringify({ ...bounds, maximized }, null, 2), 'utf8');
+  } catch {
+    /* 窗口状态只是体验优化，写失败不影响退出 */
+  }
+}
+
+/* -------------------------------------------------------------------- 菜单 */
+
+function buildMenu() {
+  const viewItems = [
+    { role: 'reload', label: '重新加载' },
+    { role: 'togglefullscreen', label: '切换全屏' },
+  ];
+  if (!app.isPackaged || process.env.PD_DEBUG_PORT) {
+    viewItems.push({ type: 'separator' }, { role: 'toggleDevTools', label: '开发者工具' });
+  }
+  const template = [
+    ...(isMac
+      ? [
+          {
+            label: APP_NAME,
+            submenu: [
+              { role: 'about', label: `关于 ${APP_NAME}` },
+              { type: 'separator' },
+              { role: 'hide', label: `隐藏 ${APP_NAME}` },
+              { role: 'hideOthers', label: '隐藏其他' },
+              { role: 'unhide', label: '显示全部' },
+              { type: 'separator' },
+              { role: 'quit', label: `退出 ${APP_NAME}` },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: '编辑',
+      submenu: [
+        { role: 'undo', label: '撤销' },
+        { role: 'redo', label: '重做' },
+        { type: 'separator' },
+        { role: 'cut', label: '剪切' },
+        { role: 'copy', label: '复制' },
+        { role: 'paste', label: '粘贴' },
+        { role: 'selectAll', label: '全选' },
+      ],
+    },
+    { label: '视图', submenu: viewItems },
+    {
+      label: '窗口',
+      submenu: isMac
+        ? [
+            { role: 'minimize', label: '最小化' },
+            { role: 'zoom', label: '缩放' },
+            { type: 'separator' },
+            { role: 'front', label: '前置全部窗口' },
+          ]
+        : [
+            { role: 'minimize', label: '最小化' },
+            { role: 'close', label: '关闭' },
+          ],
+    },
+  ];
+  return Menu.buildFromTemplate(template);
+}
+
+/* ---------------------------------------------------------------- 原生对话框 */
+
+const nativeDialogs = {
+  saveBackup: async (defaultName, defaultDir) => {
+    const options = {
+      title: '导出 PromptDesk 备份',
+      defaultPath: path.join(defaultDir, defaultName),
+      filters: [
+        { name: 'PromptDesk 备份', extensions: ['json'] },
+        { name: '所有文件', extensions: ['*'] },
+      ],
+    };
+    const result = mainWindow && !mainWindow.isDestroyed()
+      ? await dialog.showSaveDialog(mainWindow, options)
+      : await dialog.showSaveDialog(options);
+    return result.canceled || !result.filePath ? null : result.filePath;
+  },
+  openBackup: async (defaultDir, title = '选择 PromptDesk 备份文件') => {
+    const options = {
+      title,
+      defaultPath: defaultDir,
+      properties: ['openFile'],
+      filters: [
+        { name: 'PromptDesk 备份', extensions: ['json'] },
+        { name: '所有文件', extensions: ['*'] },
+      ],
+    };
+    const result = mainWindow && !mainWindow.isDestroyed()
+      ? await dialog.showOpenDialog(mainWindow, options)
+      : await dialog.showOpenDialog(options);
+    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
+  },
+};
+
+/* -------------------------------------------------------------------- 窗口 */
+
+function createWindow(entryUrl) {
+  const state = readWindowState();
+  mainWindow = new BrowserWindow({
+    width: state.width,
+    height: state.height,
+    ...(state.x !== undefined && state.y !== undefined ? { x: state.x, y: state.y } : {}),
+    minWidth: 1024,
+    minHeight: 680,
+    show: false,
+    title: APP_NAME,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#141414' : '#ededed',
+    autoHideMenuBar: !isMac,
+    icon: path.join(here, 'icon.png'),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: !app.isPackaged || Boolean(process.env.PD_DEBUG_PORT),
+    },
+  });
+
+  if (state.maximized) mainWindow.maximize();
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+  });
+
+  /* 站内链接留在窗口内；外链交给系统默认浏览器，不在客户端里新开窗口 */
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url).catch(() => {});
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    try {
+      const target = new URL(targetUrl);
+      const self = new URL(host.origin);
+      if (target.origin !== self.origin) {
+        event.preventDefault();
+        if (/^https?:$/i.test(target.protocol)) void shell.openExternal(targetUrl).catch(() => {});
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.webContents.on('did-fail-load', (_event, code, description, validatedUrl, isMainFrame) => {
+    if (!isMainFrame || code === -3 /* ERR_ABORTED：302 换 Cookie 后的正常中断 */) return;
+    console.error(`[promptdesk] 页面加载失败 ${code} ${description} ${validatedUrl}`);
+  });
+
+  mainWindow.on('close', () => saveWindowState(mainWindow));
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  void mainWindow.loadURL(entryUrl);
+}
+
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+/* -------------------------------------------------------------------- 生命周期 */
+
+async function cleanupHost() {
+  cleanupStarted = true;
+  try {
+    await host?.close();
+  } catch {
+    /* 宿主已退出或端口已释放 */
+  }
+  host = null;
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => focusMainWindow());
+
+  app.whenReady().then(async () => {
+    Menu.setApplicationMenu(buildMenu());
+    try {
+      host = await startLocalHost({
+        openBrowser: false,
+        reuseExisting: false,
+        silent: true,
+        dialogs: nativeDialogs,
+        onQuit: () => app.quit(),
+      });
+    } catch (error) {
+      dialog.showErrorBox(
+        `${APP_NAME} 启动失败`,
+        `${error instanceof Error ? error.message : String(error)}\n\n请确认本机数据目录可写后重试。`,
+      );
+      app.exit(1);
+      return;
+    }
+    createWindow(host.entryUrl);
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0 && host) createWindow(host.entryUrl);
+      else focusMainWindow();
+    });
+  }).catch((error) => {
+    dialog.showErrorBox(`${APP_NAME} 启动失败`, error instanceof Error ? error.message : String(error));
+    app.exit(1);
+  });
+
+  app.on('window-all-closed', () => {
+    if (!isMac) app.quit();
+  });
+
+  app.on('before-quit', (event) => {
+    if (!host || cleanupStarted) return;
+    event.preventDefault();
+    void cleanupHost().finally(() => app.quit());
+  });
+}

@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-12-18T10:32:59.841Z",
+  "startedAt": "2026-12-18T11:37:38.656Z",
   "assertions": [
     {
       "id": "C-01",
       "name": "首次启动创建客户端数据目录并从仓库遗留数据迁移（只复制）",
       "pass": true,
       "detail": {
-        "homeDbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a\\data\\db.json",
+        "homeDbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a\\data\\db.json",
         "migratedCounts": {
           "projects": 14,
           "prompts": 17,
@@ -21,15 +21,15 @@
         },
         "runtime": {
           "app": "promptdesk",
-          "version": "0.2.0",
-          "pid": 17664,
+          "version": "0.3.0",
+          "pid": 42580,
           "port": 42620,
           "origin": "http://127.0.0.1:42620",
-          "key": "ede0f84877fc01312e812fb5e7775e67f8fa2b7985331b16",
-          "startedAt": "2026-12-18T10:32:59.927Z",
-          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a",
-          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a\\data",
-          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a\\data\\db.json"
+          "key": "c1776cb90276f696a4f0eaf300e1cceaba005bc0f2fe8587",
+          "startedAt": "2026-12-18T11:37:38.750Z",
+          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a",
+          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a\\data",
+          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a\\data\\db.json"
         }
       }
     },
@@ -39,11 +39,11 @@
       "pass": true,
       "detail": {
         "app": "promptdesk",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "port": 42620,
         "origin": "http://127.0.0.1:42620",
         "keyLength": 48,
-        "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a\\data"
+        "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a\\data"
       }
     },
     {
@@ -103,14 +103,14 @@
         "hello": {
           "flavor": "web",
           "mode": "client",
-          "version": "0.2.0",
+          "version": "0.3.0",
           "port": 42620,
           "origin": "http://127.0.0.1:42620",
-          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a",
-          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a\\data",
-          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a\\data\\db.json",
-          "backupsDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a\\data\\backups",
-          "startedAt": "2026-12-18T10:32:59.927Z"
+          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a",
+          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a\\data",
+          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a\\data\\db.json",
+          "backupsDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a\\data\\backups",
+          "startedAt": "2026-12-18T11:37:38.750Z"
         }
       }
     },
@@ -121,7 +121,7 @@
       "detail": {
         "result": {
           "saved": true,
-          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\client-export.json"
+          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\client-export.json"
         },
         "projects": 14
       }
@@ -133,7 +133,7 @@
       "detail": {
         "backupName": "db-2026-12-18.json",
         "items": 6,
-        "dir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\home-a\\data\\backups"
+        "dir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\home-a\\data\\backups"
       }
     },
     {
@@ -146,7 +146,7 @@
         "restore": {
           "restored": true,
           "name": "db-2026-12-18.json",
-          "safety": "db.before-restore-2026-12-18T10-33-00.json",
+          "safety": "db.before-restore-2026-12-18T11-37-39.json",
           "counts": {
             "projects": 15,
             "prompts": 17,
@@ -155,7 +155,7 @@
           }
         },
         "safetyFiles": [
-          "db.before-restore-2026-12-18T10-33-00.json"
+          "db.before-restore-2026-12-18T11-37-39.json"
         ]
       }
     },
@@ -167,7 +167,7 @@
         "picked": {
           "picked": true,
           "name": "client-export.json",
-          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\client-export.json",
+          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\client-export.json",
           "size": 1824370,
           "counts": {
             "projects": 14,
@@ -193,7 +193,7 @@
               "notebooks": 9,
               "groups": 3
             },
-            "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-WsDEJR\\client-export.json"
+            "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-dZjQIV\\client-export.json"
           }
         }
       }
@@ -276,7 +276,7 @@
     }
   ],
   "fatal": null,
-  "finishedAt": "2026-12-18T10:33:01.379Z",
+  "finishedAt": "2026-12-18T11:37:40.355Z",
   "summary": {
     "total": 19,
     "passed": 19,

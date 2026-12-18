@@ -6,7 +6,8 @@
  */
 
 export interface ClientHello {
-  flavor: 'web';
+  /** desktop = Electron 桌面客户端；web = 一键启动.bat / 浏览器宿主 */
+  flavor: 'web' | 'desktop';
   mode: 'client';
   version: string;
   port: number;

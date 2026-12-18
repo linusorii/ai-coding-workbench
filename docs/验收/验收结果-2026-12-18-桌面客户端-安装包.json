@@ -1,0 +1,169 @@
+{
+  "startedAt": "2026-12-18T11:37:18.237Z",
+  "mode": "installer",
+  "assertions": [
+    {
+      "id": "D-01",
+      "name": "安装包存在且 PE 版本信息正确（ProductName=PromptDesk，版本跟随 package.json）",
+      "pass": true,
+      "detail": {
+        "sizeMb": 116.5,
+        "meta": {
+          "ProductName": "PromptDesk",
+          "ProductVersion": "0.3.0"
+        }
+      }
+    },
+    {
+      "id": "D-02",
+      "name": "安装包静默安装成功：生成 PromptDesk.exe 与卸载程序",
+      "pass": true,
+      "detail": {
+        "status": 0,
+        "installedExe": true,
+        "uninstaller": true
+      }
+    },
+    {
+      "id": "D-03",
+      "name": "桌面窗口加载本机页面：标题正确、地址栏不含启动密钥、宿主只监听回环",
+      "pass": true,
+      "detail": {
+        "href": "http://127.0.0.1:42433/projects",
+        "title": "PromptDesk — 提示词管理台",
+        "hasKeyInUrl": false,
+        "origin": "http://127.0.0.1:42433",
+        "visible": "visible",
+        "viewport": [
+          1306,
+          803
+        ],
+        "runtimeOrigin": "http://127.0.0.1:42433"
+      }
+    },
+    {
+      "id": "D-04",
+      "name": "原生桥 client:hello 返回桌面形态：flavor=desktop、版本一致、数据目录为隔离 PD_HOME",
+      "pass": true,
+      "detail": {
+        "flavor": "desktop",
+        "version": "0.3.0",
+        "port": 42433,
+        "homeMatches": true
+      }
+    },
+    {
+      "id": "D-05",
+      "name": "我的项目页渲染 14 张项目卡（与种子快照一致，无控制台错误）",
+      "pass": true,
+      "detail": {
+        "cards": 14,
+        "summary": "共 14 个项目 · 17 条提示词",
+        "hasTitle": true,
+        "expectProjects": 14,
+        "consoleErrors": []
+      }
+    },
+    {
+      "id": "D-06",
+      "name": "/data「数据与备份」展示桌面客户端信息（版本、本机地址、桌面形态说明）",
+      "pass": true,
+      "detail": {
+        "path": "/data",
+        "hasTitle": true,
+        "desktopFlavorText": true,
+        "version": true,
+        "origin": true,
+        "stats": true
+      }
+    },
+    {
+      "id": "D-07",
+      "name": "「立即备份」通过宿主写入当日快照并在页面提示",
+      "pass": true,
+      "detail": {
+        "beforeMtime": 1797593845119.214,
+        "afterMtime": 1797593846188.4229,
+        "backups": [
+          "db-2026-12-18.json"
+        ],
+        "size": 1824988
+      }
+    },
+    {
+      "id": "D-08",
+      "name": "原生导出通道写出完整备份 JSON（项目 / 提示词数量与种子一致）",
+      "pass": true,
+      "detail": {
+        "saved": true,
+        "projects": 14,
+        "prompts": 17,
+        "notebooks": 11
+      }
+    },
+    {
+      "id": "D-09",
+      "name": "原生选取备份通道预览计数正确",
+      "pass": true,
+      "detail": {
+        "picked": true,
+        "name": "export-test.json",
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-oFiE7P\\home\\export-test.json",
+        "size": 1824988,
+        "counts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 11,
+          "groups": 3
+        }
+      }
+    },
+    {
+      "id": "D-10",
+      "name": "确认导入复用同一写入口并返回导入计数（数据保持一致）",
+      "pass": true,
+      "detail": {
+        "imported": true,
+        "counts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 11,
+          "groups": 3
+        },
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-oFiE7P\\home\\export-test.json"
+      }
+    },
+    {
+      "id": "D-11",
+      "name": "页面「关闭本地服务」通道会真正退出桌面进程并清理 runtime.json、释放端口",
+      "pass": true,
+      "detail": {
+        "exited": true,
+        "exitCode": 0,
+        "runtimeRemoved": true,
+        "portClosed": true
+      }
+    },
+    {
+      "id": "D-12",
+      "name": "静默卸载移除安装目录（安装包可完整卸载）",
+      "pass": true,
+      "detail": {
+        "status": 0,
+        "exeGone": true
+      }
+    }
+  ],
+  "screenshots": [
+    "桌面-安装-01-我的项目.png",
+    "桌面-安装-02-数据与备份.png"
+  ],
+  "fatal": null,
+  "consoleErrors": [],
+  "finishedAt": "2026-12-18T11:37:30.023Z",
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": []
+  }
+}

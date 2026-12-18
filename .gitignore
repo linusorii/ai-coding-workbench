@@ -24,3 +24,8 @@ Thumbs.db
 # Local single-machine data: db.json plus daily snapshots (~11 MB, grows forever).
 # Backups are made by copying the file, never through git.
 data/
+
+# Desktop client build outputs
+release/
+desktop/node_modules/
+desktop/.release/

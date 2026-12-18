@@ -1,5 +1,9 @@
 /**
- * PromptDesk 客户端宿主（对齐 openfilm 的本地 Node 宿主实现方式：无 Electron、单进程、同源）。
+ * PromptDesk 客户端宿主（与 openfilm 的本地 Node 宿主同构）。
+ *
+ * 既可作为独立进程启动（`node server/local-server.mjs` / 一键启动.bat / 浏览器模式），
+ * 也可被桌面客户端（Electron 主进程 `desktop/main.mjs`）直接 import 后在进程内启动
+ * （`startLocalHost({ openBrowser: false, dialogs, onQuit })`）。
  *
  * 一个进程同时提供：
  *   · `/api/*`       本地数据服务（server/local-api.mjs，数据在客户端数据目录）
@@ -11,7 +15,7 @@
  *   · 启动生成一次性密钥：入口 `/?key=<key>` 校验后下发 HttpOnly + SameSite=Strict 会话 Cookie 并 302 去掉 key，
  *     之后同源请求凭 Cookie 访问；脚本 / 工具可用 `x-pd-key` 请求头；
  *   · 拒绝非回环 Host、跨源 Origin 与 cross-site 请求；不再下发通配 CORS；
- *   · 单实例：runtime.json 指向的旧实例健康时，只打开入口并退出；
+ *   · 单实例：runtime.json 指向的旧实例健康时，只打开入口并退出（桌面壳用 Electron 单实例锁，不走这条）；
  *   · 启动后自动打开默认浏览器（PD_NO_BROWSER=1 可关闭，供测试）。
  */
 import { createServer } from 'node:http';
@@ -19,6 +23,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, stat, writeFile, rename, unlink, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { resolveClientPaths, migrateLegacyData } from './paths.mjs';
 import {
@@ -213,20 +218,51 @@ async function serveStatic(res, method, distDir, pathname) {
   }
 }
 
-async function main() {
+/**
+ * 启动客户端宿主。
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.openBrowser]   是否自动打开系统默认浏览器（默认读 PD_NO_BROWSER）
+ * @param {boolean} [options.reuseExisting] 是否复用已有独立宿主实例（桌面壳传 false，用 Electron 单实例锁）
+ * @param {null | { saveBackup?: (defaultName: string, defaultDir: string) => Promise<string | null>, openBackup?: (defaultDir: string, title?: string) => Promise<string | null> }} [options.dialogs]
+ *   原生文件对话框（Electron 桌面壳传入 `dialog.showSaveDialog/showOpenDialog`；独立宿主留空走系统命令）
+ * @param {null | (() => void)} [options.onQuit] 页面调用 `client:quit` 时的回调（桌面壳传 `() => app.quit()`）
+ * @param {boolean} [options.silent]        不打印启动日志（桌面壳自带日志策略）
+ * @returns {Promise<{ origin: string, port: number, entryUrl: string, reused: boolean, close: () => Promise<void> }>}
+ */
+export async function startLocalHost(options = {}) {
+  const {
+    openBrowser = process.env.PD_NO_BROWSER !== '1',
+    reuseExisting = true,
+    dialogs = null,
+    onQuit = null,
+    silent = false,
+  } = options;
+  const log = (...args) => {
+    if (!silent) console.log(...args);
+  };
+
   /* 1. 首次使用默认目录时，把仓库遗留数据复制到客户端数据目录（只复制不删除） */
   const migrated = migrateLegacyData(paths);
   if (migrated.migrated) {
-    console.log(`[promptdesk] 已把仓库遗留数据复制到客户端数据目录：${migrated.to}`);
+    log(`[promptdesk] 已把仓库遗留数据复制到客户端数据目录：${migrated.to}`);
   }
 
-  /* 2. 单实例：已有健康实例则只打开新入口并退出 */
-  const existing = await runningInstance();
-  if (existing) {
-    const url = `${existing.origin}/?key=${encodeURIComponent(existing.key)}&v=${Date.now()}`;
-    console.log(`PromptDesk 客户端已在运行：${existing.origin}（已为您打开页面）`);
-    openUrl(url);
-    process.exit(0);
+  /* 2. 单实例：已有健康实例则只打开新入口并退出（仅独立宿主模式） */
+  if (reuseExisting) {
+    const existing = await runningInstance();
+    if (existing) {
+      const url = `${existing.origin}/?key=${encodeURIComponent(existing.key)}&v=${Date.now()}`;
+      log(`PromptDesk 客户端已在运行：${existing.origin}（已为您打开页面）`);
+      if (openBrowser) openUrl(url);
+      return {
+        origin: existing.origin,
+        port: Number(existing.port),
+        entryUrl: url,
+        reused: true,
+        close: async () => {},
+      };
+    }
   }
 
   /* 3. 先把本机数据加载起来（失败在启动阶段直接暴露） */
@@ -339,15 +375,31 @@ async function main() {
 
   const origin = `http://${HOST}:${currentPort}`;
   if (currentPort !== PREFERRED_PORT) {
-    console.log(`[promptdesk] 端口 ${PREFERRED_PORT} 已被其它程序占用，改用 ${currentPort}`);
+    log(`[promptdesk] 端口 ${PREFERRED_PORT} 已被其它程序占用，改用 ${currentPort}`);
   }
+  let closing = false;
+  const shutdown = async () => {
+    if (closing) return;
+    closing = true;
+    cleanupRuntimeSync();
+    await new Promise((resolve) => {
+      server.close(() => resolve());
+      // 客户端退出时不必等 keep-alive 空闲连接自然到期
+      server.closeAllConnections?.();
+    });
+    await unlink(paths.runtimeFile).catch(() => undefined);
+  };
   hostApi = createHostApi({
     paths,
     origin,
     startedAt: STARTED_AT,
     getSnapshot: getDataSnapshot,
     importData: importDataPayload,
-    quit: () => void shutdown(),
+    dialogs,
+    quit: () => {
+      if (onQuit) onQuit();
+      else void shutdown();
+    },
   });
 
   /* 5. 登记运行中实例（单实例探测 + 启动器复用入口） */
@@ -366,32 +418,42 @@ async function main() {
   await writeRuntime(runtime);
 
   const entryUrl = `${origin}/?key=${encodeURIComponent(KEY)}`;
-  console.log('\n  PromptDesk 客户端已启动');
-  console.log(`  页面：${origin}`);
-  console.log(`  数据：${paths.dbFile}`);
-  console.log(`  备份：${paths.backupsDir}`);
-  console.log('  关闭本窗口或按 Ctrl+C 即可停止客户端\n');
-  openUrl(entryUrl);
-
-  let closing = false;
-  async function shutdown() {
-    if (closing) return;
-    closing = true;
-    cleanupRuntimeSync();
-    await new Promise((resolve) => {
-      server.close(() => resolve());
-      // 客户端退出时不必等 keep-alive 空闲连接自然到期
-      server.closeAllConnections?.();
-    });
-    await unlink(paths.runtimeFile).catch(() => undefined);
-    process.exit(0);
+  if (!silent) {
+    console.log('\n  PromptDesk 客户端已启动');
+    console.log(`  页面：${origin}`);
+    console.log(`  数据：${paths.dbFile}`);
+    console.log(`  备份：${paths.backupsDir}`);
+    console.log('  关闭本窗口或按 Ctrl+C 即可停止客户端\n');
   }
-  process.on('SIGINT', () => void shutdown());
-  process.on('SIGTERM', () => void shutdown());
+  if (openBrowser) openUrl(entryUrl);
+  return { origin, port: currentPort, entryUrl, reused: false, close: shutdown };
 }
 
-main().catch((error) => {
-  console.error('\n[promptdesk] 客户端启动失败：', error instanceof Error ? error.message : error);
-  if (error?.code === 'EADDRINUSE') console.error('  端口被占用，请关闭占用该端口的程序后重试。');
-  process.exit(1);
-});
+/** 独立进程入口（`npm run client` / 一键启动.bat）；被 desktop/main.mjs import 时不执行 */
+const isMain = (() => {
+  try {
+    return Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+})();
+
+if (isMain) {
+  startLocalHost()
+    .then((host) => {
+      if (host.reused) {
+        process.exit(0);
+        return;
+      }
+      const stop = () => {
+        void host.close().finally(() => process.exit(0));
+      };
+      process.on('SIGINT', stop);
+      process.on('SIGTERM', stop);
+    })
+    .catch((error) => {
+      console.error('\n[promptdesk] 客户端启动失败：', error instanceof Error ? error.message : error);
+      if (error?.code === 'EADDRINUSE') console.error('  端口被占用，请关闭占用该端口的程序后重试。');
+      process.exit(1);
+    });
+}

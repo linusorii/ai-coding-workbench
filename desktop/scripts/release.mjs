@@ -1,0 +1,169 @@
+/**
+ * 打包 PromptDesk 桌面客户端安装包（electron-builder）。
+ *
+ * 用法：
+ *   npm run desktop:dist                       # 当前系统（Windows → NSIS exe；macOS → dmg + zip；Linux → AppImage + deb）
+ *   npm run desktop:dist -- --win --arch=x64   # 指定目标（在对应系统上构建；Windows 安装包也可在 macOS 上构建）
+ *   npm run desktop:dist -- --mac --arch=arm64
+ *   npm run desktop:dist -- --linux --arch=x64
+ *
+ * 产物复制到仓库根目录 `release/`，暂存与中间文件留在 `desktop/.release/`（已忽略）。
+ * 默认不做代码签名（CSC_IDENTITY_AUTO_DISCOVERY=false）；要用证书签名时按文档设置环境变量。
+ */
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { DESKTOP_DIR, ROOT_DIR, stageApp } from './stage.mjs';
+import { electronVersion, ensureElectron } from './electron.mjs';
+import { buildDeb } from './deb.mjs';
+
+const require = createRequire(import.meta.url);
+const args = process.argv.slice(2);
+const has = (flag) => args.includes(flag);
+const archArg = args.find((a) => a.startsWith('--arch='))?.slice('--arch='.length);
+const arch = archArg === 'arm64' || archArg === 'x64' ? archArg : process.arch === 'arm64' ? 'arm64' : 'x64';
+const platform = has('--win') ? 'win' : has('--mac') ? 'mac' : has('--linux') ? 'linux' : process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux';
+const buildDir = path.join(DESKTOP_DIR, 'build');
+const outDir = path.join(DESKTOP_DIR, '.release', 'out');
+const releaseDir = path.join(ROOT_DIR, 'release');
+
+const run = (command, commandArgs, options = {}) => {
+  execFileSync(command, commandArgs, { stdio: 'inherit', cwd: ROOT_DIR, ...options });
+};
+
+/* 1. 构建前端（类型检查 + Vite 产物） */
+console.log('[desktop] 构建前端产物（tsc -b && vite build）…');
+run(process.execPath, [path.join(ROOT_DIR, 'node_modules', 'typescript', 'bin', 'tsc'), '-b']);
+run(process.execPath, [path.join(ROOT_DIR, 'node_modules', 'vite', 'bin', 'vite.js'), 'build']);
+
+/* 2. 整理暂存目录 + 确认 Electron 就绪 */
+const { stageDir, version } = stageApp();
+ensureElectron();
+
+/* 3. 清理旧输出目录（避免上一次的中间文件混入 release/） */
+rmSync(outDir, { recursive: true, force: true });
+mkdirSync(outDir, { recursive: true });
+mkdirSync(releaseDir, { recursive: true });
+
+if (!process.env.CSC_LINK && !process.env.CSC_NAME && process.env.CSC_IDENTITY_AUTO_DISCOVERY === undefined) {
+  process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
+}
+
+const builder = require('electron-builder');
+/* Linux 目标：
+   · 在 Linux 上直接由 electron-builder 产出 AppImage + deb（fpm 由官方工具链提供）；
+   · 在 Windows / macOS 上交叉构建时，AppImage 链路依赖 Linux 符号链接与 mksquashfs，无法在非 Linux 主机完成，
+     这里只让 electron-builder 产出 linux-unpacked（dir），再用内置 deb.mjs 手写标准 .deb；
+     AppImage 由 CI（ubuntu-latest）或 Linux 主机补产。 */
+const crossLinux = platform === 'linux' && process.platform !== 'linux';
+const linuxTargets = crossLinux ? ['dir'] : ['AppImage', 'deb'];
+const config = {
+  appId: 'dev.promptdesk.app',
+  productName: 'PromptDesk',
+  copyright: 'Copyright © 2026 PromptDesk',
+  electronVersion: electronVersion(),
+  asar: true,
+  npmRebuild: false,
+  publish: null,
+  files: ['package.json', 'main.mjs', 'icon.png', 'server/**/*', 'dist/**/*'],
+  directories: { output: outDir, buildResources: buildDir },
+  win: {
+    target: ['nsis'],
+    icon: path.join(buildDir, 'icon.ico'),
+    artifactName: 'PromptDesk-Setup-${version}-${arch}.${ext}',
+  },
+  nsis: {
+    oneClick: false,
+    perMachine: false,
+    allowToChangeInstallationDirectory: true,
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
+    shortcutName: 'PromptDesk',
+    uninstallDisplayName: 'PromptDesk ${version}',
+    installerIcon: path.join(buildDir, 'icon.ico'),
+    uninstallerIcon: path.join(buildDir, 'icon.ico'),
+    installerHeaderIcon: path.join(buildDir, 'icon.ico'),
+    deleteAppDataOnUninstall: false,
+    artifactName: 'PromptDesk-Setup-${version}-${arch}.${ext}',
+  },
+  mac: {
+    target: ['dmg', 'zip'],
+    category: 'public.app-category.productivity',
+    icon: path.join(buildDir, 'icon.png'),
+    artifactName: 'PromptDesk-${version}-${arch}-mac.${ext}',
+    minimumSystemVersion: '12.0',
+    hardenedRuntime: true,
+    gatekeeperAssess: false,
+    notarize: false,
+    extendInfo: { NSHumanReadableCopyright: 'Copyright © 2026 PromptDesk' },
+  },
+  dmg: {
+    title: 'PromptDesk',
+    artifactName: 'PromptDesk-${version}-${arch}.${ext}',
+  },
+  linux: {
+    target: linuxTargets,
+    category: 'Utility',
+    icon: path.join(buildDir, 'icons'),
+    maintainer: 'PromptDesk <promptdesk@localhost>',
+    vendor: 'PromptDesk',
+    synopsis: 'PromptDesk 提示词管理台',
+    description: 'PromptDesk 提示词管理台桌面客户端：本地优先的提示词项目与记事本管理。',
+    artifactName: 'PromptDesk-${version}-${arch}.${ext}',
+    syncDesktopName: true,
+    desktop: {
+      entry: {
+        Name: 'PromptDesk',
+        Comment: 'PromptDesk 提示词管理台',
+        Categories: 'Utility;Office;',
+        StartupWMClass: 'promptdesk.desktop',
+      },
+    },
+  },
+  electronFuses: {
+    runAsNode: false,
+    enableCookieEncryption: true,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+  },
+};
+
+console.log(`[desktop] 打包 ${platform}-${arch}（v${version}）…`);
+await builder.build({
+  projectDir: stageDir,
+  publish: 'never',
+  ...(platform === 'win' ? { win: ['nsis'] } : platform === 'mac' ? { mac: ['dmg', 'zip'] } : { linux: linuxTargets }),
+  [arch]: true,
+  config,
+});
+
+if (crossLinux && arch === 'x64') {
+  console.log('[desktop] 生成 Linux .deb（内置 deb.mjs，无 fpm 依赖）…');
+  const result = buildDeb({
+    appDir: path.join(outDir, 'linux-unpacked'),
+    iconsDir: path.join(buildDir, 'icons'),
+    outFile: path.join(outDir, `PromptDesk-${version}-amd64.deb`),
+    version,
+  });
+  console.log(`[desktop] .deb 生成完成：${result.size} 字节，Installed-Size ${result.installedKb} KB`);
+}
+
+/* 4. 把安装包复制到 release/（只挑最终安装包，跳过 unpacked 目录、blockmap 与中间文件） */
+const keep = /\.(exe|dmg|zip|AppImage|deb)$/i;
+const copied = [];
+for (const name of readdirSync(outDir)) {
+  const full = path.join(outDir, name);
+  if (!keep.test(name) || !statSync(full).isFile()) continue;
+  const target = path.join(releaseDir, name);
+  cpSync(full, target);
+  copied.push({ name, size: statSync(target).size });
+}
+
+console.log('\n[desktop] 安装包已输出到 release/：');
+for (const item of copied) {
+  console.log(`  ${path.join(releaseDir, item.name)}  (${(item.size / 1024 / 1024).toFixed(1)} MB)`);
+}
+if (!existsSync(releaseDir)) throw new Error('release 目录未生成');

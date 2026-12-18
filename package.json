@@ -1,7 +1,7 @@
 {
   "name": "my-app",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -17,7 +17,10 @@
     "rls-check": "node scripts/rls-check.mjs",
     "client": "node server/local-server.mjs",
     "verify:client": "node docs/tools/verify-client.mjs",
-    "verify:ui": "node docs/tools/verify-theme-client.mjs"
+    "verify:ui": "node docs/tools/verify-theme-client.mjs",
+    "desktop:dev": "node desktop/scripts/dev.mjs",
+    "desktop:dist": "node desktop/scripts/release.mjs",
+    "verify:desktop": "node docs/tools/verify-desktop.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -96,5 +99,5 @@
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
   },
-  "description": "PromptDesk 本地客户端：本地 Node 宿主 + React 页面（无 Electron），管理提示词数据"
+  "description": "PromptDesk 提示词管理台：本地优先的提示词管理 + 跨平台桌面客户端（Electron 外壳 + 内嵌本地宿主）"
 }

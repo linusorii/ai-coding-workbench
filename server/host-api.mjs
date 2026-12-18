@@ -169,14 +169,16 @@ function sendJson(res, status, payload) {
  * @param {() => Promise<object>} options.getSnapshot 读当前完整数据（等写队列落盘后返回）
  * @param {(payload: object) => Promise<object>} options.importData 与本机导入接口同一写入口
  * @param {() => void} options.quit     关闭宿主
+ * @param {null | { saveBackup?: Function, openBackup?: Function }} [options.dialogs]
+ *   原生文件对话框（Electron 桌面壳传入；缺省时独立宿主走 PowerShell / osascript / zenity）
  */
-export function createHostApi({ paths, origin, startedAt, getSnapshot, importData, quit }) {
+export function createHostApi({ paths, origin, startedAt, getSnapshot, importData, quit, dialogs = null }) {
   let pendingImport = null;
   const port = Number(new URL(origin).port);
 
   const channels = {
     'client:hello': async () => ({
-      flavor: 'web',
+      flavor: dialogs ? 'desktop' : 'web',
       mode: 'client',
       version: paths.version,
       port,
@@ -207,7 +209,11 @@ export function createHostApi({ paths, origin, startedAt, getSnapshot, importDat
     'client:export-backup': async ({ path: explicitPath, suggestedName } = {}) => {
       const safeName = String(suggestedName || '').replace(/[^\w.\-\u4e00-\u9fa5]+/g, '-').replace(/^-+|-+$/g, '');
       const defaultName = safeName || `promptdesk-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      const target = explicitPath ? path.resolve(String(explicitPath)) : await saveDialog(defaultName, paths.dataDir);
+      const target = explicitPath
+        ? path.resolve(String(explicitPath))
+        : dialogs?.saveBackup
+          ? await dialogs.saveBackup(defaultName, paths.dataDir)
+          : await saveDialog(defaultName, paths.dataDir);
       if (!target) return { saved: false };
       const snapshot = await getSnapshot();
       await writeFile(target, JSON.stringify(snapshot, null, 2), 'utf8');
@@ -215,7 +221,11 @@ export function createHostApi({ paths, origin, startedAt, getSnapshot, importDat
     },
 
     'client:pick-backup': async ({ path: explicitPath } = {}) => {
-      const file = explicitPath ? path.resolve(String(explicitPath)) : await openDialog(paths.backupsDir, '选择 PromptDesk 备份文件');
+      const file = explicitPath
+        ? path.resolve(String(explicitPath))
+        : dialogs?.openBackup
+          ? await dialogs.openBackup(paths.backupsDir, '选择 PromptDesk 备份文件')
+          : await openDialog(paths.backupsDir, '选择 PromptDesk 备份文件');
       if (!file) return { picked: false };
       const info = await stat(file);
       if (info.size > MAX_BACKUP_BYTES) throw new Error('备份文件超过 64MB，无法导入');

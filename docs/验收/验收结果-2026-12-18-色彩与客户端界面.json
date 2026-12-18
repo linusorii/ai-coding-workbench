@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T10:33:01.458Z",
+  "startedAt": "2026-12-18T11:37:40.437Z",
   "assertions": [
     {
       "id": "T-03c",
@@ -423,7 +423,7 @@
       "name": "/data 展示客户端版本、端口、数据文件与备份目录（来自 client:hello）",
       "pass": true,
       "detail": {
-        "infoText": "本机客户端\n\n无 Electron 的本地宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.2.0\n版本\n0.2.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-ytAgED\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-ytAgED\\home\\data\\backups\n启动时间\n2026-12-18 02:33\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-ytAgED\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
+        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.3.0\n版本\n0.3.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-IP8wDK\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-IP8wDK\\home\\data\\backups\n启动时间\n2026-12-18 03:37\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-IP8wDK\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
       }
     },
     {
@@ -588,7 +588,7 @@
   ],
   "fatal": null,
   "finalUrl": "http://127.0.0.1:42733/data",
-  "finishedAt": "2026-12-18T10:33:12.282Z",
+  "finishedAt": "2026-12-18T11:37:50.925Z",
   "summary": {
     "total": 45,
     "passed": 45,

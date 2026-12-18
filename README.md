@@ -1,8 +1,42 @@
 # PromptDesk · 提示词管理台
 
-把日常与 AI 协作时反复打磨的提示词，按项目沉淀下来的本地客户端（无 Electron：本地 Node 宿主 + 浏览器页面）。
-客户端数据只保存在本机 `~/.promptdesk`，双击 `一键启动.bat` 即用；同一份代码也可切回云端多租户 SaaS 模式
+把日常与 AI 协作时反复打磨的提示词，按项目沉淀下来的本地优先客户端：
+**跨平台桌面应用（Electron 外壳 + 内嵌本地 Node 宿主，与 OpenFilm 桌面端同一形态）+ 可选的浏览器启动方式**。
+客户端数据只保存在本机 `~/.promptdesk`；同一份代码也可切回云端多租户 SaaS 模式
 （`src/local-mode.ts` 的 `LOCAL_MODE = false`，项目之间、租户之间由 RLS 隔离）。
+
+## 桌面客户端（安装包）
+
+| 系统 | 安装包 | 当前状态 |
+|---|---|---|
+| Windows x64 | `release/PromptDesk-Setup-0.3.0-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载** |
+| Linux x64 | `release/PromptDesk-0.3.0-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
+| macOS（Apple 芯片 / Intel） | `PromptDesk-0.3.0-arm64.dmg` / `PromptDesk-0.3.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
+
+- **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
+  之后从开始菜单或桌面图标启动的是独立桌面窗口，不再打开浏览器。
+- **数据共用**：桌面客户端与 `一键启动.bat` 的浏览器宿主共用 `~/.promptdesk/data/db.json` 与按天快照；
+  换用桌面版不会丢数据（安装 / 卸载都不触碰数据目录）。
+- **产物位置**：每次 `npm run desktop:dist` 后，安装包统一复制到仓库根目录 `release/`（已 git 忽略），
+  中间文件在 `desktop/.release/`。
+- **签名状态**：当前构建未做代码签名——Windows 首次运行 SmartScreen 提示时选「更多信息 → 仍要运行」；
+  macOS 未签名 / 未公证版本首次需右键打开。正式分发前按 `docs/桌面客户端打包.md` 配置证书即可。
+- **从源码运行 / 重新打包**：
+
+```bash
+npm install
+npm --prefix desktop install                        # 安装 Electron 45 与 electron-builder（首次）
+node desktop/node_modules/electron/install.js       # 下载 Electron 二进制（Electron 45 起不再自动下载）
+npm run desktop:dev                                 # 以桌面窗口运行源码版（调试）
+npm run desktop:dist -- --win --arch=x64            # 产出 Windows 安装包 → release/
+npm run desktop:dist -- --linux --arch=x64          # 产出 Linux .deb → release/（Windows 上仅 deb；Linux 上同时产出 AppImage）
+npm run desktop:dist -- --mac --arch=arm64          # macOS 上产出 dmg + zip
+```
+
+> 网络受限时在命令前加 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`
+> 与 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`。
+> 三系统安装包的 CI 工作流见 `.github/workflows/desktop.yml`，完整说明见 `docs/桌面客户端打包.md`。
+> `一键启动.bat` 保留为「无安装包的浏览器方式 / 开发备用」，日常使用推荐安装桌面包。
 
 ## 功能结构
 
@@ -50,9 +84,13 @@
   主操作 = 墨色（`#1c1c1c` / `#ebebed`）、强调色只有一支青绿（`#006b73` / `#00bec8`，仅用于选中/当前/聚焦）、
   成功/警告/危险沿用 ok/warn/err；半透明字段/悬停/按下与语义浅底都在令牌层用 `color-mix` 生成
   （Tailwind 3 对 `var()` 颜色加 `/xx` 不生效，组件里禁止写 `bg-xxx/xx`）
-- 本地客户端：`server/local-server.mjs`（无 Electron 的 Node 宿主，静态页 + `/api/*` + `/host/invoke` 同源）、
+- 本地客户端：`desktop/main.mjs`（Electron 主进程：单实例、窗口、原生对话框、外链拦截）、
+  `server/local-server.mjs`（无框架本地 Node 宿主，可独立运行也可被桌面主进程内嵌；静态页 + `/api/*` + `/host/invoke` 同源）、
   `server/local-api.mjs`（JSON 文件 + 原子写 + 快照）、`server/host-api.mjs`（原生能力通道）、
   `public/native-web.js` + `src/lib/native.ts`（预加载桥 `window.promptdeskNative`）
+- 桌面打包：`desktop/scripts/stage.mjs`（整理暂存目录）、`desktop/scripts/release.mjs`（electron-builder：
+  Windows NSIS / macOS dmg+zip / Linux AppImage+deb）、`desktop/scripts/deb.mjs`（无 fpm 的 .deb 兜底生成器）、
+  `desktop/scripts/dev.mjs`（源码运行）
 - 云服务（仅云端模式）：WorkBuddy Cloud Service（托管 PostgreSQL + Auth），前端直连数据面；
   客户端 `@tencent-ai/workbuddy-cloud-sdk`，配置集中在 `src/cloud/config.ts`
 
@@ -75,20 +113,24 @@
 - 注册：邮箱验证码 → 设置密码（平台身份服务要求先验证邮箱归属，无纯用户名注册）
 - 租户被停用：登录被拒；已登录会话刷新后进入「账号已停用」拦截页；数据库写策略同时拒绝
 
-## 本地运行（客户端）
+## 本地运行（源码 / 浏览器方式）
 
 ```bash
 npm install
 npm run dev     # http://localhost:42433（Vite 代理 /api 与 /host 到 42435 的本地数据服务）
+npm run desktop:dev   # 以 Electron 桌面窗口运行源码版（见上一节准备 desktop 依赖）
 ```
 
-日常使用直接双击 **`一键启动.bat`**：
+不装桌面包时，也可以双击 **`一键启动.bat`** 用浏览器打开（内部仍使用同一套宿主）：
 
 1. 自动挑一个满足 Vite 7 要求的 Node（≥20.19 / ≥22.12）；
 2. 缺依赖时 `npm install`；`dist/` 缺失或比源码旧时自动 `tsc -b && vite build`（`scripts/ensure-dist.mjs`）；
 3. 启动客户端宿主 `server/local-server.mjs`（127.0.0.1:42433，占用时顺延），**宿主自己打开默认浏览器**并把入口地址
    `/?key=<一次性密钥>` 换成本机会话 Cookie（`HttpOnly; SameSite=Strict`）后 302 去掉 key；
 4. 已有健康实例时只打开新入口并退出（单实例）；`runtime.json` 记录在 `~/.promptdesk`。
+
+桌面客户端（安装后）不走浏览器与 `runtime.json` 复用：Electron 单实例锁保证只开一个窗口，主进程内直接启动同一份宿主
+（`startLocalHost({ openBrowser: false, dialogs, onQuit })`，原生保存 / 打开对话框接 Electron `dialog`），退出时关闭宿主并清理 `runtime.json`。
 
 - **数据目录**：`~/.promptdesk/data/db.json`（`PD_HOME` / `PD_DATA_DIR` 可覆盖）；首次使用默认目录时会把仓库遗留的
   `data/db.json` 与 `data/backups/*.json` **复制**过去（源文件保留）。按天快照在 `~/.promptdesk/data/backups/`，保留 14 份。
@@ -120,6 +162,19 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-18 桌面客户端（Electron + 三系统安装包）**：
+  - `node docs/tools/verify-desktop.mjs`（源码版桌面进程）9 项全部通过：桌面窗口标题与地址（不含启动密钥、只监听回环）、
+    `client:hello` 返回 `flavor=desktop` / v0.3.0 / 隔离数据目录、14 张项目卡、`/data` 页桌面形态说明、立即备份写盘、
+    原生导出 / 选取 / 确认导入、`client:quit` 退出桌面进程并清理 `runtime.json` 与端口，控制台 0 错误；
+  - `node docs/tools/verify-desktop.mjs --installer=release/PromptDesk-Setup-0.3.0-x64.exe` 12 项全部通过：
+    PE 版本信息（ProductName=PromptDesk，0.3.0）、静默安装（生成 PromptDesk.exe 与卸载程序，桌面 / 开始菜单快捷方式）、
+    安装后的真实运行（同上页面 / 数据 / 原生桥 / 备份校验）、退出、静默卸载移除安装目录且快捷方式清理；
+  - 产物：`release/PromptDesk-Setup-0.3.0-x64.exe`（116.5 MB，NSIS per-user，可改安装目录）、
+    `release/PromptDesk-0.3.0-amd64.deb`（120.6 MB，ar + control/data 结构、桌面项、图标、`/usr/bin/promptdesk` 链接均已校验）；
+    macOS dmg/zip 与 Linux AppImage 由 `.github/workflows/desktop.yml`（windows-latest / macos-15 arm64+x64 / ubuntu-latest）产出；
+  - 回归：`verify-client.mjs` 19/19、`verify-theme-client.mjs` 45/45、`verify-project-detail.mjs` 52/52（临时目录 + 快照种子）；
+  - 截图 `docs/验收/桌面-*.png`，结果 JSON `docs/验收/验收结果-2026-12-18-桌面客户端*.json`，
+    文档 `docs/验收/2026-12-18-桌面客户端-验收文档.md`、`docs/桌面客户端打包.md`。
 - **2026-12-18 色彩体系（openfilm 风格）与本地客户端**：
   - `node docs/tools/verify-client.mjs` 19 项全部通过（数据目录与迁移、runtime 契约、401/Cookie/Origin 校验、无通配 CORS、宿主桥 export/pick/confirm/quit、快照与恢复含安全副本、单实例、端口顺延、未构建保护）；
   - `node docs/tools/verify-theme-client.mjs` 45 项全部通过（明/暗令牌值、三级表面、主按钮墨色、导航青绿强调条、表格/弹窗层级、对比度 浅色主文 17.04 / 弱文 5.74、深色主文 14.30 / 弱文 4.88、旧靛蓝/紫色残留 0、`vantage-accent` 不再覆盖 `--accent`、`/data` 页与 `/admin` 重定向、控制台 0 错误），截图 `docs/验收/色彩-*.png`；
@@ -148,8 +203,11 @@ ON CONFLICT (user_id) DO NOTHING;
 
 - 平台管理员没有 UI 授权入口，只能按上面的 SQL 维护（见 `docs/系统开发负债记录.md` D-20）；该后台只在云端模式存在
 - 演示看板仍使用 mock 数据（按需求保留），不要把其中的数字当真实指标
-- 本地客户端没有 Electron 壳 / 安装包 / 自动更新器：交付形态是 `一键启动.bat` + 默认浏览器页面（与 OpenFilm Web 客户端一致）
-- 验收脚本入库存于 `docs/tools/`（`verify-client.mjs`、`verify-theme-client.mjs`、`verify-project-detail.mjs`），仍未引入单元测试框架
+- 桌面安装包当前**未做代码签名 / 公证**（无 Windows 代码签名证书与 Apple Developer ID）：SmartScreen / Gatekeeper 会有一次提示；
+  暂无自动更新器（electron-updater），升级需重新下载安装包覆盖安装（数据目录保留）
+- macOS 的 dmg/zip 只能在 macOS 上构建（本机为 Windows，未在本地产出，需 macOS 主机或 CI）；Linux AppImage 只能在 Linux 上构建；
+  Linux `.deb` 已在本机用内置 `deb.mjs` 产出；自动更新与签名不在本轮范围
+- 验收脚本入库存于 `docs/tools/`（`verify-client.mjs`、`verify-theme-client.mjs`、`verify-project-detail.mjs`、`verify-desktop.mjs`），仍未引入单元测试框架
 
 ## 我的项目（卡片看板）
 
@@ -213,9 +271,9 @@ export const LOCAL_MODE = true;   // true = 本机单机；false = 云端多租�
 **数据只存在本机客户端目录 `~/.promptdesk`，不依赖云服务、不依赖账号。**
 
 ```
-双击 一键启动.bat        # 首次自动安装依赖并构建；之后检查源码是否变更后启动
-→ 宿主自动打开浏览器 http://127.0.0.1:42433/  （入口带一次性 key，换 Cookie 后 302 去掉）
-→ 侧栏「本机 → 数据与备份」(/data)：备份 / 恢复 / 导入 / 客户端信息 / 关闭服务
+方式 A（推荐）：安装 release/ 下的桌面包 → 开始菜单 / 桌面「PromptDesk」→ 独立桌面窗口
+方式 B（免安装）：双击 一键启动.bat → 宿主自动打开浏览器 http://127.0.0.1:42433/
+两种方式共用同一数据目录与 /data「数据与备份」页（备份 / 恢复 / 导入 / 客户端信息 / 关闭服务）
 ```
 
 一个进程（`server/local-server.mjs`）同时提供界面、数据与原生能力：

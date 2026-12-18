@@ -248,7 +248,11 @@ export default function Data() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-[14px] font-semibold text-ink-1">本机客户端</h2>
-            <p className="mt-0.5 text-[12px] text-ink-3">无 Electron 的本地宿主：页面在浏览器中运行，数据由本机进程读写。</p>
+            <p className="mt-0.5 text-[12px] text-ink-3">
+              {hello?.flavor === 'desktop'
+                ? '桌面客户端：独立窗口运行，数据仍保存在本机数据目录。'
+                : '浏览器宿主：页面在浏览器中运行，数据由本机进程读写。'}
+            </p>
           </div>
           {hello ? (
             <span className="inline-flex items-center gap-1.5 rounded-pill bg-surface-2 px-2.5 py-1 text-[11.5px] font-medium text-ink-2">
