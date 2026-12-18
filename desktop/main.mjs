@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startLocalHost } from './server/local-server.mjs';
+import { createWebsiteBrowser } from './website-browser.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const isMac = process.platform === 'darwin';
@@ -44,6 +45,7 @@ app.setPath(
 
 let host = null;
 let mainWindow = null;
+let websiteBrowser = null;
 let cleanupStarted = false;
 
 /* -------------------------------------------------------- 自绘窗口顶栏配色 */
@@ -102,6 +104,38 @@ ipcMain.handle('desktop:info', (event) => {
     overlay: currentOverlay,
     maximized: Boolean(win && !win.isDestroyed() && win.isMaximized()),
   };
+});
+
+/* -------------------------------------------------------- 资源 › 网站链接内嵌浏览 */
+
+function isMainSender(event) {
+  return Boolean(mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents);
+}
+
+ipcMain.handle('website:open', async (event, payload) => {
+  if (!isMainSender(event)) throw new Error('只有主窗口可以打开内嵌浏览器');
+  if (!websiteBrowser) throw new Error('内嵌浏览器尚未就绪');
+  return websiteBrowser.open(payload || {});
+});
+
+ipcMain.handle('website:close', async (event) => {
+  if (!isMainSender(event)) return { closed: false };
+  return websiteBrowser ? websiteBrowser.close() : { closed: false };
+});
+
+ipcMain.handle('website:reload', async (event) => {
+  if (!isMainSender(event) || !websiteBrowser) throw new Error('内嵌浏览器尚未就绪');
+  return websiteBrowser.reload();
+});
+
+ipcMain.on('website:set-bounds', (event, rect) => {
+  if (!isMainSender(event) || !websiteBrowser || !rect || typeof rect !== 'object') return;
+  websiteBrowser.setBounds(rect);
+});
+
+ipcMain.handle('website:open-external', async (event, url) => {
+  if (!isMainSender(event) || !websiteBrowser) throw new Error('内嵌浏览器尚未就绪');
+  return websiteBrowser.openExternal(url);
 });
 
 /* ---------------------------------------------------------------- 窗口状态 */
@@ -306,6 +340,7 @@ function createWindow(entryUrl) {
 
   mainWindow.on('close', () => saveWindowState(mainWindow));
   mainWindow.on('closed', () => {
+    websiteBrowser?.close();
     mainWindow = null;
   });
 
@@ -324,6 +359,11 @@ function focusMainWindow() {
 async function cleanupHost() {
   cleanupStarted = true;
   try {
+    websiteBrowser?.close();
+  } catch {
+    /* 视图已销毁 */
+  }
+  try {
     await host?.close();
   } catch {
     /* 宿主已退出或端口已释放 */
@@ -338,6 +378,12 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(buildMenu());
+    websiteBrowser = createWebsiteBrowser({
+      getWindow: () => mainWindow,
+      emit: (event) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('website:event', event);
+      },
+    });
     try {
       host = await startLocalHost({
         openBrowser: false,

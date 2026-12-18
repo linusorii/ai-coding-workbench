@@ -65,21 +65,25 @@ import { tr } from '@/lib/i18n';
  * 这样多行内容不会把整行卡片撑高，也不会把下方几行挤走。
  */
 
-type FieldKey = 'code' | 'status' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model';
+type ColumnKey = 'code' | 'status' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model';
+/** 可编辑字段：编号由服务端只读生成，不提供单元格编辑 */
+type FieldKey = Exclude<ColumnKey, 'code'>;
 
 interface ColumnDef {
-  key: FieldKey;
+  key: ColumnKey;
   label: string;
   placeholder: string;
   rich?: boolean;
   mono?: boolean;
   /** 枚举字段：单元格显示胶囊标签，弹窗内是选项列表（点击即保存） */
   select?: boolean;
+  /** 只读列：不可双击 / 键盘进入编辑弹窗，不显示悬浮铅笔 */
+  readonly?: boolean;
   align?: 'left' | 'center';
 }
 
 const COLUMNS: ColumnDef[] = [
-  { key: 'code', label: '编号', placeholder: '留空自动生成', mono: true },
+  { key: 'code', label: '编号', placeholder: '系统生成', mono: true, readonly: true },
   { key: 'status', label: '状态', placeholder: '待处理', select: true },
   { key: 'module', label: '模块', placeholder: '如 需求澄清' },
   { key: 'content', label: '提示词内容', placeholder: '粘贴或输入提示词，支持加粗、列表、代码', rich: true },
@@ -93,10 +97,9 @@ const COLUMNS: ColumnDef[] = [
   { key: 'model', label: '使用模型', placeholder: '如 GPT-6 Astra' },
 ];
 
-const COLUMN_MAP = Object.fromEntries(COLUMNS.map((column) => [column.key, column])) as Record<
-  FieldKey,
-  ColumnDef
->;
+const COLUMN_MAP = Object.fromEntries(
+  COLUMNS.filter((column) => !column.readonly).map((column) => [column.key, column]),
+) as Record<FieldKey, ColumnDef>;
 
 /**
  * 列宽模板：
@@ -139,28 +142,35 @@ function CellValue({
   column: ColumnDef;
   clamp?: boolean;
   cellKey: string;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const text = column.rich ? richToText(value) : value;
   const images = column.rich ? countRichImages(value) : 0;
   /** 层级：模块与提示词内容是一级文字；提炼总结、工具、模型、编号为二级（弱化） */
   const primaryColumn = column.key === 'module' || column.key === 'content';
+  const readOnly = Boolean(column.readonly) || !onOpen;
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      title={tr('双击编辑')}
+      role={readOnly ? undefined : 'button'}
+      tabIndex={readOnly ? undefined : 0}
+      title={readOnly ? undefined : tr('双击编辑')}
       data-cell={cellKey}
-      onDoubleClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === 'F2') {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
+      data-cell-readonly={readOnly ? 'true' : undefined}
+      onDoubleClick={readOnly ? undefined : onOpen}
+      onKeyDown={
+        readOnly
+          ? undefined
+          : (event) => {
+              if (event.key === 'Enter' || event.key === 'F2') {
+                event.preventDefault();
+                onOpen?.();
+              }
+            }
+      }
       className={cn(
-        'group/cell relative flex min-h-[48px] w-full cursor-text items-start px-3 outline-none transition-colors focus-visible:bg-selected',
+        'group/cell relative flex min-h-[48px] w-full items-start px-3 outline-none transition-colors',
+        readOnly ? 'cursor-default select-text' : 'cursor-text focus-visible:bg-selected',
         column.align === 'center' && 'justify-center',
       )}
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
@@ -188,9 +198,11 @@ function CellValue({
           )}
         </span>
       )}
-      <span className="pointer-events-none absolute right-2 top-2.5 opacity-0 transition-opacity group-hover/cell:opacity-100">
-        <Pencil size={11} className="text-ink-3" />
-      </span>
+      {readOnly ? null : (
+        <span className="pointer-events-none absolute right-2 top-2.5 opacity-0 transition-opacity group-hover/cell:opacity-100">
+          <Pencil size={11} className="text-ink-3" />
+        </span>
+      )}
     </div>
   );
 }
@@ -464,7 +476,6 @@ function CellEditor({
         : { refined_summary: normalized };
     }
     if (editing.field === 'status') return { status: normalizePromptStatus(trimmed) };
-    if (editing.field === 'code') return { code: trimmed || editing.prompt.code };
     return { [editing.field]: trimmed || null } as PromptPatch;
   };
 
@@ -961,7 +972,11 @@ export function PromptTable({
                       column={column}
                       clamp={column.rich}
                       cellKey={`${prompt.id}-${column.key}`}
-                      onOpen={() => setEditing({ prompt, field: column.key })}
+                      onOpen={
+                        column.readonly
+                          ? undefined
+                          : () => setEditing({ prompt, field: column.key as FieldKey })
+                      }
                     />
                   </div>
                 ))}

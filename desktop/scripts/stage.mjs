@@ -33,6 +33,7 @@ export function stageApp() {
   mkdirSync(STAGE_DIR, { recursive: true });
 
   copyFileSync(path.join(DESKTOP_DIR, 'main.mjs'), path.join(STAGE_DIR, 'main.mjs'));
+  copyFileSync(path.join(DESKTOP_DIR, 'website-browser.mjs'), path.join(STAGE_DIR, 'website-browser.mjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'preload.cjs'), path.join(STAGE_DIR, 'preload.cjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'build', 'icon.png'), path.join(STAGE_DIR, 'icon.png'));
   copyFileSync(path.join(ROOT_DIR, 'product.json'), path.join(STAGE_DIR, 'product.json'));

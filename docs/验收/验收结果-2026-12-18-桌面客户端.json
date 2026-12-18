@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T19:02:02.399Z",
+  "startedAt": "2026-12-18T20:00:37.431Z",
   "mode": "source",
   "assertions": [
     {
@@ -31,7 +31,7 @@
       "name": "获取邮箱验证码后直接回显并自动填入验证码输入框",
       "pass": true,
       "detail": {
-        "code": "859231",
+        "code": "992450",
         "hint": "验证码已发送，并已回显到下方输入框（演示模式）。"
       }
     },
@@ -98,12 +98,13 @@
     },
     {
       "id": "D-05a",
-      "name": "侧栏 185px、一级分组（AI项目/页面模版）无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft",
+      "name": "侧栏 185px、一级分组（AI项目/资源/页面模版）无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft",
       "pass": true,
       "detail": {
         "sidebarWidth": 185,
-        "groupCount": 2,
+        "groupCount": 3,
         "groupIcons": [
+          0,
           0,
           0
         ],
@@ -160,7 +161,7 @@
       "pass": true,
       "detail": {
         "collapsedWidth": 48,
-        "collapsedLinks": 7
+        "collapsedLinks": 8
       }
     },
     {
@@ -262,6 +263,7 @@
         ],
         "groupLabels": [
           "AI项目",
+          "资源",
           "页面模版"
         ],
         "topbarButtons": [
@@ -369,7 +371,7 @@
             "pressed": "true"
           }
         ],
-        "navTexts": "AI Creation Workstack\nAI Creation Resource Management\nAI Projects\nAI Coding Projects\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
+        "navTexts": "AI Creation Workstack\nAI Creation Resource Management\nAI Projects\nAI Coding Projects\nResources\nWebsite Links\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
       }
     },
     {
@@ -446,7 +448,7 @@
           "创建时间",
           "操作"
         ],
-        "row": "owner u1 owner@example.com 正常 14 17 2026-12-18 11:02 查看 停用",
+        "row": "owner u1 owner@example.com 正常 14 17 2026-12-18 12:00 查看 停用",
         "search": {
           "paddingLeft": 34,
           "iconRight": 1126.3333740234375,
@@ -496,12 +498,12 @@
       "name": "「立即备份」通过宿主写入当日快照并在页面提示",
       "pass": true,
       "detail": {
-        "beforeMtime": 1797620523890.5154,
-        "afterMtime": 1797620534254.479,
+        "beforeMtime": 1797624039101.1929,
+        "afterMtime": 1797624049394.8032,
         "backups": [
           "db-2026-12-18.json"
         ],
-        "size": 1825080
+        "size": 1825235
       }
     },
     {
@@ -522,8 +524,8 @@
       "detail": {
         "picked": true,
         "name": "export-test.json",
-        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-MLD19d\\home\\export-test.json",
-        "size": 1825080,
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-SmAcPk\\home\\export-test.json",
+        "size": 1825235,
         "counts": {
           "projects": 14,
           "prompts": 17,
@@ -544,7 +546,7 @@
           "notebooks": 11,
           "groups": 3
         },
-        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-MLD19d\\home\\export-test.json"
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-SmAcPk\\home\\export-test.json"
       }
     },
     {
@@ -569,7 +571,7 @@
   ],
   "fatal": null,
   "consoleErrors": [],
-  "finishedAt": "2026-12-18T19:02:15.104Z",
+  "finishedAt": "2026-12-18T20:00:50.067Z",
   "summary": {
     "total": 29,
     "passed": 29,

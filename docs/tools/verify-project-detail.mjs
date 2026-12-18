@@ -705,17 +705,36 @@ try {
   await sleep(200);
   await click('button[role="menuitem"]', { text: '编辑' });
   await sleep(350);
-  const editStatus = await evJson(`(() => {
-    const dlg = document.querySelector('[role="dialog"]');
+  const editInfo = await evJson(`(() => {
+    const dlg = document.querySelector('[data-slot="dialog-content"]');
     if (!dlg) return null;
-    const sel = [...dlg.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === 'done'));
-    return sel ? { value: sel.value, options: [...sel.options].map((o) => o.textContent.trim()) } : null;
+    const desc = dlg.querySelector('[data-slot="dialog-description"]')?.textContent?.trim() || '';
+    const labels = [...dlg.querySelectorAll('label > span:first-child')].map((s) => s.textContent.trim());
+    const codeInputs = [...dlg.querySelectorAll('input')].filter((i) => /^PM-\\d{4}$/.test(i.value)).length;
+    const trigger = dlg.querySelector('[data-prompt-status-select]');
+    return {
+      desc,
+      labels,
+      codeInputs,
+      trigger: !!trigger,
+      triggerText: trigger?.textContent?.trim() || '',
+      nativeSelects: [...dlg.querySelectorAll('select')].filter((s) => !s.hasAttribute('aria-hidden')).length,
+    };
   })()`);
+  await click('[data-prompt-status-select]');
+  await waitFor(() => ev(`!!document.querySelector('[data-slot="select-content"]')`), 5000, 100, '状态下拉展开');
+  await sleep(200);
+  const editOptions = await evJson(`[...document.querySelectorAll('[data-slot="select-content"] [role="option"]')].map((o) => ({ value: o.getAttribute('data-status-option'), text: o.textContent.trim() }))`);
   await pressKey('Escape');
-  await sleep(300);
-  assert('T8.9', '详情弹窗显示状态、整条编辑弹窗包含状态下拉（当前已完成）', (
-    detailHasStatus && editStatus?.value === 'done' && editStatus.options.length === 6
-  ), { detailHasStatus, editStatus });
+  await sleep(150);
+  await pressKey('Escape');
+  await sleep(350);
+  assert('T8.9', '详情弹窗显示状态；整条编辑弹窗无编号输入框（编号在标题下），状态为自定义 Radix 下拉（当前已完成，6 项，无原生 select）', (
+    detailHasStatus && editInfo?.desc.startsWith('PM-') && editInfo.codeInputs === 0 &&
+    !editInfo.labels.includes('编号') && editInfo.nativeSelects === 0 && editInfo.trigger &&
+    editInfo.triggerText === '已完成' && editOptions.length === 6 &&
+    editOptions.some((o) => o.value === 'done' && o.text === '已完成')
+  ), { detailHasStatus, editInfo, editOptions });
 
   /* ---------------------------------------------------------- T3.3 列表底部新增 */
   const beforeIds3 = new Set((await listPrompts()).map((p) => p.id));
@@ -1079,22 +1098,21 @@ try {
   await patchPrompt(firstPromptId, { module: cleanup.originalFirstPrompt.module });
   await waitForPage(`/projects/${PROJECT_ID}`);
 
-  // T4.4 其他字段弹窗仍为 880 单行
+  // T4.4 编号只读（不打开编辑弹窗）；工具弹窗仍为 880 单行
   const codeCell = await locate('[data-cell$="-code"]');
   await mouseDblClick(codeCell.x, codeCell.y);
-  const codeDialog = await waitPopover();
-  const codeInput = await evJson(`(() => { const panel = document.querySelector('[data-slot="dialog-content"][data-cell-editor]'); return panel ? { input: !!panel.querySelector('input'), textarea: !!panel.querySelector('textarea') } : null; })()`);
-  await pressKey('Escape');
-  await waitPopoverClosed();
+  await sleep(450);
+  const codeDialogOpen = await ev(`!!document.querySelector('[data-slot="dialog-content"][data-cell-editor]')`);
+  const codeReadonly = await evJson(`(() => { const el = document.querySelector('[data-cell$="-code"]'); return { readonly: el?.getAttribute('data-cell-readonly'), role: el?.getAttribute('role'), tabindex: el?.getAttribute('tabindex') }; })()`);
   const toolCell = await locate('[data-cell$="-tool"]');
   await mouseDblClick(toolCell.x, toolCell.y);
   const toolDialog = await waitPopover();
   await pressKey('Escape');
   await waitPopoverClosed();
-  assert('T4.4', '编号/工具弹窗宽度仍为 880px 且输入为单行', (
-    Math.abs(codeDialog.width - 880) <= 1 && codeDialog.title === '编号' && codeInput?.input === true && codeInput?.textarea === false &&
-    Math.abs(toolDialog.width - 880) <= 1
-  ), { codeDialog, codeInput, toolDialog });
+  assert('T4.4', '编号列只读：双击不打开编辑弹窗；工具弹窗宽度仍为 880px 且输入为单行', (
+    codeDialogOpen === false && codeReadonly.readonly === 'true' && !codeReadonly.role && !codeReadonly.tabindex &&
+    Math.abs(toolDialog.width - 880) <= 1 && toolDialog.title === '使用工具'
+  ), { codeDialogOpen, codeReadonly, toolDialog });
 
   /* ============================================================ R6 移动端 / 深色 / 演示页 / 其他页 */
   await setViewport(390, 844);

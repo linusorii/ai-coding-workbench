@@ -13,6 +13,10 @@ import {
   type Prompt,
   type PromptPatch,
   type TenantRow,
+  type WebsiteCollection,
+  type WebsiteGroup,
+  type WebsiteLink,
+  type WebsiteLinkPatch,
 } from './data.types';
 
 /**
@@ -425,6 +429,171 @@ export async function deletePrompt(id: number): Promise<void> {
   if (error) throw friendly(error);
   const rows = (data as Prompt[] | null) ?? [];
   if (rows.length === 0) throw new CloudDataError('提示词不存在或无权删除');
+}
+
+/* ---------------------------------------------------------------- 网站链接（资源） */
+
+export async function listWebsiteGroups(): Promise<WebsiteGroup[]> {
+  const ownerId = await currentOwnerId();
+  const result = await cloud.database
+    .from('website_groups')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true });
+  return unwrap(result) as unknown as WebsiteGroup[];
+}
+
+export async function createWebsiteGroup(name: string): Promise<WebsiteGroup> {
+  const { data, error } = await cloud.database
+    .from('website_groups')
+    .insert({ name: name.trim() })
+    .select()
+    .single();
+  if (error) throw friendly(error);
+  return data as WebsiteGroup;
+}
+
+export async function renameWebsiteGroup(id: number, name: string): Promise<WebsiteGroup> {
+  const { data, error } = await cloud.database
+    .from('website_groups')
+    .update({ name: name.trim() })
+    .eq('id', id)
+    .select();
+  if (error) throw friendly(error);
+  const rows = (data as WebsiteGroup[] | null) ?? [];
+  if (rows.length === 0) throw new CloudDataError('分组不存在或无权修改');
+  return rows[0];
+}
+
+export async function deleteWebsiteGroup(id: number): Promise<void> {
+  const { data, error } = await cloud.database.from('website_groups').delete().eq('id', id).select();
+  if (error) throw friendly(error);
+  const rows = (data as WebsiteGroup[] | null) ?? [];
+  if (rows.length === 0) throw new CloudDataError('分组不存在或无权删除');
+}
+
+export async function arrangeWebsiteGroups(ids: number[]): Promise<void> {
+  const { error } = await cloud.database.rpc('arrange_website_groups', { p_ids: ids });
+  if (error) throw friendly(error);
+}
+
+const COLLECTION_SELECT =
+  'id, did, code, owner_id, owner_name, name, description, group_id, sort_order, created_at, updated_at, links(count)';
+
+export async function listWebsiteCollections(): Promise<WebsiteCollection[]> {
+  const ownerId = await currentOwnerId();
+  const result = await cloud.database
+    .from('website_collections')
+    .select(COLLECTION_SELECT)
+    .eq('owner_id', ownerId)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: false });
+  return unwrap(result) as unknown as WebsiteCollection[];
+}
+
+export async function getWebsiteCollection(id: number): Promise<WebsiteCollection | null> {
+  const ownerId = await currentOwnerId();
+  const result = await cloud.database
+    .from('website_collections')
+    .select(COLLECTION_SELECT)
+    .eq('id', id)
+    .eq('owner_id', ownerId)
+    .maybeSingle();
+  if (result.error) throw friendly(result.error);
+  return (result.data as unknown as WebsiteCollection | null) ?? null;
+}
+
+export async function createWebsiteCollection(input: {
+  name: string;
+  description?: string | null;
+  group_id?: number | null;
+}): Promise<WebsiteCollection> {
+  const { data, error } = await cloud.database
+    .from('website_collections')
+    .insert({
+      name: input.name,
+      description: input.description?.trim() || null,
+      ...(input.group_id !== undefined ? { group_id: input.group_id } : {}),
+    })
+    .select('*')
+    .single();
+  if (error) throw friendly(error);
+  return data as WebsiteCollection;
+}
+
+export async function updateWebsiteCollection(
+  id: number,
+  patch: { name?: string; description?: string | null },
+): Promise<WebsiteCollection> {
+  const { data, error } = await cloud.database
+    .from('website_collections')
+    .update(patch)
+    .eq('id', id)
+    .select('*');
+  if (error) throw friendly(error);
+  const rows = (data as WebsiteCollection[] | null) ?? [];
+  if (rows.length === 0) throw new CloudDataError('集合不存在或无权修改');
+  return rows[0];
+}
+
+export async function deleteWebsiteCollection(id: number): Promise<void> {
+  const { data, error } = await cloud.database.from('website_collections').delete().eq('id', id).select();
+  if (error) throw friendly(error);
+  const rows = (data as WebsiteCollection[] | null) ?? [];
+  if (rows.length === 0) throw new CloudDataError('集合不存在或无权删除');
+}
+
+export async function arrangeWebsiteCollections(
+  items: Array<{ id: number; group_id: number | null; sort_order: number }>,
+): Promise<void> {
+  const { error } = await cloud.database.rpc('arrange_website_collections', { p_items: items });
+  if (error) throw friendly(error);
+}
+
+export async function listWebsiteLinks(collectionId: number): Promise<WebsiteLink[]> {
+  const ownerId = await currentOwnerId();
+  const result = await cloud.database
+    .from('website_links')
+    .select('*')
+    .eq('collection_id', collectionId)
+    .eq('owner_id', ownerId)
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true });
+  return unwrap(result) as unknown as WebsiteLink[];
+}
+
+export async function createWebsiteLink(collectionId: number, sortOrder: number): Promise<WebsiteLink> {
+  const { data, error } = await cloud.database
+    .from('website_links')
+    .insert({ collection_id: collectionId, sort_order: sortOrder })
+    .select('*')
+    .single();
+  if (error) throw friendly(error);
+  return data as WebsiteLink;
+}
+
+export async function updateWebsiteLink(id: number, patch: WebsiteLinkPatch): Promise<WebsiteLink> {
+  const { data, error } = await cloud.database.from('website_links').update(patch).eq('id', id).select('*');
+  if (error) throw friendly(error);
+  const rows = (data as WebsiteLink[] | null) ?? [];
+  if (rows.length === 0) throw new CloudDataError('网站链接不存在或无权修改');
+  return rows[0];
+}
+
+export async function deleteWebsiteLink(id: number): Promise<void> {
+  const { data, error } = await cloud.database.from('website_links').delete().eq('id', id).select();
+  if (error) throw friendly(error);
+  const rows = (data as WebsiteLink[] | null) ?? [];
+  if (rows.length === 0) throw new CloudDataError('网站链接不存在或无权删除');
+}
+
+export async function reorderWebsiteLinks(collectionId: number, ids: number[]): Promise<void> {
+  const { error } = await cloud.database.rpc('reorder_website_links', {
+    p_collection_id: collectionId,
+    p_ids: ids,
+  });
+  if (error) throw friendly(error);
 }
 
 /* ---------------------------------------------------------------- 平台总后台 */

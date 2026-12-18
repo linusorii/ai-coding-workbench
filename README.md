@@ -8,7 +8,7 @@
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.9.0） | 当前状态 |
+| 系统 | 安装包（v0.9.0，v0.10.0 源码已含「资源 › 网站链接」，安装包按 `npm run desktop:dist` 重新产出） | 当前状态 |
 |---|---|---|
 | Windows x64 | `release/AI创作工作栈-Setup-0.9.0-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载**；安装后为 `AI创作工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
 | Linux x64 | `release/AI创作工作栈-0.9.0-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
@@ -49,15 +49,19 @@ npm run desktop:dist -- --mac --arch=arm64          # macOS 上产出 dmg + zip
 |---|---|---|
 | AI编程项目 | `/projects` | 项目列表：新建、编辑、删除、搜索、提示词计数 |
 | 项目详情 | `/projects/:id` | 提示词表格（卡片行，4px 间距）；双击单元格直接编辑 |
+| 资源 › 网站链接 | `/websites` | 「我的网站链接」集合看板：新建集合 / 分组、拖拽、搜索、集合信息 / 编辑 / 删除（结构对齐 AI编程项目） |
+| 网站链接集合详情 | `/websites/:id` | 网站链接表格管理：编号（只读）/ 登录状态 / 名称 / 分类 / 标签 / 网站链接 / 账号密码 / 操作（打开网站 ▾、更多） |
 | 数据与备份 | `/data` | 本地客户端：客户端信息、数据概览、导出/立即备份、按天快照恢复、从备份文件/云端导入、关闭服务 |
 | 登录 / 注册 | `/login`、`/register` | 仅云端模式（`LOCAL_MODE = false`）：邮箱验证码 + 密码，注册即建立租户档案 |
 | 平台总后台 | `/admin` | 仅云端模式：运营概览 / 租户管理 / 项目总览 / 提示词总览 / 操作审计；本地模式下重定向到 `/data` |
 | 页面模版 | `/demo/*` | 原项目保留的 mock 数据页面，与真实业务分开 |
 
 提示词表列：`#`、`编号`、`状态`、`模块`、`提示词内容`、`提炼总结`、`使用工具`、`使用模型`、`操作`。
+`编号` 列自 v0.10.0 起只读：不可双击编辑、无悬浮铅笔、服务端 `PATCH` 不接受 `code`（400），整条「编辑提示词」弹窗不再有编号输入框，编号只展示在弹窗标题下方说明里。
 `状态` 列为 2026-12-18 新增：创建默认「待处理」（`pending`），可选待使用 / 进行中 / 已完成 / 暂停 / 无效；
 单元格显示带语义色圆点的胶囊标签，双击弹出 293px 紧凑选项弹窗，点选即保存并关闭；搜索会匹配状态中文名。
 `提炼总结` 列用于存放从原始提示词提炼出的通用版本（不覆盖原文），详情弹窗里可单独复制。
+「编辑提示词」弹窗的状态字段使用系统统一的 Radix Select（表面 / 边框 / 阴影令牌，明暗主题一致），不使用原生 `<select>`。
 双击任意单元格会在该单元格上方浮出编辑弹窗（标题即列名，常规宽 880px；模块与状态为 1/3 紧凑宽 293px）；
 长文本用富文本编辑器（加粗 / 斜体 / 代码 / 列表 / 引用），短字段用单行输入，模块用默认两行的多行输入框。
 列宽模板：`40 / 84 / 88 / 224 / minmax(200px,4fr) / minmax(64px,1fr) / 100 / 112 / 136`（模块列为原来的 2 倍，提炼总结约为原来的 1/3，余量归提示词内容列）。
@@ -90,6 +94,7 @@ npm run desktop:dist -- --mac --arch=arm64          # macOS 上产出 dmg + zip
   成功/警告/危险沿用 ok/warn/err；半透明字段/悬停/按下与语义浅底都在令牌层用 `color-mix` 生成
   （Tailwind 3 对 `var()` 颜色加 `/xx` 不生效，组件里禁止写 `bg-xxx/xx`）
 - 本地客户端：`desktop/main.mjs`（Electron 主进程：单实例、窗口、原生对话框、外链拦截）、
+  `desktop/website-browser.mjs`（网站链接内嵌浏览：WebContentsView + `persist:website-links` 持久化分区 + 同源自动登录）、
   `server/local-server.mjs`（无框架本地 Node 宿主，可独立运行也可被桌面主进程内嵌；静态页 + `/api/*` + `/host/invoke` 同源）、
   `server/local-api.mjs`（JSON 文件 + 原子写 + 快照）、`server/host-api.mjs`（原生能力通道）、
   `public/native-web.js` + `src/lib/native.ts`（预加载桥 `window.promptdeskNative`）
@@ -167,6 +172,13 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-18 资源 › 网站链接 + 编号只读 + 状态下拉重写（v0.10.0）**：
+  - 一级菜单在「AI项目」下新增「资源」，二级「网站链接」→ `/websites`「我的网站链接」集合看板（新建集合 / 分组、拖拽分组与排序、搜索、集合信息 / 编辑 / 删除，结构与「AI编程项目」对齐，项目 → 集合、提示词 → 网站链接文案对齐）；集合详情 `/websites/:id` 表头严格为 `# | 编号 | 登录状态 | 名称 | 分类 | 标签 | 网站链接 | 账号密码 | 操作`，单元格自动保存弹窗（登录状态 / 分类 293px 紧凑列表，名称 / 标签 / 网址 880px）、拖拽排序、详情 / 编辑 / 删除、标签建议。
+  - 数据层新增 `website_groups` / `website_collections` / `website_links` 三表（本地 `db.json` + `/api/website-*`，云端 `data.cloud.ts` / `schema.ts` / `scripts/migrations/2026-12-18-website-links.sql` 同签名）：写入时生成 `did`（`wgrp_` / `wcol_` / `wlnk_` + 24 hex）与业务编号（`WG-` / `WC-` / `WL-`），唯一性校验落库；规范化对自身编号做幂等判定（修复导入/重载时编号被重排的缺陷）；删除集合级联删链接、删除分组集合置空；整库导出 / 旧备份导入 / 缺 did/code 导入均规范化。
+  - 账号密码列：独立居中管理弹窗（默认 password + 眼睛显示切换、保存 / 取消 / 清除），列表与详情永远只显示 `••••••••`，不参与搜索；服务端长度与类型校验，密码不 trim。
+  - 打开网站：按钮旁弹出「直接打开 / 在默认浏览器中打开」；浏览器宿主「直接打开」禁用并说明需桌面客户端，默认浏览器走 `window.open(..., 'noopener,noreferrer')`；桌面客户端「直接打开」在全屏弹窗内用 Electron `WebContentsView` 内嵌浏览（非 iframe），`persist:website-links` 分区保存 Cookie / localStorage，关闭重开与重启客户端后保持登录；同源登录页自动填写账号密码并提交、最多 3 次、跨源登录页绝不注入；自动登录成功回写「登录态正常」，检测到登录页且原为「登录态正常」回写「登录态失效」。
+  - 同步收紧提示词表格：编号列只读（无双击、无铅笔、无编辑弹窗、`PATCH code` 返回 400），「编辑提示词」弹窗移除编号输入框（编号在标题下说明展示），状态字段改为 Radix Select（表面/边框/阴影令牌，明暗模式一致，不使用原生 `<select>`）。
+  - 验收：`verify-website-links` **56/56**（API / 权限隔离 / 看板 / 表格 / 凭据 / 打开网站 / 导入导出 / 双语 / 提示词编号与下拉）、`verify-desktop-website` **9/9**（真实 Electron + 本地测试站点：自动登录、跨源不注入、视图对齐、关闭重开与重启持久化、外链 dry-run）、回归 `verify-project-detail` 52/52、`verify-modal-files` 59/59、`verify-client` 19/19、`verify-theme-client` 45/45、`verify-desktop` 源码 29/29（安装包未在本轮重打，`release/` 仍为 v0.9.0 产物）；证据 `docs/验收/验收结果-2026-12-18-网站链接.json`、`docs/验收/验收结果-2026-12-18-桌面网站链接.json`、`docs/验收/网站链接-01..08-*.png`，验收文档 `docs/验收/2026-12-18-资源-网站链接-验收文档.md`。
 - **2026-12-18 文件标签点击定位（v0.9.0）**：文件标签的信息浮层末尾新增「点击标签打开所在文件夹并选中该文件」提示；点击标签时阻止链接跳转并请求 `POST /api/files/:id/reveal`，服务端按附件记录 `storage_path` 解析出数据目录内的绝对路径、确认文件存在后交给系统文件管理器定位（Windows `explorer.exe /select,"<path>"`、macOS `open -R`，Linux 打开所在目录），失败 toast 明确报错；`PD_REVEAL_DRY_RUN=1` 供自动化验收只校验不弹窗。连带修复 Windows 上 explorer 定位失效：必须手写 `/select,"<路径>"`（交给 Node 自动加引号会让 explorer 退回「文档」目录）并关闭 `windowsHide`（否则新窗口被隐藏），修正后本机实测新开 `files - File Explorer` 窗口指向 `projects/12/files` 并选中文件。验收：verify-modal-files **59 / 59**（文件标签点击请求断言 + 定位接口校验）、verify-project-detail 52/52、verify-client 19/19、verify-theme-client 45/45、桌面源码 29/29、安装包 33/33；产物 `release/AI创作工作栈-Setup-0.9.0-x64.exe`（122,132,878 字节，sha256 `803a7983…c2994cb`）、`release/AI创作工作栈-0.9.0-amd64.deb`（126,529,338 字节，sha256 `778d8b0d…f8cad7ea`）。
 - **2026-12-18 弹窗统一居中 + 富文本粘贴文件落盘标签化（v0.8.0）**：项目详情提示词列表的单元格编辑弹窗（模块 / 提示词内容 / 提炼总结 / 使用工具 / 使用模型）、提示词详情、行操作菜单与删除确认、记事本弹窗、编辑提示词弹窗、后台弹窗全部改为视口上下左右居中显示；富文本粘贴（Ctrl+V / 右键粘贴 / 拖入）识别截图与文件，落盘到项目专属文件夹（`<dataDir>/projects/<项目id>/files/`，全局记事本 `<dataDir>/global/files/`），`prompt_files` 只存元数据（`did` / 业务编号 / 存储路径 / 创建与更新时间，写入时校验唯一性），正文以 `<a data-attachment href="/api/files/:id/raw">存储文件名+后缀</a>` 标签呈现，图片标签悬停显示缩略图、点击弹出原图弹窗（Esc / 点遮罩 / 关闭按钮，不误关下层弹窗），文件标签悬停显示类型 / 大小 / 编号等信息且无点击事件；旧 base64 附件读取与备份导入时自动物化到项目文件夹，删除项目 / 提示词 / 附件 / 记事本按记录引用清理文件，导出备份内嵌附件文件；连带修复主题快速切换竞态（函数式更新读最新队列值）与验收脚本卸载参数补 `/currentuser`（与 `/S /currentuser` 安装对称）。验收：新增 verify-modal-files 58/58（弹窗居中 + 粘贴落盘 + 标签交互 + 权限隔离 + 导入导出 + 删除清理），回归 verify-project-detail 52/52、verify-client 19/19、verify-theme-client 45/45、桌面源码 29/29、安装包 33/33；验收文档 `docs/验收/2026-12-18-弹窗居中与富文本文件粘贴-验收文档.md`，证据 `docs/验收/弹窗-01..03`、`粘贴-01..04`；产物 `release/AI创作工作栈-Setup-0.8.0-x64.exe`（122,132,154 字节，sha256 `6cb1aba9…933638bb`）、`release/AI创作工作栈-0.8.0-amd64.deb`（126,527,652 字节，sha256 `dc70b26c…74d4e2ab`）。
 - **2026-12-18 全站双语补齐 + 窗口按钮透明底（v0.7.0）**：业务与后台页面（项目详情、提示词表格/编辑弹窗/详情、富文本编辑器、数据与备份、云端导入、平台总后台全部页面、登录/注册/路由守卫、错误边界）全部接入 `tr()` 词典，英文模式下运行时逐页扫描界面中文残留为 0；窗口右上角最小化/最大化/关闭按钮底色改为 `rgba(0,0,0,0)`，让页面（含登录弹窗毛玻璃）透上来，悬停高亮仍由系统绘制。源码桌面 29/29、安装包 33/33、回归 19/19 + 45/45 + 52/52；产物 `release/AI创作工作栈-Setup-0.8.0-x64.exe`（122,127,761 字节，sha256 `769666d4…d4fb6ae0`）、`release/AI创作工作栈-0.8.0-amd64.deb`（126,521,064 字节，sha256 `b5d5d0b2…736cbd52`）。
@@ -227,7 +239,10 @@ ON CONFLICT (user_id) DO NOTHING;
   暂无自动更新器（electron-updater），升级需重新下载安装包覆盖安装（数据目录保留）
 - macOS 的 dmg/zip 只能在 macOS 上构建（本机为 Windows，未在本地产出，需 macOS 主机或 CI）；Linux AppImage 只能在 Linux 上构建；
   Linux `.deb` 已在本机用内置 `deb.mjs` 产出；自动更新与签名不在本轮范围
-- 验收脚本入库存于 `docs/tools/`（`verify-client.mjs`、`verify-theme-client.mjs`、`verify-project-detail.mjs`、`verify-desktop.mjs`），仍未引入单元测试框架
+- 验收脚本入库存于 `docs/tools/`（`verify-client.mjs`、`verify-theme-client.mjs`、`verify-project-detail.mjs`、`verify-modal-files.mjs`、`verify-website-links.mjs`、`verify-desktop.mjs`、`verify-desktop-website.mjs`），仍未引入单元测试框架
+- 网站链接自动登录为同源通用表单识别（可见密码框 + 账号输入框 + 提交，最多 3 次），不处理跨域 SSO / 验证码 / 两步验证；这类站点在内嵌视图手动登录后登录态仍持久化
+- 内嵌浏览是桌面客户端原生能力；浏览器宿主（一键启动.bat / 开发预览）中「直接打开」禁用并说明原因（浏览器同源策略下不做假 iframe 内嵌）
+- 账号密码按本机单机版 `db.json` 明文存储（与其它本地数据一致，备份包含）；云端模式由 RLS 隔离租户，生产启用前应结合密钥托管方案评估
 
 ## AI编程项目（卡片看板）
 
@@ -237,6 +252,20 @@ ON CONFLICT (user_id) DO NOTHING;
 - 删除分组不会删项目：`projects.group_id` 由外键置空，项目回到「未分组」。
 - 所有拖拽结果一次提交（`arrange_projects` RPC 整表写 `group_id + sort_order`），失败整体回滚。
 - 搜索时列表变扁平、禁用拖拽——过滤后的下标与全量顺序不对应，放开必然串位。
+
+## 资源 › 网站链接
+
+- **我的网站链接**（`/websites`）：卡片看板 + 分组 + 拖拽 + 搜索，结构与「AI编程项目」对齐；术语为 集合 / 网站链接（新建集合、新建分组、集合信息、编辑集合、删除集合）。
+- **集合详情**（`/websites/:id`）：表格 `# | 编号 | 登录状态 | 名称 | 分类 | 标签 | 网站链接 | 账号密码 | 操作`。
+  - 编号只读（服务端 `WL-0001` 递增生成，`PATCH code` 返回 400；编辑弹窗无编号字段，编号显示在标题下）。
+  - 登录状态：未登录 / 登录态正常 / 登录态失效（胶囊圆点，双击 293px 紧凑列表点选即保存）。
+  - 分类：未分类 + 开发工具 / AI 平台 / 设计素材 / 协作办公 / 云服务 / 内容与社媒 / 学习资源 / 其他（293px 列表）。
+  - 标签：用户自定义（Enter / 逗号添加、去重、最多 12 个、单个 ≤24 字；编辑弹窗提供集合内已有标签建议）。
+  - 网站链接：只接受 http / https，缺协议自动补 `https://`，非法地址在单元格弹窗内报错并阻止关闭。
+  - 账号密码：操作列左侧；双击打开管理弹窗，保存 / 取消 / 清除；列表永远遮罩 `••••••••`，不参与搜索。
+  - 操作：`打开网站 ▾`（直接打开 / 在默认浏览器中打开）+ `⋯`（详情 / 编辑 / 删除）。
+- **桌面内嵌浏览**：`desktop/website-browser.mjs` 用 Electron `WebContentsView` 在弹窗占位区域承载真实 Chromium 页面（`persist:website-links` 持久化分区）；同源登录页自动填写并提交，最多 3 次；跨源登录页不注入；状态回写到行登录状态。浏览器宿主中「直接打开」禁用并提示需桌面客户端。
+- **数据**：`website_groups` / `website_collections` / `website_links`，均带 `did`、`code`、`created_at`、`updated_at`；写入时生成并查重。云表迁移见 `scripts/migrations/2026-12-18-website-links.sql`。
 
 ## 部署
 

@@ -58,13 +58,27 @@ const EMPTY_DB = {
   projects: [],
   project_groups: [],
   prompts: [],
+  website_groups: [],
+  website_collections: [],
+  website_links: [],
   project_notebooks: [],
   prompt_files: [],
   accounts: [],
   sessions: [],
   auth_codes: [],
   admin_audit: [],
-  seq: { projects: 0, project_groups: 0, prompts: 0, project_notebooks: 0, prompt_files: 0, accounts: 0, admin_audit: 0 },
+  seq: {
+    projects: 0,
+    project_groups: 0,
+    prompts: 0,
+    website_groups: 0,
+    website_collections: 0,
+    website_links: 0,
+    project_notebooks: 0,
+    prompt_files: 0,
+    accounts: 0,
+    admin_audit: 0,
+  },
 };
 
 let db = null;
@@ -100,6 +114,162 @@ function readPanelSize(value, limit) {
   if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value)) return undefined;
   if (value < limit.min || value > limit.max) return undefined;
   return value;
+}
+
+/* ------------------------------------------------------------ 网站链接（资源）领域规则 */
+
+const WEBSITE_LOGIN_STATUSES = ['not_logged_in', 'active', 'expired'];
+const WEBSITE_CATEGORIES = ['dev', 'ai', 'design', 'productivity', 'cloud', 'media', 'learning', 'other'];
+const WEBSITE_TAGS_MAX = 12;
+const WEBSITE_TAG_LENGTH_MAX = 24;
+const WEBSITE_URL_LENGTH_MAX = 2048;
+const WEBSITE_URL_ERROR = '请输入以 http:// 或 https:// 开头的有效网址';
+
+/** 业务编号：按前缀 + 位数生成下一个未被占用的编号（扫描既有编号，绝不复用） */
+function allocatePrefixedCode(taken, prefix, width) {
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+  let max = 0;
+  for (const code of taken) {
+    const match = pattern.exec(code);
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  let n = max + 1;
+  let code = `${prefix}-${String(n).padStart(width, '0')}`;
+  while (taken.has(code)) {
+    n += 1;
+    code = `${prefix}-${String(n).padStart(width, '0')}`;
+  }
+  return code;
+}
+
+/** 生成带业务前缀的 did（全局唯一，写入时查重） */
+function allocatePrefixedDid(taken, prefix) {
+  for (;;) {
+    const did = `${prefix}_${randomBytes(12).toString('hex')}`;
+    if (!taken.has(did)) return did;
+  }
+}
+
+function normalizeWebsiteTagList(list) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    if (typeof raw !== 'string') continue;
+    const tag = raw.replace(/\s+/g, ' ').trim().slice(0, WEBSITE_TAG_LENGTH_MAX);
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+    if (out.length >= WEBSITE_TAGS_MAX) break;
+  }
+  return out;
+}
+
+function normalizeWebsiteUrlServer(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return { url: null, error: null };
+  if (text.length > WEBSITE_URL_LENGTH_MAX) return { url: null, error: WEBSITE_URL_ERROR };
+  const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(text) ? text : `https://${text}`;
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { url: null, error: WEBSITE_URL_ERROR };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return { url: null, error: WEBSITE_URL_ERROR };
+  if (!parsed.hostname || /\s/.test(candidate)) return { url: null, error: WEBSITE_URL_ERROR };
+  const normalized = parsed.toString();
+  if (normalized.length > WEBSITE_URL_LENGTH_MAX) return { url: null, error: WEBSITE_URL_ERROR };
+  return { url: normalized, error: null };
+}
+
+/**
+ * 补全旧数据 / 导入包缺的 did、业务编号、枚举、标签、时间戳。
+ * did 全局唯一；业务编号集合级 / 账号级唯一；已有合法值不覆盖。
+ */
+function normalizeWebsiteData() {
+  const stamp = now();
+
+  const groupDids = new Set();
+  const seenGroupCodes = new Set();
+  for (const group of db.website_groups) {
+    if (!group.created_at) group.created_at = stamp;
+    if (!group.updated_at) group.updated_at = group.created_at;
+    if (!group.did || groupDids.has(group.did)) group.did = allocatePrefixedDid(groupDids, 'wgrp');
+    groupDids.add(group.did);
+    const groupCodeKey = `${group.owner_id}|${group.code}`;
+    if (!group.code || seenGroupCodes.has(groupCodeKey)) {
+      // 只在「其他行的编号」里查重：自身合法编号不得被当成冲突而重排
+      const taken = new Set(
+        db.website_groups
+          .filter((item) => item !== group && item.owner_id === group.owner_id && item.code)
+          .map((item) => item.code),
+      );
+      group.code = allocatePrefixedCode(taken, 'WG', 4);
+    }
+    seenGroupCodes.add(`${group.owner_id}|${group.code}`);
+    if (typeof group.name !== 'string') group.name = String(group.name ?? '').trim();
+    if (!Number.isFinite(Number(group.sort_order))) group.sort_order = 0;
+  }
+
+  const collectionDids = new Set();
+  const seenCollectionCodes = new Set();
+  for (const collection of db.website_collections) {
+    if (!collection.created_at) collection.created_at = stamp;
+    if (!collection.updated_at) collection.updated_at = collection.created_at;
+    if (!collection.did || collectionDids.has(collection.did)) {
+      collection.did = allocatePrefixedDid(collectionDids, 'wcol');
+    }
+    collectionDids.add(collection.did);
+    const collectionCodeKey = `${collection.owner_id}|${collection.code}`;
+    if (!collection.code || seenCollectionCodes.has(collectionCodeKey)) {
+      const taken = new Set(
+        db.website_collections
+          .filter((item) => item !== collection && item.owner_id === collection.owner_id && item.code)
+          .map((item) => item.code),
+      );
+      collection.code = allocatePrefixedCode(taken, 'WC', 4);
+    }
+    seenCollectionCodes.add(`${collection.owner_id}|${collection.code}`);
+    if (!('description' in collection)) collection.description = null;
+    if (!('group_id' in collection)) collection.group_id = null;
+    if (!Number.isFinite(Number(collection.sort_order))) collection.sort_order = 0;
+  }
+
+  const linkDids = new Set();
+  const seenLinkCodes = new Set();
+  for (const link of db.website_links) {
+    if (!link.created_at) link.created_at = stamp;
+    if (!link.updated_at) link.updated_at = link.created_at;
+    if (!link.did || linkDids.has(link.did)) link.did = allocatePrefixedDid(linkDids, 'wlnk');
+    linkDids.add(link.did);
+    const linkCodeKey = `${link.collection_id}|${link.code}`;
+    if (!link.code || seenLinkCodes.has(linkCodeKey)) {
+      const taken = new Set(
+        db.website_links
+          .filter((item) => item !== link && item.collection_id === link.collection_id && item.code)
+          .map((item) => item.code),
+      );
+      link.code = allocatePrefixedCode(taken, 'WL', 4);
+    }
+    seenLinkCodes.add(`${link.collection_id}|${link.code}`);
+    if (!WEBSITE_LOGIN_STATUSES.includes(link.login_status)) link.login_status = 'not_logged_in';
+    if (!('name' in link)) link.name = null;
+    if (link.category !== null && link.category !== undefined && !WEBSITE_CATEGORIES.includes(link.category)) {
+      link.category = null;
+    }
+    if (link.category === undefined) link.category = null;
+    link.tags = normalizeWebsiteTagList(link.tags);
+    if (link.url !== null && link.url !== undefined) {
+      const parsed = normalizeWebsiteUrlServer(link.url);
+      link.url = parsed.error ? null : parsed.url;
+    } else {
+      link.url = null;
+    }
+    if (!('username' in link)) link.username = null;
+    if (!('password' in link)) link.password = null;
+    if (!Number.isFinite(Number(link.sort_order))) link.sort_order = 0;
+  }
 }
 
 /* ------------------------------------------------------------ 附件存储（项目文件夹）
@@ -355,11 +525,25 @@ async function load() {
     db = JSON.parse(raw);
     // 兼容旧文件缺字段的情况
     db.seq = { ...EMPTY_DB.seq, ...(db.seq || {}) };
-    for (const key of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files', 'accounts', 'sessions', 'auth_codes', 'admin_audit']) {
+    for (const key of [
+      'projects',
+      'project_groups',
+      'prompts',
+      'website_groups',
+      'website_collections',
+      'website_links',
+      'project_notebooks',
+      'prompt_files',
+      'accounts',
+      'sessions',
+      'auth_codes',
+      'admin_audit',
+    ]) {
       if (!Array.isArray(db[key])) db[key] = [];
     }
     normalizeNotebooks(db.project_notebooks);
     normalizePrompts(db.prompts);
+    normalizeWebsiteData();
     if (!db.profile) db.profile = { ...EMPTY_DB.profile };
   } catch {
     db = structuredClone(EMPTY_DB);
@@ -555,6 +739,11 @@ const sortBy = (arr, ...keys) => {
 function withCounts(project) {
   const count = db.prompts.filter((p) => p.project_id === project.id).length;
   return { ...project, prompts: [{ count }] };
+}
+
+function withWebsiteCollectionCounts(collection) {
+  const count = db.website_links.filter((link) => link.collection_id === collection.id).length;
+  return { ...collection, links: [{ count }] };
 }
 
 function nextPromptCode(projectId) {
@@ -1048,11 +1237,13 @@ route('PATCH', /^\/api\/prompts\/(\d+)$/, async (m, req) => {
   const prompt = db.prompts.find((p) => p.id === id && p.owner_id === req.account.id);
   if (!prompt) return [404, { error: '提示词不存在或无权修改' }];
   const body = await readBody(req);
+  // 编号由服务端生成且只读：即使旧客户端发送 code 也明确拒绝，避免编号被改写
+  if ('code' in body) return [400, { error: '编号由系统生成，不可修改' }];
   // 先校验再写入：非法状态返回 400 时不留下半截修改
   if ('status' in body && !PROMPT_STATUSES.includes(body.status)) {
     return [400, { error: `状态不合法，可选值：${PROMPT_STATUSES.join(' / ')}` }];
   }
-  for (const key of ['code', 'status', 'module', 'content', 'refined_summary', 'tool', 'model', 'sort_order']) {
+  for (const key of ['status', 'module', 'content', 'refined_summary', 'tool', 'model', 'sort_order']) {
     if (key in body) prompt[key] = body[key];
   }
   prompt.updated_at = now();
@@ -1081,6 +1272,353 @@ route('POST', /^\/api\/prompts\/reorder$/, async (_m, req) => {
   (ids ?? []).forEach((id, index) => {
     const prompt = db.prompts.find((p) => p.id === id && p.project_id === project_id);
     if (prompt) prompt.sort_order = index + 1;
+  });
+  await persist();
+  return [200, {}];
+});
+
+/* ---------------------------------------------------------------- 网站链接（资源） */
+
+const ownedWebsiteGroup = (req, id) => db.website_groups.find((g) => g.id === id && g.owner_id === req.account.id);
+const ownedWebsiteCollection = (req, id) =>
+  db.website_collections.find((c) => c.id === id && c.owner_id === req.account.id);
+const ownedWebsiteLink = (req, id) => db.website_links.find((l) => l.id === id && l.owner_id === req.account.id);
+
+/** 读取必填 / 可选文本字段：返回 { value } 或 { error } */
+function readWebsiteText(raw, label, max, { required = false } = {}) {
+  if (raw === null || raw === undefined) {
+    return required ? { error: `请填写${label}` } : { value: null };
+  }
+  if (typeof raw !== 'string') return { error: `${label}格式不正确` };
+  const text = raw.trim();
+  if (required && !text) return { error: `请填写${label}` };
+  if (text.length > max) return { error: `${label}不能超过 ${max} 个字符` };
+  return { value: text || null };
+}
+
+function readWebsiteCollectionInput(body, { partial = false } = {}) {
+  const out = {};
+  if (!partial || 'name' in body) {
+    const name = readWebsiteText(body.name, '集合名称', 60, { required: true });
+    if (name.error) return name;
+    out.name = name.value;
+  }
+  if ('description' in body) {
+    const description = readWebsiteText(body.description, '集合描述', 200);
+    if (description.error) return description;
+    out.description = description.value;
+  }
+  if ('group_id' in body) {
+    if (body.group_id === null || body.group_id === '') {
+      out.group_id = null;
+    } else {
+      const groupId = Number(body.group_id);
+      if (!Number.isInteger(groupId) || groupId <= 0) return { error: '所属分组不合法' };
+      out.group_id = groupId;
+    }
+  }
+  return { value: out };
+}
+
+route('GET', /^\/api\/website-groups$/, async (_m, req) => [
+  200,
+  sortBy(
+    db.website_groups.filter((group) => group.owner_id === req.account.id),
+    'sort_order',
+    'created_at',
+  ),
+]);
+
+route('POST', /^\/api\/website-groups$/, async (_m, req) => {
+  const body = await readBody(req);
+  const name = readWebsiteText(body.name, '分组名称', 40, { required: true });
+  if (name.error) return [400, { error: name.error }];
+  const mine = db.website_groups.filter((group) => group.owner_id === req.account.id);
+  const maxSort = mine.reduce((max, group) => Math.max(max, group.sort_order || 0), 0);
+  const takenCodes = new Set(mine.map((group) => group.code).filter(Boolean));
+  const takenDids = new Set(db.website_groups.map((group) => group.did).filter(Boolean));
+  const stamp = now();
+  const group = {
+    id: nextId('website_groups'),
+    did: allocatePrefixedDid(takenDids, 'wgrp'),
+    code: allocatePrefixedCode(takenCodes, 'WG', 4),
+    owner_id: req.account.id,
+    name: name.value,
+    sort_order: maxSort + 1,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.website_groups.push(group);
+  await persist();
+  return [200, group];
+});
+
+route('PATCH', /^\/api\/website-groups\/(\d+)$/, async (m, req) => {
+  const group = ownedWebsiteGroup(req, Number(m[1]));
+  if (!group) return [404, { error: '分组不存在或无权修改' }];
+  const body = await readBody(req);
+  const name = readWebsiteText(body.name, '分组名称', 40, { required: true });
+  if (name.error) return [400, { error: name.error }];
+  group.name = name.value;
+  group.updated_at = now();
+  await persist();
+  return [200, group];
+});
+
+route('DELETE', /^\/api\/website-groups\/(\d+)$/, async (m, req) => {
+  const id = Number(m[1]);
+  const index = db.website_groups.findIndex((group) => group.id === id && group.owner_id === req.account.id);
+  if (index < 0) return [404, { error: '分组不存在或无权删除' }];
+  db.website_groups.splice(index, 1);
+  // 与云端外键 ON DELETE SET NULL 一致：集合回到「未分组」
+  for (const collection of db.website_collections) {
+    if (collection.group_id === id && collection.owner_id === req.account.id) collection.group_id = null;
+  }
+  await persist();
+  return [200, {}];
+});
+
+route('POST', /^\/api\/website-groups\/arrange$/, async (_m, req) => {
+  const { ids } = await readBody(req);
+  (Array.isArray(ids) ? ids : []).forEach((id, index) => {
+    const group = ownedWebsiteGroup(req, Number(id));
+    if (group) group.sort_order = index + 1;
+  });
+  await persist();
+  return [200, {}];
+});
+
+route('GET', /^\/api\/website-collections$/, async (_m, req) => {
+  const list = db.website_collections
+    .filter((collection) => collection.owner_id === req.account.id)
+    .sort(
+      (a, b) =>
+        (a.sort_order || 0) - (b.sort_order || 0) ||
+        String(b.created_at).localeCompare(String(a.created_at)),
+    );
+  return [200, list.map(withWebsiteCollectionCounts)];
+});
+
+route('POST', /^\/api\/website-collections$/, async (_m, req) => {
+  const body = await readBody(req);
+  const input = readWebsiteCollectionInput(body);
+  if (input.error) return [400, { error: input.error }];
+  const { name, description = null, group_id = null } = input.value;
+  if (group_id !== null && !ownedWebsiteGroup(req, group_id)) {
+    return [404, { error: '目标分组不存在' }];
+  }
+  const mine = db.website_collections.filter((collection) => collection.owner_id === req.account.id);
+  const siblings = mine.filter((collection) => (collection.group_id ?? null) === group_id);
+  const maxSort = siblings.reduce((max, collection) => Math.max(max, collection.sort_order || 0), 0);
+  const takenCodes = new Set(mine.map((collection) => collection.code).filter(Boolean));
+  const takenDids = new Set(db.website_collections.map((collection) => collection.did).filter(Boolean));
+  const stamp = now();
+  const collection = {
+    id: nextId('website_collections'),
+    did: allocatePrefixedDid(takenDids, 'wcol'),
+    code: allocatePrefixedCode(takenCodes, 'WC', 4),
+    owner_id: req.account.id,
+    owner_name: req.account.name,
+    name,
+    description,
+    group_id,
+    sort_order: maxSort + 1,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.website_collections.push(collection);
+  await persist();
+  return [200, withWebsiteCollectionCounts(collection)];
+});
+
+route('GET', /^\/api\/website-collections\/(\d+)$/, async (m, req) => {
+  const collection = ownedWebsiteCollection(req, Number(m[1]));
+  if (!collection) return [404, { error: '集合不存在' }];
+  return [200, withWebsiteCollectionCounts(collection)];
+});
+
+route('PATCH', /^\/api\/website-collections\/(\d+)$/, async (m, req) => {
+  const collection = ownedWebsiteCollection(req, Number(m[1]));
+  if (!collection) return [404, { error: '集合不存在或无权修改' }];
+  const body = await readBody(req);
+  const input = readWebsiteCollectionInput(body, { partial: true });
+  if (input.error) return [400, { error: input.error }];
+  if ('group_id' in input.value && input.value.group_id !== null) {
+    if (!ownedWebsiteGroup(req, input.value.group_id)) return [404, { error: '目标分组不存在' }];
+  }
+  Object.assign(collection, input.value);
+  collection.updated_at = now();
+  await persist();
+  return [200, withWebsiteCollectionCounts(collection)];
+});
+
+route('DELETE', /^\/api\/website-collections\/(\d+)$/, async (m, req) => {
+  const id = Number(m[1]);
+  const index = db.website_collections.findIndex(
+    (collection) => collection.id === id && collection.owner_id === req.account.id,
+  );
+  if (index < 0) return [404, { error: '集合不存在或无权删除' }];
+  db.website_collections.splice(index, 1);
+  db.website_links = db.website_links.filter((link) => link.collection_id !== id);
+  await persist();
+  return [200, {}];
+});
+
+route('POST', /^\/api\/website-collections\/arrange$/, async (_m, req) => {
+  const { items } = await readBody(req);
+  for (const item of Array.isArray(items) ? items : []) {
+    const collection = ownedWebsiteCollection(req, Number(item?.id));
+    if (!collection) continue;
+    const groupId = item.group_id === null || item.group_id === undefined ? null : Number(item.group_id);
+    if (groupId !== null && !ownedWebsiteGroup(req, groupId)) {
+      return [404, { error: '目标分组不存在' }];
+    }
+    collection.group_id = groupId;
+    const sortOrder = Number(item.sort_order);
+    collection.sort_order = Number.isFinite(sortOrder) ? sortOrder : 0;
+  }
+  await persist();
+  return [200, {}];
+});
+
+route('GET', /^\/api\/website-collections\/(\d+)\/links$/, async (m, req) => {
+  const collection = ownedWebsiteCollection(req, Number(m[1]));
+  if (!collection) return [404, { error: '集合不存在' }];
+  return [
+    200,
+    sortBy(
+      db.website_links.filter((link) => link.collection_id === collection.id),
+      'sort_order',
+      'id',
+    ),
+  ];
+});
+
+route('POST', /^\/api\/website-collections\/(\d+)\/links$/, async (m, req) => {
+  const collection = ownedWebsiteCollection(req, Number(m[1]));
+  if (!collection) return [404, { error: '集合不存在' }];
+  const body = await readBody(req);
+  const siblings = db.website_links.filter((link) => link.collection_id === collection.id);
+  const maxSort = siblings.reduce((max, link) => Math.max(max, link.sort_order || 0), 0);
+  const takenCodes = new Set(siblings.map((link) => link.code).filter(Boolean));
+  const takenDids = new Set(db.website_links.map((link) => link.did).filter(Boolean));
+  const requestedSort = Number(body.sort_order);
+  const stamp = now();
+  const link = {
+    id: nextId('website_links'),
+    did: allocatePrefixedDid(takenDids, 'wlnk'),
+    code: allocatePrefixedCode(takenCodes, 'WL', 4),
+    owner_id: req.account.id,
+    collection_id: collection.id,
+    login_status: 'not_logged_in',
+    name: null,
+    category: null,
+    tags: [],
+    url: null,
+    username: null,
+    password: null,
+    sort_order: Number.isFinite(requestedSort) && requestedSort > 0 ? requestedSort : maxSort + 1,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.website_links.push(link);
+  collection.updated_at = stamp;
+  await persist();
+  return [200, link];
+});
+
+route('PATCH', /^\/api\/website-links\/(\d+)$/, async (m, req) => {
+  const link = ownedWebsiteLink(req, Number(m[1]));
+  if (!link) return [404, { error: '网站链接不存在或无权修改' }];
+  const body = await readBody(req);
+  if ('code' in body) return [400, { error: '编号由系统生成，不可修改' }];
+
+  // 先完整校验再写入：任何字段非法都返回 400，内存里不留下半截修改
+  const patch = {};
+  if ('login_status' in body) {
+    if (!WEBSITE_LOGIN_STATUSES.includes(body.login_status)) {
+      return [400, { error: `登录状态不合法，可选值：${WEBSITE_LOGIN_STATUSES.join(' / ')}` }];
+    }
+    patch.login_status = body.login_status;
+  }
+  if ('name' in body) {
+    const name = readWebsiteText(body.name, '名称', 120);
+    if (name.error) return [400, { error: name.error }];
+    patch.name = name.value;
+  }
+  if ('category' in body) {
+    if (body.category === null || body.category === '' || body.category === undefined) {
+      patch.category = null;
+    } else if (typeof body.category === 'string' && WEBSITE_CATEGORIES.includes(body.category)) {
+      patch.category = body.category;
+    } else {
+      return [400, { error: `分类不合法，可选值：${WEBSITE_CATEGORIES.join(' / ')} 或 null` }];
+    }
+  }
+  if ('tags' in body) {
+    if (!Array.isArray(body.tags)) return [400, { error: '标签格式不正确，应为字符串数组' }];
+    if (body.tags.some((tag) => typeof tag !== 'string')) return [400, { error: '标签格式不正确，应为字符串数组' }];
+    for (const tag of body.tags) {
+      if (tag.replace(/\s+/g, ' ').trim().length > WEBSITE_TAG_LENGTH_MAX) {
+        return [400, { error: `单个标签不能超过 ${WEBSITE_TAG_LENGTH_MAX} 个字符` }];
+      }
+    }
+    const normalized = normalizeWebsiteTagList(body.tags);
+    if (normalized.length < new Set(body.tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean)).size) {
+      return [400, { error: `标签最多 ${WEBSITE_TAGS_MAX} 个` }];
+    }
+    patch.tags = normalized;
+  }
+  if ('url' in body) {
+    if (body.url !== null && typeof body.url !== 'string') return [400, { error: WEBSITE_URL_ERROR }];
+    const parsed = normalizeWebsiteUrlServer(body.url);
+    if (parsed.error) return [400, { error: parsed.error }];
+    patch.url = parsed.url;
+  }
+  if ('username' in body) {
+    const username = readWebsiteText(body.username, '账号', 200);
+    if (username.error) return [400, { error: username.error }];
+    patch.username = username.value;
+  }
+  if ('password' in body) {
+    if (body.password === null || body.password === undefined || body.password === '') {
+      patch.password = null;
+    } else if (typeof body.password !== 'string') {
+      return [400, { error: '密码格式不正确' }];
+    } else if (body.password.length > 500) {
+      return [400, { error: '密码不能超过 500 个字符' }];
+    } else {
+      patch.password = body.password;
+    }
+  }
+
+  Object.assign(link, patch);
+  const stamp = now();
+  link.updated_at = stamp;
+  const collection = db.website_collections.find((item) => item.id === link.collection_id);
+  if (collection) collection.updated_at = stamp;
+  await persist();
+  return [200, link];
+});
+
+route('DELETE', /^\/api\/website-links\/(\d+)$/, async (m, req) => {
+  const id = Number(m[1]);
+  const index = db.website_links.findIndex((link) => link.id === id && link.owner_id === req.account.id);
+  if (index < 0) return [404, { error: '网站链接不存在或无权删除' }];
+  const [link] = db.website_links.splice(index, 1);
+  const collection = db.website_collections.find((item) => item.id === link.collection_id);
+  if (collection) collection.updated_at = now();
+  await persist();
+  return [200, {}];
+});
+
+route('POST', /^\/api\/website-links\/reorder$/, async (_m, req) => {
+  const { collection_id, ids } = await readBody(req);
+  const collection = ownedWebsiteCollection(req, Number(collection_id));
+  if (!collection) return [404, { error: '集合不存在' }];
+  (Array.isArray(ids) ? ids : []).forEach((id, index) => {
+    const link = db.website_links.find((item) => item.id === Number(id) && item.collection_id === collection.id);
+    if (link) link.sort_order = index + 1;
   });
   await persist();
   return [200, {}];
@@ -1428,13 +1966,23 @@ function applyImportedDb(incoming) {
     meta: { ...EMPTY_DB.meta, ...(incoming.meta || {}) },
   };
   db.seq = { ...EMPTY_DB.seq, ...(db.seq || {}) };
-  for (const table of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files']) {
+  for (const table of [
+    'projects',
+    'project_groups',
+    'prompts',
+    'website_groups',
+    'website_collections',
+    'website_links',
+    'project_notebooks',
+    'prompt_files',
+  ]) {
     const list = Array.isArray(db[table]) ? db[table] : [];
     db[table] = list;
     db.seq[table] = list.reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
   }
   normalizeNotebooks(db.project_notebooks);
   normalizePrompts(db.prompts);
+  normalizeWebsiteData();
   normalizeFiles(db.prompt_files);
   return {
     projects: db.projects.length,

@@ -12,6 +12,10 @@ import {
   type Prompt,
   type PromptPatch,
   type TenantRow,
+  type WebsiteCollection,
+  type WebsiteGroup,
+  type WebsiteLink,
+  type WebsiteLinkPatch,
 } from './data.types';
 
 /**
@@ -326,6 +330,98 @@ export async function reorderPrompts(projectId: number, ids: number[]): Promise<
 
 export async function deletePrompt(id: number): Promise<void> {
   await api<void>(`/prompts/${id}`, { method: 'DELETE' });
+}
+
+/* ---------------------------------------------------------------- 网站链接（资源） */
+
+export async function listWebsiteGroups(): Promise<WebsiteGroup[]> {
+  return api<WebsiteGroup[]>('/website-groups');
+}
+
+export async function createWebsiteGroup(name: string): Promise<WebsiteGroup> {
+  return api<WebsiteGroup>('/website-groups', { method: 'POST', body: JSON.stringify({ name }) });
+}
+
+export async function renameWebsiteGroup(id: number, name: string): Promise<WebsiteGroup> {
+  return api<WebsiteGroup>(`/website-groups/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+}
+
+export async function deleteWebsiteGroup(id: number): Promise<void> {
+  await api<void>(`/website-groups/${id}`, { method: 'DELETE' });
+}
+
+export async function arrangeWebsiteGroups(ids: number[]): Promise<void> {
+  await api<void>('/website-groups/arrange', { method: 'POST', body: JSON.stringify({ ids }) });
+}
+
+export async function listWebsiteCollections(): Promise<WebsiteCollection[]> {
+  return api<WebsiteCollection[]>('/website-collections');
+}
+
+export async function getWebsiteCollection(id: number): Promise<WebsiteCollection | null> {
+  try {
+    return await api<WebsiteCollection>(`/website-collections/${id}`);
+  } catch (cause) {
+    if (cause instanceof CloudDataError && /不存在/.test(cause.message)) return null;
+    throw cause;
+  }
+}
+
+export async function createWebsiteCollection(input: {
+  name: string;
+  description?: string | null;
+  group_id?: number | null;
+}): Promise<WebsiteCollection> {
+  return api<WebsiteCollection>('/website-collections', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateWebsiteCollection(
+  id: number,
+  patch: { name?: string; description?: string | null },
+): Promise<WebsiteCollection> {
+  return api<WebsiteCollection>(`/website-collections/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function deleteWebsiteCollection(id: number): Promise<void> {
+  await api<void>(`/website-collections/${id}`, { method: 'DELETE' });
+}
+
+export async function arrangeWebsiteCollections(
+  items: Array<{ id: number; group_id: number | null; sort_order: number }>,
+): Promise<void> {
+  await api<void>('/website-collections/arrange', { method: 'POST', body: JSON.stringify({ items }) });
+}
+
+export async function listWebsiteLinks(collectionId: number): Promise<WebsiteLink[]> {
+  return api<WebsiteLink[]>(`/website-collections/${collectionId}/links`);
+}
+
+export async function createWebsiteLink(collectionId: number, sortOrder: number): Promise<WebsiteLink> {
+  return api<WebsiteLink>(`/website-collections/${collectionId}/links`, {
+    method: 'POST',
+    body: JSON.stringify({ sort_order: sortOrder }),
+  });
+}
+
+export async function updateWebsiteLink(id: number, patch: WebsiteLinkPatch): Promise<WebsiteLink> {
+  return api<WebsiteLink>(`/website-links/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+export async function reorderWebsiteLinks(collectionId: number, ids: number[]): Promise<void> {
+  await api<void>('/website-links/reorder', {
+    method: 'POST',
+    body: JSON.stringify({ collection_id: collectionId, ids }),
+  });
+}
+
+export async function deleteWebsiteLink(id: number): Promise<void> {
+  await api<void>(`/website-links/${id}`, { method: 'DELETE' });
 }
 
 /* ---------------------------------------------------------------- 账号快照 / 后台 */

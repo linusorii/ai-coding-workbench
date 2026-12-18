@@ -333,9 +333,9 @@ async function main() {
     })),
     tenantVisible: (document.querySelector('nav[aria-label="面包屑"]')?.innerText || '').includes('验收租户'),
   })`);
-  assert('D-05a', '侧栏 185px、一级分组（AI项目/页面模版）无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft',
+  assert('D-05a', '侧栏 185px、一级分组（AI项目/资源/页面模版）无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft',
     Math.round(chrome.sidebarWidth) === 185 &&
-      chrome.groupCount === 2 &&
+      chrome.groupCount === 3 &&
       chrome.groupIcons.every((count) => count === 0) &&
       chrome.activeBar === false &&
       chrome.activeBg !== 'rgba(0, 0, 0, 0)' &&
@@ -357,13 +357,13 @@ async function main() {
 
   /* D-05c 收起/展开宽度 48↔185 */
   await ev(`document.querySelector('[data-app-topbar] button[aria-label="收起侧边栏"]').click()`);
-  await waitFor(() => ev(`Math.round(document.querySelector('[data-app-sidebar]').getBoundingClientRect().width) === 48 && document.querySelectorAll('[data-app-sidebar] a').length === 7`), 5000, 100, '侧栏收起 48 且扁平化入口');
+  await waitFor(() => ev(`Math.round(document.querySelector('[data-app-sidebar]').getBoundingClientRect().width) === 48 && document.querySelectorAll('[data-app-sidebar] a').length === 8`), 5000, 100, '侧栏收起 48 且扁平化入口');
   await sleep(350);
   const collapsedWidth = await evJson(`document.querySelector('[data-app-sidebar]').getBoundingClientRect().width`);
   const collapsedLinks = await evJson(`document.querySelectorAll('[data-app-sidebar] a').length`);
   await ev(`document.querySelector('[data-app-topbar] button[aria-label="展开侧边栏"]').click()`);
   await waitFor(() => ev(`Math.round(document.querySelector('[data-app-sidebar]').getBoundingClientRect().width) === 185`), 4000, 100, '侧栏展开 185');
-  assert('D-05c', '收起/展开宽度 48↔185，收起态仍有二级入口图标', Math.round(collapsedWidth) === 48 && collapsedLinks === 7, { collapsedWidth, collapsedLinks });
+  assert('D-05c', '收起/展开宽度 48↔185，收起态仍有二级入口图标', Math.round(collapsedWidth) === 48 && collapsedLinks === 8, { collapsedWidth, collapsedLinks });
 
   /* D-05d 面包屑悬停提亮（用 CDP 强制 :hover，避免鼠标坐标受窗口缩放影响） */
   await send('DOM.enable');

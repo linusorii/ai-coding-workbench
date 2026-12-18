@@ -7,6 +7,7 @@ import {
   Download,
   FileBarChart2,
   FolderKanban,
+  Globe,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -33,7 +34,7 @@ import { cn } from '@/lib/utils';
 /**
  * 侧边导航：一级菜单分组 + 二级页面。
  *
- * 一级「AI项目」是本产品的主入口，默认展开；演示看板默认收起 —— 真实业务与示例数据
+ * 一级「AI项目」与「资源」是产品的主入口，默认展开；演示看板默认收起 —— 真实业务与示例数据
  * 在视觉上分层，避免把演示页当成功能页。
  */
 
@@ -61,6 +62,12 @@ const GROUPS: NavGroup[] = [
     labelKey: 'ai',
     defaultOpen: true,
     children: [{ to: '/projects', labelKey: 'aiProjects', icon: FolderKanban }],
+  },
+  {
+    key: 'resources',
+    labelKey: 'resources',
+    defaultOpen: true,
+    children: [{ to: '/websites', labelKey: 'websites', icon: Globe }],
   },
   {
     key: 'demo',

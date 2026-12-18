@@ -6,6 +6,44 @@
  */
 export type DesktopTheme = 'light' | 'dark';
 
+/** 内嵌浏览器状态事件（主进程 → 页面） */
+export type WebsiteBrowserPhase =
+  | 'opening'
+  | 'loading'
+  | 'logging-in'
+  | 'logged-in'
+  | 'login-required'
+  | 'autologin-failed'
+  | 'ready'
+  | 'error'
+  | 'closed';
+
+export interface WebsiteOpenInput {
+  url: string;
+  username?: string | null;
+  password?: string | null;
+  title?: string | null;
+}
+
+export interface WebsiteBrowserEvent {
+  type: 'status' | 'url' | 'title';
+  state?: WebsiteBrowserPhase;
+  message?: string;
+  url?: string;
+  title?: string;
+}
+
+/** 桌面客户端原生内嵌浏览器能力（Electron WebContentsView + 持久化会话分区） */
+export interface DesktopWebsiteBridge {
+  open(input: WebsiteOpenInput): Promise<{ opened: boolean }>;
+  close(): Promise<{ closed: boolean }>;
+  reload(): Promise<{ ok: boolean }>;
+  /** 把原生视图对齐到页面里的占位区域（CSS px，相对内容区左上角） */
+  setBounds(rect: { x: number; y: number; width: number; height: number }): void;
+  onEvent(listener: (event: WebsiteBrowserEvent) => void): () => void;
+  openExternal(url: string): Promise<{ opened: boolean; dryRun?: boolean; url?: string }>;
+}
+
 export interface DesktopWindowInfo {
   titleBarStyle: 'hidden' | 'hiddenInset' | 'default';
   overlay: { color: string; symbolColor: string; height: number } | null;
@@ -19,6 +57,7 @@ export interface DesktopBridge {
   /** 只同步窗口按钮的符号色；底色恒为透明，跟随页面背景 */
   setOverlay?: (colors: { color?: string; symbolColor: string }) => void;
   info: () => Promise<DesktopWindowInfo>;
+  website?: DesktopWebsiteBridge;
 }
 
 declare global {
@@ -29,4 +68,9 @@ declare global {
 
 export function desktopBridge(): DesktopBridge | undefined {
   return typeof window === 'undefined' ? undefined : window.promptdeskDesktop;
+}
+
+/** 当前环境是否具备桌面原生内嵌浏览器（浏览器宿主受同源策略限制，不提供假内嵌） */
+export function embeddedWebsiteBridge(): DesktopWebsiteBridge | undefined {
+  return desktopBridge()?.website;
 }

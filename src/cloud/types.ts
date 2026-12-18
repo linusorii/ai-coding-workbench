@@ -79,6 +79,70 @@ export interface Prompt {
   updated_at: string;
 }
 
+/** 网站链接登录状态：稳定英文枚举码，中文展示见 src/lib/websiteMeta.ts */
+export type WebsiteLoginStatus = 'not_logged_in' | 'active' | 'expired';
+
+/** 网站链接分类：稳定英文枚举码；null 表示未分类 */
+export type WebsiteCategory =
+  | 'dev'
+  | 'ai'
+  | 'design'
+  | 'productivity'
+  | 'cloud'
+  | 'media'
+  | 'learning'
+  | 'other';
+
+/** 网站链接集合的分组（与项目分组同构） */
+export interface WebsiteGroup {
+  id: number;
+  did: string;
+  code: string;
+  owner_id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 网站链接集合：/websites 看板上的卡片 */
+export interface WebsiteCollection {
+  id: number;
+  did: string;
+  code: string;
+  owner_id: string;
+  owner_name: string | null;
+  name: string;
+  description: string | null;
+  /** 所属分组；null = 未分组 */
+  group_id: number | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+  /** PostgREST / 本机聚合：`links(count)` 的形状 */
+  links?: Array<{ count: number }>;
+}
+
+/** 集合详情表格中的一条网站链接 */
+export interface WebsiteLink {
+  id: number;
+  did: string;
+  /** 集合内唯一业务编号（WL-0001），服务端生成，只读 */
+  code: string;
+  owner_id: string;
+  collection_id: number;
+  login_status: WebsiteLoginStatus;
+  name: string | null;
+  category: WebsiteCategory | null;
+  tags: string[];
+  url: string | null;
+  username: string | null;
+  password: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AdminAuditRow {
   id: number;
   actor_id: string;

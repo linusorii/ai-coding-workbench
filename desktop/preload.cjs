@@ -1,8 +1,8 @@
 /**
- * Electron 预加载桥（窗口层，仅此三项）。
+ * Electron 预加载桥（窗口层）。
  *
- * 页面主题在 React 里，系统窗口按钮在窗口层：主题变化时通过 IPC 把明暗同步给主进程，
- * 由主进程调用 BrowserWindow.setTitleBarOverlay 给窗口按钮着色。
+ * 只暴露窗口层需要的能力：平台、主题同步、窗口信息，以及「资源 › 网站链接」的内嵌浏览器通道
+ * （WebContentsView 由主进程创建与绘制，页面只传 URL / 凭据 / 占位矩形并接收状态事件）。
  * 业务数据能力仍走 `window.promptdeskNative`（/host/invoke），不要混在一起。
  */
 const { contextBridge, ipcRenderer } = require('electron');
@@ -21,5 +21,46 @@ contextBridge.exposeInMainWorld('promptdeskDesktop', {
   },
   info() {
     return ipcRenderer.invoke('desktop:info');
+  },
+  website: {
+    open(input) {
+      return ipcRenderer.invoke('website:open', {
+        url: typeof input?.url === 'string' ? input.url : '',
+        username: typeof input?.username === 'string' ? input.username : null,
+        password: typeof input?.password === 'string' ? input.password : null,
+        title: typeof input?.title === 'string' ? input.title : null,
+      });
+    },
+    close() {
+      return ipcRenderer.invoke('website:close');
+    },
+    reload() {
+      return ipcRenderer.invoke('website:reload');
+    },
+    setBounds(rect) {
+      if (!rect || typeof rect !== 'object') return;
+      const num = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.round(Number(value))) : 0);
+      ipcRenderer.send('website:set-bounds', {
+        x: num(rect.x),
+        y: num(rect.y),
+        width: num(rect.width),
+        height: num(rect.height),
+      });
+    },
+    onEvent(listener) {
+      if (typeof listener !== 'function') return () => undefined;
+      const wrapped = (_event, payload) => {
+        try {
+          listener(payload);
+        } catch {
+          /* 渲染层回调异常不影响主进程事件派发 */
+        }
+      };
+      ipcRenderer.on('website:event', wrapped);
+      return () => ipcRenderer.removeListener('website:event', wrapped);
+    },
+    openExternal(url) {
+      return ipcRenderer.invoke('website:open-external', typeof url === 'string' ? url : '');
+    },
   },
 });

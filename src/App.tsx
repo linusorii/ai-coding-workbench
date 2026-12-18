@@ -59,6 +59,8 @@ function page<T extends ComponentType>(factory: () => Promise<{ default: T }>) {
  */
 const Projects = page(() => import('@/pages/Projects'))
 const ProjectDetail = page(() => import('@/pages/ProjectDetail'))
+const Websites = page(() => import('@/pages/Websites'))
+const WebsiteCollectionDetail = page(() => import('@/pages/WebsiteCollectionDetail'))
 const Overview = page(() => import('@/pages/Overview'))
 const Analytics = page(() => import('@/pages/Analytics'))
 const Reports = page(() => import('@/pages/Reports'))
@@ -102,6 +104,8 @@ export default function App() {
         <Route index element={<Navigate to="/projects" replace />} />
         <Route path="projects" element={<Projects />} />
         <Route path="projects/:id" element={<ProjectDetail />} />
+        <Route path="websites" element={<Websites />} />
+        <Route path="websites/:id" element={<WebsiteCollectionDetail />} />
         {/* /data（数据与备份）与整库导入只有单机客户端有意义：云端数据在云数据库里 */}
         {LOCAL_MODE ? <Route path="data" element={<Data />} /> : null}
         {LOCAL_MODE ? <Route path="import" element={<ImportFromCloud />} /> : null}

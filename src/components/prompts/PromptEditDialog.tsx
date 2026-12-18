@@ -12,9 +12,16 @@ const RichTextEditor = lazy(() =>
 );
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { tr } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
-/** 整条记录的编辑表单（菜单里的「编辑」入口）。单元格双击是另一条更快的路径。 */
+/**
+ * 整条记录的编辑表单（菜单里的「编辑」入口）。单元格双击是另一条更快的路径。
+ *
+ * 编号由系统生成且只读：标题下方说明里已展示，表单中不再提供编号输入框；
+ * 状态下拉使用 Radix Select（统一表面 / 边框 / 阴影令牌），明暗主题都清晰可读，不用原生 `<select>`。
+ */
 export function PromptEditDialog({
   prompt,
   onClose,
@@ -28,7 +35,6 @@ export function PromptEditDialog({
   const [saving, setSaving] = useState(false);
 
   const save = async (draft: {
-    code: string;
     status: PromptStatus;
     module: string;
     content: string;
@@ -46,7 +52,6 @@ export function PromptEditDialog({
     setSaving(true);
     try {
       const next = await updatePrompt(prompt.id, {
-        code: draft.code.trim() || prompt.code,
         status: draft.status,
         module: draft.module.trim() || null,
         content,
@@ -71,11 +76,14 @@ export function PromptEditDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-h-[92vh] w-[min(920px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none">
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92vh] w-[min(920px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none"
+      >
         <DialogHeader>
           <DialogTitle className="text-[16px]">{tr('编辑提示词')}</DialogTitle>
           <DialogDescription className="text-[12.5px] text-ink-3">
-            {prompt?.code} · 保存后立即生效，表格中的单元格会同步更新。
+            {prompt ? `${prompt.code} · ${tr('保存后立即生效，表格中的单元格会同步更新。')}` : ''}
           </DialogDescription>
         </DialogHeader>
 
@@ -105,7 +113,6 @@ function PromptForm({
   error: string;
   saving: boolean;
   onSubmit: (draft: {
-    code: string;
     status: PromptStatus;
     module: string;
     content: string;
@@ -115,7 +122,6 @@ function PromptForm({
   }) => void;
   onCancel: () => void;
 }) {
-  const [code, setCode] = useState(prompt.code);
   const [status, setStatus] = useState<PromptStatus>(normalizePromptStatus(prompt.status));
   const [moduleName, setModuleName] = useState(prompt.module ?? '');
   const [content, setContent] = useState(prompt.content);
@@ -129,7 +135,6 @@ function PromptForm({
   const trackBusy = (active: boolean): void => setBusy((value) => Math.max(0, value + (active ? 1 : -1)));
 
   const collect = () => ({
-    code,
     status,
     module: moduleName,
     content: contentRef.current?.getHTML() ?? content,
@@ -146,26 +151,16 @@ function PromptForm({
         onSubmit(collect());
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
-        <label className="block">
-          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('编号')}</span>
-          <Input
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            className="h-9 font-mono text-[12px]"
-          />
-        </label>
-        <label className="block">
-          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('模块')}</span>
-          <Input
-            value={moduleName}
-            maxLength={40}
-            onChange={(event) => setModuleName(event.target.value)}
-            placeholder={tr('例如：需求澄清 / 代码评审')}
-            className="h-9 text-[13px]"
-          />
-        </label>
-      </div>
+      <label className="block">
+        <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('模块')}</span>
+        <Input
+          value={moduleName}
+          maxLength={40}
+          onChange={(event) => setModuleName(event.target.value)}
+          placeholder={tr('例如：需求澄清 / 代码评审')}
+          className="h-9 text-[13px]"
+        />
+      </label>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div>
@@ -206,20 +201,34 @@ function PromptForm({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block">
+        <div className="block">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('状态')}</span>
-          <select
-            value={status}
-            onChange={(event) => setStatus(normalizePromptStatus(event.target.value))}
-            className="h-9 w-full rounded-md border border-line bg-surface-2 px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
-          >
-            {PROMPT_STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {tr(option.label)}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Select value={status} onValueChange={(value) => setStatus(normalizePromptStatus(value))}>
+            <SelectTrigger
+              aria-label={tr('状态')}
+              data-prompt-status-select=""
+              className="h-9 w-full border-line bg-surface-2 text-[13px] text-ink-1 focus-visible:border-brand"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 shrink-0 rounded-full',
+                    PROMPT_STATUS_OPTIONS.find((option) => option.value === status)?.dotClassName ?? 'bg-ink-3',
+                  )}
+                />
+                <SelectValue />
+              </span>
+            </SelectTrigger>
+            <SelectContent position="popper" className="z-[120]">
+              {PROMPT_STATUS_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value} data-status-option={option.value}>
+                  <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', option.dotClassName)} />
+                  {tr(option.label)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <label className="block">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('使用工具')}</span>
           <Input

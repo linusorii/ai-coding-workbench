@@ -6,6 +6,9 @@ import type {
   ProjectNotebook,
   Prompt,
   TenantRow,
+  WebsiteCollection,
+  WebsiteGroup,
+  WebsiteLink,
 } from './types';
 
 /**
@@ -28,8 +31,14 @@ export class CloudDataError extends Error {
   }
 }
 
+/** 编号由服务端生成且只读：补丁里不接受 `code`，从类型上杜绝改编号 */
 export type PromptPatch = Partial<
-  Pick<Prompt, 'code' | 'status' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model' | 'sort_order'>
+  Pick<Prompt, 'status' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model' | 'sort_order'>
+>;
+
+/** 网站链接可编辑字段；编号 / did / 归属由服务端维护，账号密码随同一补丁写入 */
+export type WebsiteLinkPatch = Partial<
+  Pick<WebsiteLink, 'login_status' | 'name' | 'category' | 'tags' | 'url' | 'username' | 'password'>
 >;
 
 /** 记事本弹窗记忆尺寸：null 表示该项使用默认（宽度 880 / 高度自适应） */
@@ -88,4 +97,15 @@ export interface AdminPromptRow extends Prompt {
 }
 
 /** 供实现文件复用的行类型（避免各自 import 一堆） */
-export type { AdminAuditRow, Profile, Project, ProjectGroup, ProjectNotebook, Prompt, TenantRow };
+export type {
+  AdminAuditRow,
+  Profile,
+  Project,
+  ProjectGroup,
+  ProjectNotebook,
+  Prompt,
+  TenantRow,
+  WebsiteCollection,
+  WebsiteGroup,
+  WebsiteLink,
+};

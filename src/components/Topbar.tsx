@@ -23,6 +23,19 @@ interface Crumb {
 }
 
 function crumbsFor(pathname: string, t: Messages): Crumb[] {
+  if (pathname.startsWith('/websites/')) {
+    return [
+      { label: t.nav.resources, to: '/websites' },
+      { label: t.nav.websites, to: '/websites' },
+      { label: t.crumbs.websiteCollectionDetail },
+    ];
+  }
+  if (pathname.startsWith('/websites')) {
+    return [
+      { label: t.nav.resources, to: '/websites' },
+      { label: t.nav.websites, to: '/websites' },
+    ];
+  }
   if (pathname.startsWith('/projects/')) {
     return [
       { label: t.nav.ai, to: '/projects' },

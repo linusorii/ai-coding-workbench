@@ -1,4 +1,14 @@
-import type { AdminAuditRow, Profile, Project, ProjectGroup, ProjectNotebook, Prompt } from './types';
+import type {
+  AdminAuditRow,
+  Profile,
+  Project,
+  ProjectGroup,
+  ProjectNotebook,
+  Prompt,
+  WebsiteCollection,
+  WebsiteGroup,
+  WebsiteLink,
+} from './types';
 
 /**
  * 数据库结构类型（手写维护）。
@@ -22,6 +32,9 @@ export interface Database {
       projects: TableDef<Project>;
       prompts: TableDef<Prompt>;
       project_groups: TableDef<ProjectGroup>;
+      website_groups: TableDef<WebsiteGroup>;
+      website_collections: TableDef<WebsiteCollection>;
+      website_links: TableDef<WebsiteLink>;
       /** 项目记事本：多个自定义命名的富文本便签 */
       project_notebooks: TableDef<ProjectNotebook>;
       /** 提示词附件：文件本体（base64）单独一张表，避免拖慢 prompts 的列表查询 */
@@ -77,6 +90,18 @@ export interface Database {
       /** 记事本标签拖拽排序 */
       arrange_notebooks: {
         Args: { p_project_id: number; p_ids: number[] };
+        Returns: undefined;
+      };
+      arrange_website_collections: {
+        Args: { p_items: Array<{ id: number; group_id: number | null; sort_order: number }> };
+        Returns: undefined;
+      };
+      arrange_website_groups: {
+        Args: { p_ids: number[] };
+        Returns: undefined;
+      };
+      reorder_website_links: {
+        Args: { p_collection_id: number; p_ids: number[] };
         Returns: undefined;
       };
     };

@@ -19,16 +19,24 @@ const impl = LOCAL_MODE ? localImpl : cloudImpl;
 export const arrangeNotebooks: typeof localImpl.arrangeNotebooks = impl.arrangeNotebooks;
 export const arrangeProjectGroups: typeof localImpl.arrangeProjectGroups = impl.arrangeProjectGroups;
 export const arrangeProjects: typeof localImpl.arrangeProjects = impl.arrangeProjects;
+export const arrangeWebsiteCollections: typeof localImpl.arrangeWebsiteCollections = impl.arrangeWebsiteCollections;
+export const arrangeWebsiteGroups: typeof localImpl.arrangeWebsiteGroups = impl.arrangeWebsiteGroups;
 export const checkPlatformAdmin: typeof localImpl.checkPlatformAdmin = impl.checkPlatformAdmin;
 export const createGlobalNotebook: typeof localImpl.createGlobalNotebook = impl.createGlobalNotebook;
 export const createNotebook: typeof localImpl.createNotebook = impl.createNotebook;
 export const createProject: typeof localImpl.createProject = impl.createProject;
 export const createProjectGroup: typeof localImpl.createProjectGroup = impl.createProjectGroup;
 export const createPrompt: typeof localImpl.createPrompt = impl.createPrompt;
+export const createWebsiteCollection: typeof localImpl.createWebsiteCollection = impl.createWebsiteCollection;
+export const createWebsiteGroup: typeof localImpl.createWebsiteGroup = impl.createWebsiteGroup;
+export const createWebsiteLink: typeof localImpl.createWebsiteLink = impl.createWebsiteLink;
 export const deleteNotebook: typeof localImpl.deleteNotebook = impl.deleteNotebook;
 export const deleteProject: typeof localImpl.deleteProject = impl.deleteProject;
 export const deleteProjectGroup: typeof localImpl.deleteProjectGroup = impl.deleteProjectGroup;
 export const deletePrompt: typeof localImpl.deletePrompt = impl.deletePrompt;
+export const deleteWebsiteCollection: typeof localImpl.deleteWebsiteCollection = impl.deleteWebsiteCollection;
+export const deleteWebsiteGroup: typeof localImpl.deleteWebsiteGroup = impl.deleteWebsiteGroup;
+export const deleteWebsiteLink: typeof localImpl.deleteWebsiteLink = impl.deleteWebsiteLink;
 export const ensureProfile: typeof localImpl.ensureProfile = impl.ensureProfile;
 export const exportLocalData: typeof localImpl.exportLocalData = impl.exportLocalData;
 export const fetchAccount: typeof localImpl.fetchAccount = impl.fetchAccount;
@@ -36,6 +44,7 @@ export const fetchAdminOverview: typeof localImpl.fetchAdminOverview = impl.fetc
 export const fetchMyProfile: typeof localImpl.fetchMyProfile = impl.fetchMyProfile;
 export const fetchTenantNameMap: typeof localImpl.fetchTenantNameMap = impl.fetchTenantNameMap;
 export const getProject: typeof localImpl.getProject = impl.getProject;
+export const getWebsiteCollection: typeof localImpl.getWebsiteCollection = impl.getWebsiteCollection;
 export const importLocalData: typeof localImpl.importLocalData = impl.importLocalData;
 export const listAdminAudit: typeof localImpl.listAdminAudit = impl.listAdminAudit;
 export const listAllProjects: typeof localImpl.listAllProjects = impl.listAllProjects;
@@ -47,17 +56,24 @@ export const listProjectPromptsAsAdmin: typeof localImpl.listProjectPromptsAsAdm
 export const listProjects: typeof localImpl.listProjects = impl.listProjects;
 export const listPrompts: typeof localImpl.listPrompts = impl.listPrompts;
 export const listTenants: typeof localImpl.listTenants = impl.listTenants;
+export const listWebsiteCollections: typeof localImpl.listWebsiteCollections = impl.listWebsiteCollections;
+export const listWebsiteGroups: typeof localImpl.listWebsiteGroups = impl.listWebsiteGroups;
+export const listWebsiteLinks: typeof localImpl.listWebsiteLinks = impl.listWebsiteLinks;
 export const moveNotebook: typeof localImpl.moveNotebook = impl.moveNotebook;
 export const renameNotebook: typeof localImpl.renameNotebook = impl.renameNotebook;
 export const renameProjectGroup: typeof localImpl.renameProjectGroup = impl.renameProjectGroup;
+export const renameWebsiteGroup: typeof localImpl.renameWebsiteGroup = impl.renameWebsiteGroup;
 export const reorderGlobalNotebooks: typeof localImpl.reorderGlobalNotebooks = impl.reorderGlobalNotebooks;
 export const reorderPrompts: typeof localImpl.reorderPrompts = impl.reorderPrompts;
+export const reorderWebsiteLinks: typeof localImpl.reorderWebsiteLinks = impl.reorderWebsiteLinks;
 export const setTenantStatus: typeof localImpl.setTenantStatus = impl.setTenantStatus;
 export const updateMyProfile: typeof localImpl.updateMyProfile = impl.updateMyProfile;
 export const updateNotebookContent: typeof localImpl.updateNotebookContent = impl.updateNotebookContent;
 export const updateNotebookPanelSize: typeof localImpl.updateNotebookPanelSize = impl.updateNotebookPanelSize;
 export const updateProject: typeof localImpl.updateProject = impl.updateProject;
 export const updatePrompt: typeof localImpl.updatePrompt = impl.updatePrompt;
+export const updateWebsiteCollection: typeof localImpl.updateWebsiteCollection = impl.updateWebsiteCollection;
+export const updateWebsiteLink: typeof localImpl.updateWebsiteLink = impl.updateWebsiteLink;
 
 export { CloudDataError } from './data.types';
 export type {
@@ -67,4 +83,5 @@ export type {
   AdminPromptRow,
   NotebookPanelSize,
   PromptPatch,
+  WebsiteLinkPatch,
 } from './data.types';
