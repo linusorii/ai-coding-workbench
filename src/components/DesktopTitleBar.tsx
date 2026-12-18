@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { PRODUCT_NAME } from '@/lib/product';
 import { desktopBridge } from '@/lib/desktop';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n';
 
 /**
  * 桌面客户端的自绘窗口顶栏（仅 Electron 渲染）。
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 export default function DesktopTitleBar() {
   const desktop = desktopBridge();
   const { resolvedTheme } = useTheme();
+  const { t } = useI18n();
 
   /* 主题令牌在页面里，系统窗口按钮在窗口层：切换时把当前明暗同步给主进程 */
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function DesktopTitleBar() {
     >
       <div className="flex min-w-0 items-center">
         <span data-app-titlebar-product className="truncate text-[12.5px] font-medium text-ink-2">
-          {PRODUCT_NAME}
+          {t.product.name}
         </span>
       </div>
     </div>

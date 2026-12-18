@@ -70,6 +70,24 @@ ipcMain.on('desktop:set-theme', (event, theme) => {
   }
 });
 
+ipcMain.on('desktop:set-overlay', (event, colors) => {
+  if (isMac) return;
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed()) return;
+  const hex = /^#[0-9a-fA-F]{6}$/;
+  const color = typeof colors?.color === 'string' && hex.test(colors.color) ? colors.color : null;
+  const symbolColor =
+    typeof colors?.symbolColor === 'string' && hex.test(colors.symbolColor) ? colors.symbolColor : null;
+  if (!color || !symbolColor) return;
+  const overlay = { color, symbolColor, height: TITLEBAR_HEIGHT };
+  try {
+    win.setTitleBarOverlay(overlay);
+    currentOverlay = overlay;
+  } catch {
+    /* 窗口正在销毁时忽略 */
+  }
+});
+
 ipcMain.handle('desktop:info', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   return {

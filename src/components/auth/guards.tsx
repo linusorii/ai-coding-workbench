@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/cloud/auth';
+import { LOCAL_MODE } from '@/local-mode';
 
 /** 登录守卫：未登录一律回到登录页，并带上回跳地址。 */
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -19,6 +20,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (!session) {
+    /* 本机版：保留工作台外壳作为模糊背景，由 Layout 中的 LoginGate 盖在上层 */
+    if (LOCAL_MODE) return <>{children}</>;
     return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
   }
 
@@ -73,6 +76,7 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   }
 
   if (!session) {
+    if (LOCAL_MODE) return <Navigate to="/projects" replace />;
     return <Navigate to="/login?next=%2Fadmin" replace />;
   }
 

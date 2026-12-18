@@ -43,18 +43,18 @@ export default function AdminOverview() {
     <div>
       <PageHead
         title="运营概览"
-        desc="平台侧的租户与内容规模。数字直接来自云数据库，按当前时刻统计。"
+        desc="平台侧的用户账号与项目规模统计。数字直接来自当前账号数据，按当前时刻统计。"
         extra={
-          <Link to="/admin/tenants" className="btn btn-sm">
-            租户管理 <ArrowUpRight size={13} />
+          <Link to="/admin/accounts" className="btn btn-sm">
+            用户账号 <ArrowUpRight size={13} />
           </Link>
         }
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Kpi icon={<Building2 size={14} />} label="租户总数" value={overview.tenants} />
-        <Kpi icon={<UserPlus size={14} />} label="近 7 日新增" value={overview.newTenants7d} />
-        <Kpi icon={<ShieldOff size={14} />} label="已停用租户" value={overview.disabledTenants} />
+        <Kpi icon={<Building2 size={14} />} label="账号总数" value={overview.tenants} />
+        <Kpi icon={<UserPlus size={14} />} label="近 7 日新增账号" value={overview.newTenants7d} />
+        <Kpi icon={<ShieldOff size={14} />} label="已停用账号" value={overview.disabledTenants} />
         <Kpi icon={<FolderKanban size={14} />} label="项目总数" value={overview.projects} />
         <Kpi icon={<MessagesSquare size={14} />} label="提示词总数" value={overview.prompts} />
       </div>
@@ -62,18 +62,18 @@ export default function AdminOverview() {
       <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
         <div className="card">
           <div className="card-title">
-            <span>最近注册的租户</span>
-            <Link to="/admin/tenants" className="text-[12px] font-normal text-brand hover:underline">
+            <span>最近注册的账号</span>
+            <Link to="/admin/accounts" className="text-[12px] font-normal text-brand hover:underline">
               全部
             </Link>
           </div>
           {tenants.length === 0 ? (
-            <Empty text="还没有租户注册" />
+            <Empty text="还没有账号注册" />
           ) : (
             <table className="w-full">
               <thead>
                 <tr>
-                  <th className="th">租户</th>
+                  <th className="th">账号</th>
                   <th className="th">状态</th>
                   <th className="th">项目</th>
                   <th className="th">注册时间</th>
@@ -104,10 +104,8 @@ export default function AdminOverview() {
 
         <div className="card">
           <div className="card-title">
-            <span>平台操作记录</span>
-            <Link to="/admin/audit" className="text-[12px] font-normal text-brand hover:underline">
-              全部
-            </Link>
+            <span>管理员操作记录</span>
+            
           </div>
           {audit.length === 0 ? (
             <Empty text="暂无平台操作" />

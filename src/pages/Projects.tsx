@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ProjectInfoDialog } from '@/components/projects/ProjectInfoDialog';
 import { cn } from '@/lib/utils';
+import { fmt, useI18n } from '@/lib/i18n';
 
 /**
  * 项目卡片看板。
@@ -111,6 +112,8 @@ function dropIndexAt(container: HTMLElement, clientX: number, clientY: number): 
 }
 
 export default function Projects() {
+  const { t } = useI18n();
+  const p = t.projects;
   const { profile, session } = useAuth();
   const uid = session?.user.id ?? null;
   const navigate = useNavigate();
@@ -181,7 +184,7 @@ export default function Projects() {
       await arrangeProjects(items);
     } catch (cause) {
       queryClient.setQueryData(cacheKey, before);
-      toast.error(cause instanceof Error ? cause.message : '调整顺序失败');
+      toast.error(cause instanceof Error ? cause.message : p.orderFailed);
     }
   };
 
@@ -225,7 +228,7 @@ export default function Projects() {
       await arrangeProjectGroups(next.map((group) => group.id));
     } catch (cause) {
       queryClient.setQueryData(cacheKey, before);
-      toast.error(cause instanceof Error ? cause.message : '分组排序失败');
+      toast.error(cause instanceof Error ? cause.message : p.groupOrderFailed);
     }
   };
 
@@ -234,10 +237,10 @@ export default function Projects() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
       setRemoving(null);
-      toast.success('项目已删除');
+      toast.success(p.projectDeleted);
     },
     onError: (cause: unknown) => {
-      toast.error(cause instanceof Error ? cause.message : '删除失败');
+      toast.error(cause instanceof Error ? cause.message : p.deleteFailed);
     },
   });
 
@@ -249,10 +252,10 @@ export default function Projects() {
         queryClient.invalidateQueries({ queryKey: ['projects'] }),
       ]);
       setGroupRemoving(null);
-      toast.success('分组已删除，其中的项目回到未分组');
+      toast.success(p.groupDeleted);
     },
     onError: (cause: unknown) => {
-      toast.error(cause instanceof Error ? cause.message : '删除分组失败');
+      toast.error(cause instanceof Error ? cause.message : p.groupDeleteFailed);
     },
   });
 
@@ -318,10 +321,12 @@ export default function Projects() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink-1">我的项目</h1>
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink-1">{p.title}</h1>
           <p className="mt-1 text-[13px] leading-5 text-ink-2">
-            每个项目是一组提示词的边界。共 {isPending ? '—' : (projects?.length ?? 0)} 个项目 ·{' '}
-            {isPending ? '—' : totalPrompts} 条提示词。
+            {fmt(p.subtitle, {
+              projects: isPending ? '—' : String(projects?.length ?? 0),
+              prompts: isPending ? '—' : String(totalPrompts),
+            })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -330,7 +335,7 @@ export default function Projects() {
             onClick={() => setGroupForm({ mode: 'create' })}
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink-1 transition-colors hover:bg-hover"
           >
-            <FolderPlus size={15} /> 新建分组
+            <FolderPlus size={15} /> {p.newGroup}
           </button>
           <button
             type="button"
@@ -338,7 +343,7 @@ export default function Projects() {
             onClick={() => setForm({ mode: 'create' })}
             className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover"
           >
-            <Plus size={15} /> 新建项目
+            <Plus size={15} /> {p.newProject}
           </button>
         </div>
       </header>
@@ -349,12 +354,12 @@ export default function Projects() {
           <input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索项目名称或描述"
+            placeholder={p.searchPlaceholder}
             className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
           />
         </div>
         <div className="text-[12px] text-ink-3">
-          当前租户：<span className="text-ink-2">{profile?.display_name ?? '—'}</span>
+          {p.currentUser}<span className="text-ink-2">{profile?.display_name ?? '—'}</span>
         </div>
       </div>
 
@@ -368,14 +373,14 @@ export default function Projects() {
         <div className="flex flex-col items-center gap-3 rounded-lg border border-line bg-surface px-6 py-12 text-center">
           <TriangleAlert size={20} className="text-danger" />
           <div className="text-[13px] text-ink-2">
-            {error instanceof Error ? error.message : '项目加载失败'}
+            {error instanceof Error ? error.message : p.loadFailed}
           </div>
           <button
             type="button"
             onClick={() => void refetch()}
             className="h-8 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
           >
-            重试
+            {p.retry}
           </button>
         </div>
       ) : (projects?.length ?? 0) === 0 && groups.length === 0 ? (
@@ -384,12 +389,12 @@ export default function Projects() {
             <FolderPlus size={20} />
           </span>
           <div className="text-[14px] font-medium text-ink-1">
-            {searching ? '没有匹配的项目' : '还没有项目'}
+            {searching ? p.noMatch : p.noProjects}
           </div>
           <p className="max-w-[360px] text-[12.5px] leading-5 text-ink-3">
             {searching
-              ? '换个关键词试试，或清空搜索条件。'
-              : '把同一类开发场景的提示词放进一个项目，之后按项目回看、对比和迭代。'}
+              ? p.noMatchHint
+              : p.emptyHint}
           </p>
           {!searching ? (
             <button
@@ -397,7 +402,7 @@ export default function Projects() {
               onClick={() => setForm({ mode: 'create' })}
               className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover"
             >
-              <Plus size={15} /> 新建第一个项目
+              <Plus size={15} /> {p.createFirst}
             </button>
           ) : null}
         </div>
@@ -405,7 +410,7 @@ export default function Projects() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.length === 0 ? (
             <div className="col-span-full rounded-lg border border-dashed border-line-strong px-6 py-10 text-center text-[12.5px] text-ink-3">
-              没有匹配的项目
+              {p.noMatchShort}
             </div>
           ) : (
             visible.map(renderCard)
@@ -461,19 +466,19 @@ export default function Projects() {
                     setGroupDropAt(null);
                   }}
                   className="mb-2 flex cursor-grab select-none items-center gap-2 rounded-md px-1 py-1 active:cursor-grabbing"
-                  title="拖动调整分组顺序"
+                  title={p.dragGroupOrder}
                 >
                   <GripVertical size={14} className="text-ink-3" />
                   <span className="text-[13px] font-medium text-ink-1">{group.name}</span>
                   <span className="rounded-pill bg-surface-2 px-2 py-0.5 text-[11px] text-ink-3">
-                    {list.length} 个项目
+                    {list.length === 1 ? p.groupCountOne : fmt(p.groupCount, { count: String(list.length) })}
                   </span>
                   <div className="ml-auto" onClick={(event) => event.stopPropagation()}>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
                           type="button"
-                          aria-label="分组操作"
+                          aria-label={p.groupActions}
                           className="grid h-7 w-7 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink-1"
                         >
                           <MoreHorizontal size={15} />
@@ -481,11 +486,11 @@ export default function Projects() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-40">
                         <DropdownMenuItem onSelect={() => setGroupForm({ mode: 'edit', group })}>
-                          <Pencil size={14} className="mr-2" /> 重命名分组
+                          <Pencil size={14} className="mr-2" /> {p.renameGroup}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem variant="destructive" onSelect={() => setGroupRemoving(group)}>
-                          <Trash2 size={14} className="mr-2" /> 删除分组
+                          <Trash2 size={14} className="mr-2" /> {p.deleteGroup}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -501,7 +506,7 @@ export default function Projects() {
                 >
                   {list.length === 0 && !(dropAt?.groupId === group.id) ? (
                     <div className="col-span-full grid min-h-[88px] place-items-center rounded-lg border border-dashed border-line-strong text-[12px] text-ink-3">
-                      把项目卡片拖到这里分组
+                      {p.dragGroupHint}
                     </div>
                   ) : null}
                   {list.map(renderCard).reduce<ReactNode[]>((nodes, card, cardIndex) => {
@@ -519,8 +524,8 @@ export default function Projects() {
             <section>
               {groups.length > 0 ? (
                 <div className="mb-2 flex items-center gap-2 px-1 text-[12px] text-ink-3">
-                  <span className="font-medium text-ink-2">未分组</span>
-                  <span>{(grouped.get(null) ?? []).length} 个项目</span>
+                  <span className="font-medium text-ink-2">{p.ungrouped}</span>
+                  <span>{(grouped.get(null) ?? []).length === 1 ? p.groupCountOne : fmt(p.groupCount, { count: String((grouped.get(null) ?? []).length) })}</span>
                 </div>
               ) : null}
               <div {...gridProps(null)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -541,7 +546,7 @@ export default function Projects() {
               {...gridProps(null)}
               className="grid min-h-[72px] place-items-center rounded-lg border border-dashed border-line-strong text-[12px] text-ink-3"
             >
-              {dropAt?.groupId === null ? placeholder('ph-out') : '把卡片拖出分组即可取消分组'}
+              {dropAt?.groupId === null ? placeholder('ph-out') : p.dragOutHint}
             </div>
           ) : null}
         </div>
@@ -559,12 +564,13 @@ export default function Projects() {
         <DialogContent className="max-w-[420px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-[16px]">
-              <TriangleAlert size={16} className="text-danger" /> 删除项目
+              <TriangleAlert size={16} className="text-danger" /> {p.deleteProjectTitle}
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-6 text-ink-2">
-              将删除项目「{removing?.name}」，以及其中的{' '}
-              <span className="font-medium text-ink-1">{removing ? promptCount(removing) : 0}</span> 条提示词。
-              此操作不可撤销。
+              {fmt(p.deleteProjectDesc, {
+                name: removing?.name ?? '',
+                count: String(removing ? promptCount(removing) : 0),
+              })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -573,7 +579,7 @@ export default function Projects() {
               className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
               onClick={() => setRemoving(null)}
             >
-              取消
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -582,7 +588,7 @@ export default function Projects() {
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-on-danger transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {remove.isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-              确认删除
+              {p.confirmDelete}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -595,10 +601,10 @@ export default function Projects() {
         <DialogContent className="max-w-[420px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-[16px]">
-              <TriangleAlert size={16} className="text-danger" /> 删除分组
+              <TriangleAlert size={16} className="text-danger" /> {p.deleteGroupTitle}
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-6 text-ink-2">
-              只删除分组「{groupRemoving?.name}」，其中的项目会回到「未分组」，项目与提示词都不会被删除。
+              {fmt(p.deleteGroupDesc, { name: groupRemoving?.name ?? '' })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -607,7 +613,7 @@ export default function Projects() {
               className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
               onClick={() => setGroupRemoving(null)}
             >
-              取消
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -616,7 +622,7 @@ export default function Projects() {
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-medium text-on-danger transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {removeGroup.isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-              删除分组
+              {p.deleteGroup}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -629,7 +635,7 @@ export default function Projects() {
           infoProject?.group_id != null
             ? groups.find((g) => g.id === infoProject.group_id)?.name ?? null
             : infoProject
-              ? '未分组'
+              ? p.ungrouped
               : null
         }
         onClose={() => setInfoProject(null)}
@@ -661,6 +667,8 @@ function ProjectCard({
   onDragStart: (event: ReactDragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
 }) {
+  const { t } = useI18n();
+  const p = t.projects;
   const count = promptCount(project);
 
   return (
@@ -687,7 +695,7 @@ function ProjectCard({
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
           onClick={(event) => event.stopPropagation()}
-          title={dragEnabled ? '拖动调整项目位置 / 分组' : undefined}
+          title={dragEnabled ? p.dragProject : undefined}
           className={cn(
             'grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-[15px] font-semibold text-ink-1',
             dragEnabled && 'cursor-grab select-none active:cursor-grabbing',
@@ -706,7 +714,7 @@ function ProjectCard({
             {project.name}
           </div>
           <div className="mt-1 line-clamp-2 text-[12.5px] leading-5 text-ink-2">
-            {project.description?.trim() || '暂无描述'}
+            {project.description?.trim() || p.noDescription}
           </div>
         </div>
 
@@ -715,7 +723,7 @@ function ProjectCard({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="更多操作"
+                aria-label={p.moreActions}
                 className="grid h-8 w-8 place-items-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
                 onKeyDown={(event) => event.stopPropagation()}
               >
@@ -724,14 +732,14 @@ function ProjectCard({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuItem onSelect={onInfo}>
-                <Info size={14} className="mr-2" /> 项目信息
+                <Info size={14} className="mr-2" /> {p.projectInfo}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={onEdit}>
-                <Pencil size={14} className="mr-2" /> 编辑项目
+                <Pencil size={14} className="mr-2" /> {p.editProject}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                <Trash2 size={14} className="mr-2" /> 删除项目
+                <Trash2 size={14} className="mr-2" /> {p.deleteProject}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -740,9 +748,9 @@ function ProjectCard({
 
       <div className="mt-3 flex items-center gap-2 text-[11.5px] text-ink-3">
         <span className="shrink-0 rounded-pill bg-surface-2 px-2 py-0.5 text-[11px] text-ink-2">
-          {count} 条提示词
+          {count === 1 ? p.promptCountOne : fmt(p.promptCount, { count: String(count) })}
         </span>
-        <span className="ml-auto truncate">更新于 {formatTime(project.updated_at)}</span>
+        <span className="ml-auto truncate">{fmt(p.updatedAt, { time: formatTime(project.updated_at) })}</span>
         <ChevronRight size={15} className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-2" />
       </div>
     </div>
@@ -759,6 +767,8 @@ function GroupNameDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
+  const p = t.projects;
   const editing = state?.mode === 'edit';
   const [error, setError] = useState('');
 
@@ -771,11 +781,11 @@ function GroupNameDialog({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['project-groups'] });
-      toast.success(editing ? '分组已重命名' : '分组已创建，把项目卡片拖进去即可');
+      toast.success(editing ? p.groupRenamed : p.groupCreated);
       onClose();
     },
     onError: (cause: unknown) => {
-      setError(cause instanceof Error ? cause.message : '保存失败');
+      setError(cause instanceof Error ? cause.message : p.saveFailed);
     },
   });
 
@@ -789,9 +799,9 @@ function GroupNameDialog({
     >
       <DialogContent className="max-w-[420px]">
         <DialogHeader>
-          <DialogTitle className="text-[16px]">{editing ? '重命名分组' : '新建分组'}</DialogTitle>
+          <DialogTitle className="text-[16px]">{editing ? p.editGroupTitle : p.createGroupTitle}</DialogTitle>
           <DialogDescription className="text-[12.5px] text-ink-3">
-            {editing ? '只改名字，不影响分组内的项目。' : '分组是卡片列表里的一个容器，用来把同类项目放在一起。'}
+            {editing ? p.editGroupDesc : p.createGroupDesc}
           </DialogDescription>
         </DialogHeader>
 
@@ -801,7 +811,7 @@ function GroupNameDialog({
           onSubmit={(value) => {
             setError('');
             if (!value.trim()) {
-              setError('请填写分组名称');
+              setError(p.groupNameRequired);
               return;
             }
             save.mutate(value.trim());
@@ -831,6 +841,8 @@ function GroupNameForm({
   editing: boolean;
   error: string;
 }) {
+  const { t } = useI18n();
+  const p = t.projects;
   const [value, setValue] = useState(initialName);
   return (
     <form
@@ -841,13 +853,13 @@ function GroupNameForm({
       }}
     >
       <label className="block">
-        <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">分组名称</span>
+        <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{p.groupName}</span>
         <input
           autoFocus
           value={value}
           maxLength={40}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="例如：前端 / 数据 / 写作"
+          placeholder={p.groupNamePlaceholder}
           className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
         />
       </label>
@@ -864,7 +876,7 @@ function GroupNameForm({
           onClick={onCancel}
           className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
         >
-          取消
+          {t.common.cancel}
         </button>
         <button
           type="submit"
@@ -872,7 +884,7 @@ function GroupNameForm({
           className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {pending ? <Loader2 size={14} className="animate-spin" /> : null}
-          {editing ? '保存名称' : '创建分组'}
+          {editing ? p.saveName : p.createGroup}
           {!pending ? <ArrowUpRight size={14} /> : null}
         </button>
       </div>
@@ -892,6 +904,8 @@ function ProjectFormDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
+  const p = t.projects;
   const editing = state?.mode === 'edit';
   const [error, setError] = useState('');
 
@@ -909,11 +923,11 @@ function ProjectFormDialog({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
-      toast.success(editing ? '项目已更新' : '项目已创建');
+      toast.success(editing ? p.projectUpdated : p.projectCreated);
       onClose();
     },
     onError: (cause: unknown) => {
-      setError(cause instanceof Error ? cause.message : '保存失败');
+      setError(cause instanceof Error ? cause.message : p.saveFailed);
     },
   });
 
@@ -927,9 +941,9 @@ function ProjectFormDialog({
     >
       <DialogContent className="max-w-[460px]">
         <DialogHeader>
-          <DialogTitle className="text-[16px]">{editing ? '编辑项目' : '新建项目'}</DialogTitle>
+          <DialogTitle className="text-[16px]">{editing ? p.editProjectTitle : p.createProjectTitle}</DialogTitle>
           <DialogDescription className="text-[12.5px] text-ink-3">
-            {editing ? '修改名称或描述，不会影响项目内的提示词。' : '项目创建后即可在表格中添加提示词。'}
+            {editing ? p.editProjectDesc : p.createProjectDesc}
           </DialogDescription>
         </DialogHeader>
 
@@ -941,7 +955,7 @@ function ProjectFormDialog({
           onSubmit={(input) => {
             setError('');
             if (!input.name.trim()) {
-              setError('请填写项目名称');
+              setError(p.projectNameRequired);
               return;
             }
             save.mutate({ name: input.name.trim(), description: input.description.trim() });
@@ -976,6 +990,8 @@ function ProjectForm({
   editing: boolean;
   error: string;
 }) {
+  const { t } = useI18n();
+  const p = t.projects;
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
 
@@ -988,26 +1004,26 @@ function ProjectForm({
       }}
     >
       <label className="block">
-        <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">项目名称</span>
+        <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{p.projectName}</span>
         <input
           autoFocus
           value={name}
           maxLength={60}
           onChange={(event) => setName(event.target.value)}
-          placeholder="例如：前端重构 · 代码评审"
+          placeholder={p.projectNamePlaceholder}
           className="h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
         />
       </label>
       <label className="block">
         <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">
-          描述 <span className="text-ink-3">（可选）</span>
+          {p.descriptionLabel} <span className="text-ink-3">{p.descriptionOptional}</span>
         </span>
         <textarea
           value={description}
           rows={3}
           maxLength={200}
           onChange={(event) => setDescription(event.target.value)}
-          placeholder="这个项目解决什么问题、提示词大致怎么用"
+          placeholder={p.descriptionPlaceholder}
           className="w-full resize-none rounded-md border border-line bg-surface-2 px-3 py-2 text-[13px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
         />
       </label>
@@ -1024,7 +1040,7 @@ function ProjectForm({
           onClick={onCancel}
           className="h-9 rounded-md border border-line-strong bg-surface px-3.5 text-[13px] text-ink-1 transition-colors hover:bg-hover"
         >
-          取消
+          {t.common.cancel}
         </button>
         <button
           type="submit"
@@ -1032,7 +1048,7 @@ function ProjectForm({
           className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {pending ? <Loader2 size={14} className="animate-spin" /> : null}
-          {editing ? '保存修改' : '创建项目'}
+          {editing ? p.saveChanges : p.createProject}
           {!pending ? <ArrowUpRight size={14} /> : null}
         </button>
       </div>

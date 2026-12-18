@@ -18,6 +18,18 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
+async function loginLocalAccount(base, key, email = 'owner@example.com') {
+  const headers = { 'Content-Type': 'application/json', 'x-pd-key': key };
+  const cRes = await fetch(`${base}/api/auth/code`, { method: 'POST', headers, body: JSON.stringify({ email }) });
+  const c = await cRes.json();
+  if (!cRes.ok) throw new Error(`auth/code ${cRes.status} ${JSON.stringify(c)}`);
+  const lRes = await fetch(`${base}/api/auth/email`, { method: 'POST', headers, body: JSON.stringify({ email, code: c.code }) });
+  const l = await lRes.json();
+  if (!lRes.ok) throw new Error(`auth/email ${lRes.status} ${JSON.stringify(l)}`);
+  return l.token;
+}
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', '验收', '验收结果-2026-12-18-色彩与客户端界面.json');
 const CHROME = process.argv[2] || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -344,6 +356,8 @@ try {
   const base = rt.origin;
   if (rt.port !== PORT) throw new Error(`验收需要固定端口 ${PORT}，实际 ${rt.port}：${hostOut.slice(-300)}`);
   const authHeaders = { 'x-pd-key': rt.key };
+  const accountToken = await loginLocalAccount(base, rt.key);
+  authHeaders['x-pd-account'] = accountToken;
   const apiGet = async (path) => {
     const res = await fetch(`${base}${path}`, { headers: authHeaders });
     if (!res.ok) throw new Error(`API ${path} ${res.status}`);
@@ -377,7 +391,8 @@ try {
   await cdp.send('Runtime.enable');
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `window.__errs = [];
+    source: `try { localStorage.setItem('promptdesk-account-token', ${JSON.stringify(accountToken)}); } catch (e) {}
+      window.__errs = [];
       window.addEventListener('error', (e) => window.__errs.push('error: ' + (e.message || e.type)));
       window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + String(e.reason)));
       const ce = console.error.bind(console);
@@ -606,11 +621,14 @@ try {
     { before: projects.length, after: projectsAfterCancel.length },
   );
 
-  /* /admin 在本地模式重定向到 /data */
-  await waitForPage('/admin', `location.pathname === '/data' && (document.body.innerText || '').includes('数据与备份')`);
-  const adminRedirect = await evJson(`({ path: location.pathname, hasTitle: (document.body.innerText || '').includes('数据与备份') })`);
-  assert('D-01b', '本地模式下 /admin 重定向到 /data', adminRedirect.path === '/data' && adminRedirect.hasTitle, adminRedirect);
-  await shot('色彩-06-浅色数据总览重定向.png').catch(() => undefined);
+  /* /admin 在本地模式：首个登录账号为管理员，进入平台总后台（仅账号与数量统计） */
+  await waitForPage('/admin', `!!document.querySelector('.padmin-root') && (document.body.innerText || '').includes('运营概览')`);
+  const adminPage = await evJson(`({ path: location.pathname, hasAdmin: !!document.querySelector('.padmin-root'), hasAccounts: (document.body.innerText || '').includes('用户账号') })`);
+  assert('D-01b', '本地模式下 /admin 进入平台总后台（账号与统计）', adminPage.path === '/admin' && adminPage.hasAdmin && adminPage.hasAccounts, adminPage);
+  await shot('色彩-06-浅色后台概览.png').catch(() => undefined);
+
+  /* 回到 /data 再做深色截图（/admin 现在是后台，不再重定向到 /data） */
+  await waitForPage('/data', `!!document.querySelector('[data-client-info]')`);
 
   /* 深色 /data 截图 */
   await setThemeAndReload('dark');

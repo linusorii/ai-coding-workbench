@@ -17,6 +17,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { resolveClientPaths, migrateLegacyData, SNAPSHOT_NAME } from './paths.mjs';
 import { createHostApi } from './host-api.mjs';
+import { randomBytes, randomInt, createHash } from 'node:crypto';
 
 const PATHS = resolveClientPaths();
 const DATA_DIR = PATHS.dataDir;
@@ -45,7 +46,11 @@ const EMPTY_DB = {
   prompts: [],
   project_notebooks: [],
   prompt_files: [],
-  seq: { projects: 0, project_groups: 0, prompts: 0, project_notebooks: 0, prompt_files: 0 },
+  accounts: [],
+  sessions: [],
+  auth_codes: [],
+  admin_audit: [],
+  seq: { projects: 0, project_groups: 0, prompts: 0, project_notebooks: 0, prompt_files: 0, accounts: 0, admin_audit: 0 },
 };
 
 let db = null;
@@ -94,7 +99,7 @@ async function load() {
     db = JSON.parse(raw);
     // 兼容旧文件缺字段的情况
     db.seq = { ...EMPTY_DB.seq, ...(db.seq || {}) };
-    for (const key of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files']) {
+    for (const key of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files', 'accounts', 'sessions', 'auth_codes', 'admin_audit']) {
       if (!Array.isArray(db[key])) db[key] = [];
     }
     normalizeNotebooks(db.project_notebooks);
@@ -160,6 +165,117 @@ const nextId = (table) => {
   db.seq[table] = (db.seq[table] || 0) + 1;
   return db.seq[table];
 };
+
+
+/* ---------------------------------------------------------------- 账号与会话 */
+
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const CODE_TTL_MS = 10 * 60 * 1000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex');
+
+function publicAccount(account) {
+  return {
+    id: account.id,
+    seq: account.seq,
+    email: account.email,
+    name: account.name,
+    provider: account.provider,
+    status: account.status,
+    is_admin: Boolean(account.is_admin),
+    created_at: account.created_at,
+    last_login_at: account.last_login_at ?? null,
+    updated_at: account.updated_at ?? account.created_at,
+  };
+}
+
+/** 与前端 Profile 形状对齐（owner_id 仍是账号主键字符串） */
+function accountProfile(account) {
+  return {
+    id: account.seq ?? 1,
+    owner_id: account.id,
+    email: account.email,
+    display_name: account.name,
+    tenant_status: account.status,
+    account_type: account.is_admin ? 'platform' : 'tenant',
+    created_at: account.created_at,
+    updated_at: account.updated_at ?? account.created_at,
+  };
+}
+
+/** 首个账号接管旧版单机数据（此前没有 owner 隔离） */
+function claimLegacyData(account) {
+  if (db.accounts.length !== 1) return;
+  for (const key of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files']) {
+    for (const row of db[key]) {
+      if ('owner_id' in row) row.owner_id = account.id;
+    }
+  }
+  for (const project of db.projects) {
+    if ('owner_name' in project) project.owner_name = account.name;
+  }
+  db.profile = accountProfile(account);
+}
+
+function pruneSessions() {
+  const t = Date.now();
+  db.sessions = db.sessions.filter((session) => new Date(session.expires_at).getTime() > t);
+}
+
+function createSession(account) {
+  pruneSessions();
+  const token = randomBytes(24).toString('hex');
+  db.sessions.push({
+    token_hash: hashToken(token),
+    account_id: account.id,
+    created_at: now(),
+    expires_at: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
+  });
+  return token;
+}
+
+function requestToken(req) {
+  const direct = req.headers['x-pd-account'];
+  if (typeof direct === 'string' && direct) return direct;
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) return auth.slice(7);
+  return '';
+}
+
+function accountFromRequest(req) {
+  const token = requestToken(req);
+  if (!token) return null;
+  pruneSessions();
+  const hashed = hashToken(token);
+  const session = db.sessions.find((item) => item.token_hash === hashed);
+  if (!session) return null;
+  const account = db.accounts.find((item) => item.id === session.account_id);
+  if (!account || account.status !== 'active') return null;
+  return account;
+}
+
+function makeAccount({ id, email, name, provider, isFirst }) {
+  const account = {
+    id,
+    seq: nextId('accounts'),
+    email,
+    name,
+    provider,
+    status: 'active',
+    is_admin: Boolean(isFirst),
+    created_at: now(),
+    updated_at: now(),
+    last_login_at: now(),
+  };
+  db.accounts.push(account);
+  if (isFirst) claimLegacyData(account);
+  return account;
+}
+
+function requireAdmin(req) {
+  return req.account && req.account.is_admin;
+}
 
 const sortBy = (arr, ...keys) => {
   const list = [...arr];
@@ -236,46 +352,264 @@ const route = (method, pattern, handler) => routes.push({ method, pattern, handl
 /** 健康检查：唯一无需启动密钥的接口，只暴露应用标识与版本（供单实例探测） */
 route('GET', /^\/api\/health$/, async () => [200, { ok: true, app: 'promptdesk', version: PATHS.version }]);
 
-route('GET', /^\/api\/profile$/, async () => [200, db.profile]);
-route('PATCH', /^\/api\/profile$/, async (_m, req) => {
+/* ---------------------------------------------------------------- 登录（本机账号） */
+
+route('POST', /^\/api\/auth\/code$/, async (_m, req) => {
   const body = await readBody(req);
-  db.profile = {
-    ...db.profile,
-    display_name: body.display_name ?? db.profile.display_name,
-    email: body.email ?? db.profile.email,
-    updated_at: now(),
-  };
+  const email = String(body.email ?? '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return [400, { error: '请输入正确的邮箱地址' }];
+  const code = String(randomInt(0, 1000000)).padStart(6, '0');
+  db.auth_codes = db.auth_codes.filter((item) => item.email !== email);
+  db.auth_codes.push({ email, code, expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString() });
   await persist();
-  return [200, db.profile];
+  return [200, {
+    email,
+    code,
+    verificationId: 'local',
+    expiresIn: Math.round(CODE_TTL_MS / 1000),
+    isExistingUser: db.accounts.some((item) => item.email === email),
+  }];
 });
 
-route('GET', /^\/api\/projects$/, async () => [200, sortBy(db.projects, 'sort_order', 'created_at').map(withCounts)]);
+route('POST', /^\/api\/auth\/email$/, async (_m, req) => {
+  const body = await readBody(req);
+  const email = String(body.email ?? '').trim().toLowerCase();
+  const code = String(body.code ?? '').trim();
+  if (!EMAIL_RE.test(email)) return [400, { error: '请输入正确的邮箱地址' }];
+  const entry = db.auth_codes.find((item) => item.email === email);
+  if (!entry || entry.code !== code) return [400, { error: '验证码不正确或已过期' }];
+  if (new Date(entry.expires_at).getTime() < Date.now()) {
+    db.auth_codes = db.auth_codes.filter((item) => item.email !== email);
+    return [400, { error: '验证码不正确或已过期' }];
+  }
+  db.auth_codes = db.auth_codes.filter((item) => item.email !== email);
+  let account = db.accounts.find((item) => item.email === email);
+  if (account && account.status !== 'active') return [403, { error: '该账号已被管理员停用，请联系管理员' }];
+  if (!account) {
+    const seq = (db.seq.accounts || 0) + 1;
+    account = makeAccount({
+      id: `u${seq}`,
+      email,
+      name: email.split('@')[0],
+      provider: 'email',
+      isFirst: db.accounts.length === 0,
+    });
+  } else {
+    account.last_login_at = now();
+    account.updated_at = now();
+  }
+  const token = createSession(account);
+  await persist();
+  return [200, { token, account: publicAccount(account), profile: accountProfile(account) }];
+});
+
+route('POST', /^\/api\/auth\/oauth$/, async (_m, req) => {
+  const body = await readBody(req);
+  const provider = body.provider === 'microsoft' ? 'microsoft' : body.provider === 'google' ? 'google' : '';
+  if (!provider) return [400, { error: '不支持的第三方登录方式' }];
+  const id = `${provider}-local`;
+  let account = db.accounts.find((item) => item.id === id);
+  if (account && account.status !== 'active') return [403, { error: '该账号已被管理员停用，请联系管理员' }];
+  if (!account) {
+    account = makeAccount({
+      id,
+      email: `${provider}@local.id`,
+      name: provider === 'google' ? 'Google 本机账号' : 'Microsoft 本机账号',
+      provider,
+      isFirst: db.accounts.length === 0,
+    });
+  } else {
+    account.last_login_at = now();
+    account.updated_at = now();
+  }
+  const token = createSession(account);
+  await persist();
+  return [200, { token, account: publicAccount(account), profile: accountProfile(account) }];
+});
+
+route('GET', /^\/api\/auth\/me$/, async (_m, req) => {
+  const account = accountFromRequest(req);
+  if (!account) return [401, { error: '未登录或会话已过期' }];
+  return [200, { account: publicAccount(account), profile: accountProfile(account) }];
+});
+
+route('POST', /^\/api\/auth\/logout$/, async (_m, req) => {
+  const token = requestToken(req);
+  if (token) {
+    const hashed = hashToken(token);
+    db.sessions = db.sessions.filter((item) => item.token_hash !== hashed);
+    await persist();
+  }
+  return [200, {}];
+});
+
+route('GET', /^\/api\/profile$/, async (_m, req) => [200, accountProfile(req.account)]);
+route('PATCH', /^\/api\/profile$/, async (_m, req) => {
+  const body = await readBody(req);
+  if (typeof body.display_name === 'string' && body.display_name.trim()) {
+    req.account.name = body.display_name.trim();
+  }
+  if (typeof body.email === 'string' && EMAIL_RE.test(body.email.trim())) {
+    req.account.email = body.email.trim().toLowerCase();
+  }
+  req.account.updated_at = now();
+  db.profile = accountProfile(req.account);
+  await persist();
+  return [200, accountProfile(req.account)];
+});
+
+/* ---------------------------------------------------------------- 后台管理（仅账号与统计，不管理内容） */
+
+route('GET', /^\/api\/admin\/overview$/, async (_m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  const accounts = db.accounts;
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const projectStats = db.projects
+    .map((project) => ({
+      id: project.id,
+      name: project.name,
+      owner_id: project.owner_id,
+      owner_name: accounts.find((a) => a.id === project.owner_id)?.name ?? project.owner_name ?? '—',
+      updated_at: project.updated_at,
+      prompt_count: db.prompts.filter((p) => p.project_id === project.id).length,
+    }))
+    .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  return [200, {
+    accounts: accounts.length,
+    activeAccounts: accounts.filter((a) => a.status === 'active').length,
+    disabledAccounts: accounts.filter((a) => a.status !== 'active').length,
+    newAccounts7d: accounts.filter((a) => new Date(a.created_at).getTime() >= weekAgo).length,
+    projects: db.projects.length,
+    prompts: db.prompts.length,
+    recentAccounts: [...accounts]
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+      .slice(0, 6)
+      .map((a) => ({
+        id: a.id,
+        name: a.name,
+        email: a.email,
+        provider: a.provider,
+        status: a.status,
+        created_at: a.created_at,
+      })),
+    recentProjects: projectStats.slice(0, 6),
+  }];
+});
+
+route('GET', /^\/api\/admin\/accounts$/, async (_m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  const rows = db.accounts.map((account) => {
+    const projects = db.projects
+      .filter((project) => project.owner_id === account.id)
+      .map((project) => ({
+        id: project.id,
+        name: project.name,
+        updated_at: project.updated_at,
+        prompt_count: db.prompts.filter((p) => p.project_id === project.id).length,
+      }));
+    return {
+      ...accountProfile(account),
+      provider: account.provider,
+      project_count: projects.length,
+      prompt_count: projects.reduce((sum, p) => sum + p.prompt_count, 0),
+      projects: projects,
+    };
+  });
+  return [200, rows];
+});
+
+route('PATCH', /^\/api\/admin\/accounts\/([^/]+)$/, async (m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  const id = decodeURIComponent(m[1]);
+  const account = db.accounts.find((item) => item.id === id);
+  if (!account) return [404, { error: '账号不存在' }];
+  const body = await readBody(req);
+  if (body.status !== 'active' && body.status !== 'disabled') return [400, { error: '状态不合法' }];
+  if (body.status === 'disabled') {
+    if (account.id === req.account.id) return [400, { error: '不能停用当前登录的管理员账号' }];
+    const reason = String(body.reason ?? '').trim();
+    if (!reason) return [400, { error: '停用账号必须填写原因' }];
+  }
+  account.status = body.status;
+  account.updated_at = now();
+  if (body.status === 'disabled') {
+    db.sessions = db.sessions.filter((session) => session.account_id !== account.id);
+  }
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: req.account.id,
+    actor_name: req.account.name,
+    action: body.status === 'disabled' ? 'account.disabled' : 'account.enabled',
+    target: account.id,
+    detail: { email: account.email, reason: String(body.reason ?? '').trim() },
+    created_at: now(),
+  });
+  await persist();
+  return [200, accountProfile(account)];
+});
+
+route('GET', /^\/api\/admin\/projects$/, async (_m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  const rows = db.projects.map((project) => {
+    const owner = db.accounts.find((a) => a.id === project.owner_id);
+    const count = db.prompts.filter((p) => p.project_id === project.id).length;
+    return {
+      id: project.id,
+      name: project.name,
+      owner_id: project.owner_id,
+      owner_name: owner?.name ?? project.owner_name ?? '—',
+      created_at: project.created_at,
+      updated_at: project.updated_at,
+      prompts: [{ count }],
+      profiles: owner
+        ? { display_name: owner.name, email: owner.email, tenant_status: owner.status }
+        : null,
+    };
+  });
+  return [200, rows];
+});
+
+route('GET', /^\/api\/admin\/audit$/, async (_m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  return [200, [...db.admin_audit].sort((a, b) => b.id - a.id).slice(0, 100)];
+});
+
+/* ---------------------------------------------------------------- 当前账号的项目 */
+
+route('GET', /^\/api\/projects$/, async (_m, req) => [
+  200,
+  sortBy(db.projects.filter((project) => project.owner_id === req.account.id), 'sort_order', 'created_at').map(withCounts),
+]);
 
 /** 概览统计：全部来自本机数据，不估算、不补默认值 */
-route('GET', /^\/api\/stats$/, async () => {
+route('GET', /^\/api\/stats$/, async (_m, req) => {
   let sizeBytes = 0;
   try {
     sizeBytes = (await stat(DB_FILE)).size;
   } catch {
     sizeBytes = 0;
   }
-  const recentProjects = [...db.projects]
+  const myProjects = db.projects.filter((p) => p.owner_id === req.account.id);
+  const myProjectIds = new Set(myProjects.map((p) => p.id));
+  const myPrompts = db.prompts.filter((p) => myProjectIds.has(p.project_id));
+  const myPromptIds = new Set(myPrompts.map((p) => p.id));
+  const recentProjects = [...myProjects]
     .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
     .slice(0, 6)
     .map((p) => ({
       id: p.id,
       name: p.name,
       updated_at: p.updated_at,
-      prompt_count: db.prompts.filter((x) => x.project_id === p.id).length,
+      prompt_count: myPrompts.filter((x) => x.project_id === p.id).length,
     }));
   return [
     200,
     {
-      projects: db.projects.length,
-      prompts: db.prompts.length,
-      notebooks: db.project_notebooks.length,
-      groups: db.project_groups.length,
-      files: db.prompt_files.length,
+      projects: myProjects.length,
+      prompts: myPrompts.length,
+      notebooks: db.project_notebooks.filter((n) => n.owner_id === req.account.id).length,
+      groups: db.project_groups.filter((g) => g.owner_id === req.account.id).length,
+      files: db.prompt_files.filter((f) => myPromptIds.has(f.prompt_id)).length,
       sizeBytes,
       dbFile: DB_FILE,
       recentProjects,
@@ -286,7 +620,7 @@ route('GET', /^\/api\/stats$/, async () => {
 route('POST', /^\/api\/projects\/arrange$/, async (_m, req) => {
   const { items } = await readBody(req);
   for (const item of items ?? []) {
-    const project = db.projects.find((p) => p.id === item.id);
+    const project = db.projects.find((p) => p.id === item.id && p.owner_id === req.account.id);
     if (!project) continue;
     project.group_id = item.group_id ?? null;
     project.sort_order = item.sort_order ?? 0;
@@ -298,12 +632,12 @@ route('POST', /^\/api\/projects\/arrange$/, async (_m, req) => {
 route('POST', /^\/api\/projects$/, async (_m, req) => {
   const body = await readBody(req);
   const maxSort = db.projects
-    .filter((p) => (p.group_id ?? null) === (body.group_id ?? null))
+    .filter((p) => p.owner_id === req.account.id && (p.group_id ?? null) === (body.group_id ?? null))
     .reduce((max, p) => Math.max(max, p.sort_order || 0), 0);
   const project = {
     id: nextId('projects'),
-    owner_id: OWNER_ID,
-    owner_name: db.profile.display_name,
+    owner_id: req.account.id,
+    owner_name: req.account.name,
     name: String(body.name ?? '').trim(),
     description: body.description ?? null,
     group_id: body.group_id ?? null,
@@ -316,16 +650,16 @@ route('POST', /^\/api\/projects$/, async (_m, req) => {
   return [200, withCounts(project)];
 });
 
-route('GET', /^\/api\/projects\/(\d+)$/, async (m) => {
+route('GET', /^\/api\/projects\/(\d+)$/, async (m, req) => {
   const id = Number(m[1]);
-  const project = db.projects.find((p) => p.id === id);
+  const project = db.projects.find((p) => p.id === id && p.owner_id === req.account.id);
   if (!project) return [404, { error: '项目不存在' }];
   return [200, withCounts(project)];
 });
 
 route('PATCH', /^\/api\/projects\/(\d+)$/, async (m, req) => {
   const id = Number(m[1]);
-  const project = db.projects.find((p) => p.id === id);
+  const project = db.projects.find((p) => p.id === id && p.owner_id === req.account.id);
   if (!project) return [404, { error: '项目不存在或无权修改' }];
   const body = await readBody(req);
   for (const key of ['name', 'description', 'notes']) {
@@ -336,9 +670,9 @@ route('PATCH', /^\/api\/projects\/(\d+)$/, async (m, req) => {
   return [200, withCounts(project)];
 });
 
-route('DELETE', /^\/api\/projects\/(\d+)$/, async (m) => {
+route('DELETE', /^\/api\/projects\/(\d+)$/, async (m, req) => {
   const id = Number(m[1]);
-  const index = db.projects.findIndex((p) => p.id === id);
+  const index = db.projects.findIndex((p) => p.id === id && p.owner_id === req.account.id);
   if (index < 0) return [404, { error: '项目不存在或无权删除' }];
   db.projects.splice(index, 1);
   const removedPrompts = db.prompts.filter((p) => p.project_id === id).map((p) => p.id);
@@ -351,16 +685,16 @@ route('DELETE', /^\/api\/projects\/(\d+)$/, async (m) => {
 
 /* ---------------------------------------------------------------- 分组 */
 
-route('GET', /^\/api\/groups$/, async () => [200, sortBy(db.project_groups, 'sort_order', 'created_at')]);
+route('GET', /^\/api\/groups$/, async (_m, req) => [200, sortBy(db.project_groups.filter((g) => g.owner_id === req.account.id), 'sort_order', 'created_at')]);
 
 route('POST', /^\/api\/groups$/, async (_m, req) => {
   const body = await readBody(req);
   const name = String(body.name ?? '').trim();
   if (!name) return [400, { error: '请填写分组名称' }];
-  const maxSort = db.project_groups.reduce((max, g) => Math.max(max, g.sort_order || 0), 0);
+  const maxSort = db.project_groups.filter((g) => g.owner_id === req.account.id).reduce((max, g) => Math.max(max, g.sort_order || 0), 0);
   const group = {
     id: nextId('project_groups'),
-    owner_id: OWNER_ID,
+    owner_id: req.account.id,
     name,
     sort_order: maxSort + 1,
     created_at: now(),
@@ -373,7 +707,7 @@ route('POST', /^\/api\/groups$/, async (_m, req) => {
 
 route('PATCH', /^\/api\/groups\/(\d+)$/, async (m, req) => {
   const id = Number(m[1]);
-  const group = db.project_groups.find((g) => g.id === id);
+  const group = db.project_groups.find((g) => g.id === id && g.owner_id === req.account.id);
   if (!group) return [404, { error: '分组不存在或无权修改' }];
   const body = await readBody(req);
   if (typeof body.name === 'string') group.name = body.name.trim();
@@ -384,12 +718,12 @@ route('PATCH', /^\/api\/groups\/(\d+)$/, async (m, req) => {
 
 route('DELETE', /^\/api\/groups\/(\d+)$/, async (m) => {
   const id = Number(m[1]);
-  const index = db.project_groups.findIndex((g) => g.id === id);
+  const index = db.project_groups.findIndex((g) => g.id === id && g.owner_id === req.account.id);
   if (index < 0) return [404, { error: '分组不存在或无权删除' }];
   db.project_groups.splice(index, 1);
   // 与云端外键 ON DELETE SET NULL 一致：项目回到「未分组」
   for (const project of db.projects) {
-    if (project.group_id === id) project.group_id = null;
+    if (project.group_id === id && project.owner_id === req.account.id) project.group_id = null;
   }
   await persist();
   return [200, {}];
@@ -398,7 +732,7 @@ route('DELETE', /^\/api\/groups\/(\d+)$/, async (m) => {
 route('POST', /^\/api\/groups\/arrange$/, async (_m, req) => {
   const { ids } = await readBody(req);
   (ids ?? []).forEach((id, index) => {
-    const group = db.project_groups.find((g) => g.id === id);
+    const group = db.project_groups.find((g) => g.id === id && g.owner_id === req.account.id);
     if (group) group.sort_order = index + 1;
   });
   await persist();
@@ -407,14 +741,16 @@ route('POST', /^\/api\/groups\/arrange$/, async (_m, req) => {
 
 /* ---------------------------------------------------------------- 提示词 */
 
-route('GET', /^\/api\/projects\/(\d+)\/prompts$/, async (m) => {
+route('GET', /^\/api\/projects\/(\d+)\/prompts$/, async (m, req) => {
   const projectId = Number(m[1]);
+  const owned = db.projects.some((p) => p.id === projectId && p.owner_id === req.account.id);
+  if (!owned) return [404, { error: '项目不存在' }];
   return [200, sortBy(db.prompts.filter((p) => p.project_id === projectId), 'sort_order', 'id')];
 });
 
 route('POST', /^\/api\/projects\/(\d+)\/prompts$/, async (m, req) => {
   const projectId = Number(m[1]);
-  const project = db.projects.find((p) => p.id === projectId);
+  const project = db.projects.find((p) => p.id === projectId && p.owner_id === req.account.id);
   if (!project) return [404, { error: '项目不存在' }];
   const body = await readBody(req);
   const maxSort = db.prompts
@@ -422,7 +758,7 @@ route('POST', /^\/api\/projects\/(\d+)\/prompts$/, async (m, req) => {
     .reduce((max, p) => Math.max(max, p.sort_order || 0), 0);
   const prompt = {
     id: nextId('prompts'),
-    owner_id: OWNER_ID,
+    owner_id: req.account.id,
     project_id: projectId,
     code: nextPromptCode(projectId),
     status: 'pending',
@@ -443,7 +779,7 @@ route('POST', /^\/api\/projects\/(\d+)\/prompts$/, async (m, req) => {
 
 route('PATCH', /^\/api\/prompts\/(\d+)$/, async (m, req) => {
   const id = Number(m[1]);
-  const prompt = db.prompts.find((p) => p.id === id);
+  const prompt = db.prompts.find((p) => p.id === id && p.owner_id === req.account.id);
   if (!prompt) return [404, { error: '提示词不存在或无权修改' }];
   const body = await readBody(req);
   // 先校验再写入：非法状态返回 400 时不留下半截修改
@@ -460,9 +796,9 @@ route('PATCH', /^\/api\/prompts\/(\d+)$/, async (m, req) => {
   return [200, prompt];
 });
 
-route('DELETE', /^\/api\/prompts\/(\d+)$/, async (m) => {
+route('DELETE', /^\/api\/prompts\/(\d+)$/, async (m, req) => {
   const id = Number(m[1]);
-  const index = db.prompts.findIndex((p) => p.id === id);
+  const index = db.prompts.findIndex((p) => p.id === id && p.owner_id === req.account.id);
   if (index < 0) return [404, { error: '提示词不存在或无权删除' }];
   const [prompt] = db.prompts.splice(index, 1);
   db.prompt_files = db.prompt_files.filter((f) => f.prompt_id !== prompt.id);
@@ -474,6 +810,8 @@ route('DELETE', /^\/api\/prompts\/(\d+)$/, async (m) => {
 
 route('POST', /^\/api\/prompts\/reorder$/, async (_m, req) => {
   const { project_id, ids } = await readBody(req);
+  const owned = db.projects.some((p) => p.id === project_id && p.owner_id === req.account.id);
+  if (!owned) return [404, { error: '项目不存在' }];
   (ids ?? []).forEach((id, index) => {
     const prompt = db.prompts.find((p) => p.id === id && p.project_id === project_id);
     if (prompt) prompt.sort_order = index + 1;
@@ -484,9 +822,9 @@ route('POST', /^\/api\/prompts\/reorder$/, async (_m, req) => {
 
 /* ---------------------------------------------------------------- 记事本 */
 
-route('GET', /^\/api\/notebooks\/global$/, async () => [
+route('GET', /^\/api\/notebooks\/global$/, async (_m, req) => [
   200,
-  sortBy(db.project_notebooks.filter((n) => n.project_id === null), 'sort_order', 'id'),
+  sortBy(db.project_notebooks.filter((n) => n.project_id === null && n.owner_id === req.account.id), 'sort_order', 'id'),
 ]);
 
 route('POST', /^\/api\/notebooks\/global$/, async (_m, req) => {
@@ -494,11 +832,11 @@ route('POST', /^\/api\/notebooks\/global$/, async (_m, req) => {
   const name = String(body.name ?? '').trim();
   if (!name) return [400, { error: '记事本名称不能为空' }];
   const maxSort = db.project_notebooks
-    .filter((n) => n.project_id === null)
+    .filter((n) => n.project_id === null && n.owner_id === req.account.id)
     .reduce((max, n) => Math.max(max, n.sort_order || 0), 0);
   const notebook = {
     id: nextId('project_notebooks'),
-    owner_id: OWNER_ID,
+    owner_id: req.account.id,
     project_id: null,
     name,
     content: null,
@@ -517,7 +855,7 @@ route('POST', /^\/api\/notebooks\/reorder$/, async (_m, req) => {
   const { scope, project_id, ids } = await readBody(req);
   const isGlobal = scope === 'global' || project_id === null;
   (ids ?? []).forEach((id, index) => {
-    const notebook = db.project_notebooks.find((n) => n.id === id);
+    const notebook = db.project_notebooks.find((n) => n.id === id && n.owner_id === req.account.id);
     if (!notebook) return;
     if (isGlobal && notebook.project_id === null) notebook.sort_order = index + 1;
     if (!isGlobal && notebook.project_id === project_id) notebook.sort_order = index + 1;
@@ -526,14 +864,16 @@ route('POST', /^\/api\/notebooks\/reorder$/, async (_m, req) => {
   return [200, {}];
 });
 
-route('GET', /^\/api\/projects\/(\d+)\/notebooks$/, async (m) => {
+route('GET', /^\/api\/projects\/(\d+)\/notebooks$/, async (m, req) => {
   const projectId = Number(m[1]);
+  const owned = db.projects.some((p) => p.id === projectId && p.owner_id === req.account.id);
+  if (!owned) return [404, { error: '项目不存在' }];
   return [200, sortBy(db.project_notebooks.filter((n) => n.project_id === projectId), 'sort_order', 'id')];
 });
 
 route('POST', /^\/api\/projects\/(\d+)\/notebooks$/, async (m, req) => {
   const projectId = Number(m[1]);
-  const project = db.projects.find((p) => p.id === projectId);
+  const project = db.projects.find((p) => p.id === projectId && p.owner_id === req.account.id);
   if (!project) return [404, { error: '项目不存在' }];
   const body = await readBody(req);
   const name = String(body.name ?? '').trim();
@@ -543,7 +883,7 @@ route('POST', /^\/api\/projects\/(\d+)\/notebooks$/, async (m, req) => {
     .reduce((max, n) => Math.max(max, n.sort_order || 0), 0);
   const notebook = {
     id: nextId('project_notebooks'),
-    owner_id: OWNER_ID,
+    owner_id: req.account.id,
     project_id: projectId,
     name,
     content: null,
@@ -560,7 +900,7 @@ route('POST', /^\/api\/projects\/(\d+)\/notebooks$/, async (m, req) => {
 
 route('PATCH', /^\/api\/notebooks\/(\d+)$/, async (m, req) => {
   const id = Number(m[1]);
-  const notebook = db.project_notebooks.find((n) => n.id === id);
+  const notebook = db.project_notebooks.find((n) => n.id === id && n.owner_id === req.account.id);
   if (!notebook) return [404, { error: '记事本不存在或无权修改' }];
   const body = await readBody(req);
 
@@ -578,7 +918,7 @@ route('PATCH', /^\/api\/notebooks\/(\d+)$/, async (m, req) => {
   let targetProject;
   if ('project_id' in body) {
     targetProject = body.project_id === null ? null : Number(body.project_id);
-    if (targetProject !== null && !db.projects.some((p) => p.id === targetProject)) {
+    if (targetProject !== null && !db.projects.some((p) => p.id === targetProject && p.owner_id === req.account.id)) {
       return [404, { error: '目标项目不存在' }];
     }
   }
@@ -601,7 +941,7 @@ route('PATCH', /^\/api\/notebooks\/(\d+)$/, async (m, req) => {
 
 route('DELETE', /^\/api\/notebooks\/(\d+)$/, async (m) => {
   const id = Number(m[1]);
-  const index = db.project_notebooks.findIndex((n) => n.id === id);
+  const index = db.project_notebooks.findIndex((n) => n.id === id && n.owner_id === req.account.id);
   if (index < 0) return [404, { error: '记事本不存在或无权删除' }];
   db.project_notebooks.splice(index, 1);
   await persist();
@@ -610,8 +950,9 @@ route('DELETE', /^\/api\/notebooks\/(\d+)$/, async (m) => {
 
 route('POST', /^\/api\/notebooks\/arrange$/, async (_m, req) => {
   const { project_id, ids } = await readBody(req);
+  if (!db.projects.some((p) => p.id === project_id && p.owner_id === req.account.id)) return [404, { error: '项目不存在' }];
   (ids ?? []).forEach((id, index) => {
-    const notebook = db.project_notebooks.find((n) => n.id === id && n.project_id === project_id);
+    const notebook = db.project_notebooks.find((n) => n.id === id && n.project_id === project_id && n.owner_id === req.account.id);
     if (notebook) notebook.sort_order = index + 1;
   });
   await persist();
@@ -623,12 +964,13 @@ route('POST', /^\/api\/notebooks\/arrange$/, async (_m, req) => {
 route('POST', /^\/api\/files$/, async (_m, req) => {
   const body = await readBody(req);
   const promptId = Number(body.prompt_id);
-  if (!db.prompts.some((p) => p.id === promptId)) {
+  const prompt = db.prompts.find((p) => p.id === promptId && p.owner_id === req.account.id);
+  if (!prompt) {
     return [400, { error: '附件必须挂在存在的提示词下' }];
   }
   const file = {
     id: nextId('prompt_files'),
-    owner_id: OWNER_ID,
+    owner_id: req.account.id,
     prompt_id: promptId,
     name: String(body.name ?? '附件'),
     mime: body.mime ?? null,
@@ -641,14 +983,14 @@ route('POST', /^\/api\/files$/, async (_m, req) => {
   return [200, { id: file.id, name: file.name, size: file.size, mime: file.mime }];
 });
 
-route('GET', /^\/api\/files\/(\d+)$/, async (m) => {
-  const file = db.prompt_files.find((f) => f.id === Number(m[1]));
+route('GET', /^\/api\/files\/(\d+)$/, async (m, req) => {
+  const file = db.prompt_files.find((f) => f.id === Number(m[1]) && f.owner_id === req.account.id);
   if (!file) return [404, { error: '附件不存在' }];
   return [200, file];
 });
 
-route('DELETE', /^\/api\/files\/(\d+)$/, async (m) => {
-  const index = db.prompt_files.findIndex((f) => f.id === Number(m[1]));
+route('DELETE', /^\/api\/files\/(\d+)$/, async (m, req) => {
+  const index = db.prompt_files.findIndex((f) => f.id === Number(m[1]) && f.owner_id === req.account.id);
   if (index < 0) return [404, { error: '附件不存在' }];
   db.prompt_files.splice(index, 1);
   await persist();
@@ -774,6 +1116,12 @@ export async function handle(req, res) {
   if (!startupBackupDone) {
     startupBackupDone = true;
     void backupIfNeeded(true);
+  }
+  const publicApi = pathname === '/api/health' || pathname.startsWith('/api/auth/');
+  if (!publicApi) {
+    const account = accountFromRequest(req);
+    if (!account) return fail(res, 401, '请先登录账号');
+    req.account = account;
   }
   for (const entry of routes) {
     if (entry.method !== req.method) continue;

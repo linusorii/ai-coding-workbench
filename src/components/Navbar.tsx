@@ -26,8 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/cloud/auth';
 import { errorText, getClientBridge } from '@/lib/native';
-import { PRODUCT_NAME, PRODUCT_TAGLINE } from '@/lib/product';
-import { useI18n } from '@/lib/i18n';
+import { fmt, useI18n } from '@/lib/i18n';
 import type { Messages } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -63,17 +62,6 @@ const GROUPS: NavGroup[] = [
     defaultOpen: true,
     children: [{ to: '/projects', labelKey: 'aiProjects', icon: FolderKanban }],
   },
-  // 本地客户端：统一在工作台里管理数据与备份（旧的 /admin 数据总览入口重定向到 /data）
-  ...(LOCAL_MODE
-    ? [
-        {
-          key: 'client',
-          labelKey: 'local',
-          defaultOpen: true,
-          children: [{ to: '/data', labelKey: 'dataBackup', icon: Database }],
-        } satisfies NavGroup,
-      ]
-    : []),
   {
     key: 'demo',
     labelKey: 'templates',
@@ -86,8 +74,11 @@ const GROUPS: NavGroup[] = [
   },
 ];
 
-/** 一级独立入口（不属于任何分组，直接进页面）：设置 */
-const DIRECT_LINKS: NavChild[] = [{ to: '/settings', labelKey: 'settings', icon: Settings }];
+/** 一级独立入口：数据与备份（本地版）与设置，数据与备份排在设置上方 */
+const DIRECT_LINKS: NavChild[] = [
+  ...(LOCAL_MODE ? [{ to: '/data', labelKey: 'dataBackup' as const, icon: Database }] : []),
+  { to: '/settings', labelKey: 'settings', icon: Settings },
+];
 
 const OPEN_KEY = 'promptdesk-nav-groups';
 
@@ -118,6 +109,7 @@ function SidebarBody({
   const navigate = useNavigate();
   const { profile, session, isAdmin, signOut } = useAuth();
   const { t } = useI18n();
+  const a = t.account;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => readOpen());
 
   const isOpen = (group: NavGroup): boolean => openGroups[group.key] ?? Boolean(group.defaultOpen);
@@ -137,7 +129,7 @@ function SidebarBody({
   const activeIn = (group: NavGroup): boolean =>
     group.children.some((child) => location.pathname.startsWith(child.to));
 
-  const displayName = profile?.display_name || session?.user.email?.split('@')[0] || '我的账号';
+  const displayName = profile?.display_name || session?.user.email?.split('@')[0] || a.fallbackName;
   const email = profile?.email || session?.user.email || '';
 
   return (
@@ -146,8 +138,8 @@ function SidebarBody({
         <img src="/logo.svg" alt="" className="h-8 w-8 shrink-0" />
         {!collapsed && (
           <div className="min-w-0">
-            <div className="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink-1">{PRODUCT_NAME}</div>
-            <div className="truncate text-[10.5px] text-ink-3">{PRODUCT_TAGLINE}</div>
+            <div className="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink-1">{t.product.name}</div>
+            <div className="truncate text-[10.5px] text-ink-3">{t.product.tagline}</div>
           </div>
         )}
       </div>
@@ -167,7 +159,7 @@ function SidebarBody({
                     title={label}
                     aria-label={label}
                     data-nav-active={childActive ? 'true' : undefined}
-                    data-nav-direct={child.to === '/settings' ? 'settings' : undefined}
+                    data-nav-direct={child.to === '/settings' ? 'settings' : child.to === '/data' ? 'data' : undefined}
                     className={cn(
                       'flex h-9 w-full items-center justify-center rounded-md transition-colors',
                       childActive
@@ -254,7 +246,7 @@ function SidebarBody({
                   <NavLink
                     to={item.to}
                     onClick={onNavigate}
-                    data-nav-direct={item.to === '/settings' ? 'settings' : undefined}
+                    data-nav-direct={item.to === '/settings' ? 'settings' : item.to === '/data' ? 'data' : undefined}
                     data-nav-active={directActive ? 'true' : undefined}
                     className={cn(
                       'flex h-9 w-full items-center rounded-md px-3 text-[13.5px] font-medium transition-colors',
@@ -289,7 +281,7 @@ function SidebarBody({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-ink-1">{displayName}</span>
                   <span className="block truncate text-[11px] text-ink-3">
-                    {email || (LOCAL_MODE ? '本机数据 · 不联网' : '已登录')}
+                    {email || (LOCAL_MODE ? a.localOnline : a.loggedIn)}
                   </span>
                 </span>
               )}
@@ -297,12 +289,12 @@ function SidebarBody({
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-56">
             <DropdownMenuLabel className="text-[11px] font-normal text-ink-3">
-              {LOCAL_MODE ? '本机客户端' : isAdmin ? '平台管理员' : '租户账号'}
+              {LOCAL_MODE ? a.localClient : isAdmin ? a.admin : a.tenant}
             </DropdownMenuLabel>
             {LOCAL_MODE ? (
               <>
                 <DropdownMenuItem onSelect={() => navigate('/data')}>
-                  <Database size={15} className="mr-2" /> 数据与备份
+                  <Database size={15} className="mr-2" /> {t.nav.dataBackup}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
@@ -312,21 +304,21 @@ function SidebarBody({
                         const result = await getClientBridge().exportBackup({
                           suggestedName: `ai-coding-workstack-backup-${today}.json`,
                         });
-                        if (result.saved) toast.success(`备份已保存到 ${result.path}`);
+                        if (result.saved) toast.success(fmt(a.exportSuccess, { path: result.path ?? '' }));
                       } catch (cause) {
-                        toast.error(errorText(cause, '导出失败：请确认本地服务正在运行'));
+                        toast.error(errorText(cause, a.exportFailed));
                       }
                     })();
                   }}
                 >
-                  <Download size={15} className="mr-2" /> 导出数据备份
+                  <Download size={15} className="mr-2" /> {a.exportBackup}
                 </DropdownMenuItem>
               </>
             ) : (
               <>
                 {isAdmin ? (
                   <DropdownMenuItem onSelect={() => navigate('/admin')}>
-                    <ShieldCheck size={15} className="mr-2" /> 平台总后台
+                    <ShieldCheck size={15} className="mr-2" /> {t.topbar.admin}
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuSeparator />
@@ -335,7 +327,7 @@ function SidebarBody({
                     void signOut().then(() => navigate('/login', { replace: true }));
                   }}
                 >
-                  <LogOut size={15} className="mr-2" /> 退出登录
+                  <LogOut size={15} className="mr-2" /> {a.logout}
                 </DropdownMenuItem>
               </>
             )}
@@ -347,6 +339,7 @@ function SidebarBody({
 }
 
 export default function Navbar({ collapsed, mobileOpen, onMobileClose }: NavbarProps) {
+  const { t } = useI18n();
   return (
     <>
       {/* 桌面端：导航是一张面板卡片（panel 表面），高度跟随外层 flex 容器 */}
@@ -381,7 +374,7 @@ export default function Navbar({ collapsed, mobileOpen, onMobileClose }: NavbarP
               <button
                 type="button"
                 onClick={onMobileClose}
-                aria-label="关闭菜单"
+                aria-label={t.topbar.closeMenu}
                 className="absolute right-3 top-4 z-10 grid h-8 w-8 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink-1"
               >
                 <X size={16} />

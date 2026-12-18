@@ -12,6 +12,13 @@ contextBridge.exposeInMainWorld('promptdeskDesktop', {
   setTheme(theme) {
     ipcRenderer.send('desktop:set-theme', theme === 'dark' ? 'dark' : 'light');
   },
+  setOverlay(colors) {
+    if (!colors || typeof colors !== 'object') return;
+    ipcRenderer.send('desktop:set-overlay', {
+      color: typeof colors.color === 'string' ? colors.color : '',
+      symbolColor: typeof colors.symbolColor === 'string' ? colors.symbolColor : '',
+    });
+  },
   info() {
     return ipcRenderer.invoke('desktop:info');
   },

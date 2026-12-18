@@ -1,55 +1,44 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
-import {
-  Boxes,
-  Building2,
-  ChevronDown,
-  Gauge,
-  LogOut,
-  MessagesSquare,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
+import { Boxes, ChevronDown, Gauge, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '@/cloud/auth';
-import { PRODUCT_NAME } from '@/lib/product';
+import { useI18n } from '@/lib/i18n';
+import { desktopBridge } from '@/lib/desktop';
 import { ToastProvider } from './ui';
-import { ErrorBoundary } from './ErrorBoundary';import AdminOverview from './pages/AdminOverview';
+import { ErrorBoundary } from './ErrorBoundary';
+import AdminOverview from './pages/AdminOverview';
 import AdminTenants from './pages/AdminTenants';
 import AdminProjects from './pages/AdminProjects';
-import AdminPrompts from './pages/AdminPrompts';
-import AdminAudit from './pages/AdminAudit';
 import './admin.css';
 
 /**
- * 平台总后台外壳 —— 复用源后台（apps/admin）的侧边栏结构、深绿配色与 ui.tsx 套件。
- *
- * 页面按本产品的领域重建：源后台的企业/计费/授权/合同等页面绑定的是组培业务 API，
- * 在这里没有对应后端，原样保留只会得到一堆 404 菜单。骨架、交互与视觉一致即可。
+ * 平台总后台外壳：只管理用户账号与规模统计（项目数 / 每个项目的提示词数量），
+ * 不读取、不展示、不编辑提示词正文内容。
  */
-
 const NAV = [
   { to: '/admin', label: '运营概览', icon: Gauge, end: true },
-  { to: '/admin/tenants', label: '租户管理', icon: Building2 },
-  { to: '/admin/projects', label: '项目总览', icon: Boxes },
-  { to: '/admin/prompts', label: '提示词总览', icon: MessagesSquare },
-  { to: '/admin/audit', label: '操作审计', icon: ShieldAlert },
+  { to: '/admin/accounts', label: '用户账号', icon: Users },
+  { to: '/admin/projects', label: '项目统计', icon: Boxes },
 ] as ReadonlyArray<{ to: string; label: string; icon: typeof Gauge; end?: boolean }>;
-
-const TITLES: Record<string, string> = {
-  '/admin': '运营概览',
-  '/admin/tenants': '租户管理',
-  '/admin/projects': '项目总览',
-  '/admin/prompts': '提示词总览',
-  '/admin/audit': '操作审计',
-};
 
 function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { profile, session, signOut } = useAuth();
+  const { t } = useI18n();
   const [accountOpen, setAccountOpen] = useState(false);
 
-  const title = TITLES[location.pathname] ?? '平台总后台';
+  /* 后台顶栏固定为白色：系统窗口按钮区域同步成白色，避免右上角出现异色块 */
+  useEffect(() => {
+    desktopBridge()?.setOverlay?.({ color: '#ffffff', symbolColor: '#1c1c1c' });
+  }, []);
+
+  const title =
+    location.pathname.startsWith('/admin/projects')
+      ? '项目统计'
+      : location.pathname.startsWith('/admin/accounts') || location.pathname.startsWith('/admin/tenants')
+        ? '用户账号'
+        : '运营概览';
   const displayName = profile?.display_name || session?.user.email?.split('@')[0] || '平台账号';
   const email = profile?.email || session?.user.email || '';
 
@@ -61,7 +50,7 @@ function Shell() {
             提
           </div>
           <div className="min-w-0">
-            <div className="truncate text-[12px] font-semibold text-white">{PRODUCT_NAME}</div>
+            <div className="truncate text-[12px] font-semibold text-white">{t.product.name}</div>
             <div className="text-[10px] text-emerald-300/70">平台总后台</div>
           </div>
         </div>
@@ -84,7 +73,7 @@ function Shell() {
 
         <div className="border-t border-white/10 px-2.5 py-3">
           <div className="flex items-center gap-1 truncate text-[10px] text-emerald-300/50">
-            <ShieldCheck size={11} /> 只读业务明细 · 操作留痕
+            <ShieldCheck size={11} /> 仅账号与数量统计 · 不查看内容
           </div>
         </div>
       </aside>
@@ -93,16 +82,11 @@ function Shell() {
         <header className="z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-2 text-[13px] text-ink-2">
             <span className="truncate">平台总后台 / <b className="text-ink">{title}</b></span>
-            <span className="hidden truncate text-ink-3 xl:inline">· 可读租户与项目元数据，不参与租户业务编辑</span>
+            <span className="hidden truncate text-ink-3 xl:inline">· 只读账号与项目数量，不管理具体内容</span>
           </div>
 
           <div className="relative flex shrink-0 items-center gap-3">
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => navigate('/projects')}
-              title="回到租户工作台"
-            >
+            <button type="button" className="btn btn-sm" onClick={() => navigate('/projects')} title="回到工作台">
               工作台
             </button>
             <button
@@ -137,14 +121,14 @@ function Shell() {
                       navigate('/projects');
                     }}
                   >
-                    <Gauge size={14} /> 返回租户工作台
+                    <Gauge size={14} /> 返回工作台
                   </button>
                   <button
                     type="button"
                     className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[12.5px] text-red-600 hover:bg-red-50"
                     onClick={() => {
                       setAccountOpen(false);
-                      void signOut().then(() => navigate('/login', { replace: true }));
+                      void signOut().then(() => navigate('/projects', { replace: true }));
                     }}
                   >
                     <LogOut size={14} /> 退出登录
@@ -160,10 +144,11 @@ function Shell() {
             <ErrorBoundary key={location.pathname}>
               <Routes>
                 <Route index element={<AdminOverview />} />
-                <Route path="tenants" element={<AdminTenants />} />
+                <Route path="accounts" element={<AdminTenants />} />
+                <Route path="tenants" element={<Navigate to="/admin/accounts" replace />} />
                 <Route path="projects" element={<AdminProjects />} />
-                <Route path="prompts" element={<AdminPrompts />} />
-                <Route path="audit" element={<AdminAudit />} />
+                <Route path="prompts" element={<Navigate to="/admin/projects" replace />} />
+                <Route path="audit" element={<Navigate to="/admin" replace />} />
                 <Route path="*" element={<Navigate to="/admin" replace />} />
               </Routes>
             </ErrorBoundary>

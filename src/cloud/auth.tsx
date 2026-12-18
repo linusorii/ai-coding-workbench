@@ -3,14 +3,24 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import type { CloudSession } from '@tencent-ai/workbuddy-cloud-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { cloud } from './config';
-import { checkPlatformAdmin, ensureProfile, fetchAccount, fetchMyProfile, updateMyProfile } from './data';
+import {
+  fetchLocalMe,
+  getAccountToken,
+  loginLocalEmail,
+  loginLocalOAuth,
+  logoutLocal,
+  requestLocalEmailCode,
+  setAccountToken,
+  type LocalAuthResult,
+} from './data.local';
+import { checkPlatformAdmin, ensureProfile, fetchAccount, updateMyProfile } from './data';
 import { LOCAL_MODE } from '@/local-mode';
 import { clearWorkspaceCache, readCache, writeCache } from './cache';
 import type { Profile } from './types';
@@ -50,8 +60,10 @@ interface AuthContextValue {
   /** 恢复会话超时（网络卡住），已按未登录处理 */
   restoreError: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  requestEmailCode: (email: string) => Promise<{ verificationId: string; isExistingUser: boolean }>;
+  requestEmailCode: (email: string) => Promise<{ verificationId: string; isExistingUser: boolean; devCode?: string }>;
   completeSignUp: (input: SignUpInput) => Promise<void>;
+  /** 第三方登录（本机版直接使用本机 ID，不真连 Google / Microsoft） */
+  oauthSignIn: (provider: 'google' | 'microsoft') => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   recheckAdmin: () => Promise<void>;
@@ -302,6 +314,9 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
         signIn,
         requestEmailCode,
         completeSignUp,
+        oauthSignIn: async () => {
+          throw new Error('云端版暂不支持第三方登录');
+        },
         signOut,
         refreshProfile,
         recheckAdmin,
@@ -313,26 +328,57 @@ function CloudAuthProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * 本机单机版身份：没有登录，会话是固定的 `local` 用户。
+ * 本机版身份：必须通过邮箱验证码或 Google / Microsoft 本机登录。
  *
- * 这样页面里所有 `useAuth()` 的调用点（守卫、导航栏、hooks 的 uid）都不用改，
- * 只是身份来源从云端会话换成了本地常量。
+ * 会话 token 存在 localStorage，由 data.local 的请求层自动带 `x-pd-account`。
+ * 未登录时 session 为 null：RequireAuth 仍渲染 Layout（背景可被模糊看到），
+ * 由 Layout 中的 LoginGate 弹出不可关闭的登录弹窗。
  */
 function LocalAuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [session, setSession] = useState<CloudSession | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const session = useMemo(
-    () => ({ user: { id: 'local', email: '' } }) as unknown as CloudSession,
-    [],
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  const applyResult = useCallback(
+    (result: LocalAuthResult) => {
+      setAccountToken(result.token);
+      setSession(
+        {
+          user: { id: result.account.id, email: result.account.email, name: result.account.name },
+        } as unknown as CloudSession,
+      );
+      setProfile(result.profile);
+      setIsAdmin(result.account.is_admin);
+      setSessionReady(true);
+      void queryClient.invalidateQueries();
+    },
+    [queryClient],
   );
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      const token = getAccountToken();
+      if (!token) {
+        setSessionReady(true);
+        return;
+      }
       try {
-        const row = await fetchMyProfile();
-        if (!cancelled) setProfile(row);
+        const me = await fetchLocalMe();
+        if (cancelled) return;
+        setSession(
+          {
+            user: { id: me.account.id, email: me.account.email, name: me.account.name },
+          } as unknown as CloudSession,
+        );
+        setProfile(me.profile);
+        setIsAdmin(me.account.is_admin);
       } catch {
-        // 数据服务没起来时也放行：页面里具体的读写操作会给出「本地数据服务未启动」的提示
+        setAccountToken(null);
+      } finally {
+        if (!cancelled) setSessionReady(true);
       }
     })();
     return () => {
@@ -343,32 +389,58 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
   const value: AuthContextValue = {
     session,
     profile,
-    /**
-     * 本地单机版没有"平台管理员"这个角色，但 /admin 已改造成本机数据总览，
-     * 需要放行——true 只表示"可以打开本地数据页"，不代表租户权限模型。
-     */
-    isAdmin: true,
-    adminState: 'verified',
-    sessionReady: true,
-    ready: true,
+    isAdmin,
+    adminState: sessionReady ? 'verified' : 'checking',
+    sessionReady,
+    ready: sessionReady,
     restoreError: false,
     signIn: async () => {
-      throw new Error('本地版不需要登录');
+      throw new Error('请使用邮箱验证码或第三方登录');
     },
-    requestEmailCode: async () => {
-      throw new Error('本地版不需要注册');
+    requestEmailCode: async (email: string) => {
+      const result = await requestLocalEmailCode(email);
+      return {
+        verificationId: result.verificationId,
+        isExistingUser: result.isExistingUser,
+        devCode: result.code,
+      };
     },
-    completeSignUp: async () => {
-      throw new Error('本地版不需要注册');
+    completeSignUp: async (input: SignUpInput) => {
+      applyResult(await loginLocalEmail(input.email, input.code));
+    },
+    oauthSignIn: async (provider: 'google' | 'microsoft') => {
+      applyResult(await loginLocalOAuth(provider));
     },
     signOut: async () => {
-      // 单机版没有登出：保持当前状态即可
+      try {
+        await logoutLocal();
+      } catch {
+        /* 会话已过期也允许退出 */
+      }
+      setAccountToken(null);
+      setSession(null);
+      setProfile(null);
+      setIsAdmin(false);
+      queryClient.clear();
     },
     refreshProfile: async () => {
-      setProfile(await fetchMyProfile());
+      if (!getAccountToken()) return;
+      try {
+        const me = await fetchLocalMe();
+        setProfile(me.profile);
+        setIsAdmin(me.account.is_admin);
+      } catch {
+        /* 忽略瞬时错误 */
+      }
     },
     recheckAdmin: async () => {
-      // 本地没有平台权限概念
+      if (!getAccountToken()) return;
+      try {
+        const me = await fetchLocalMe();
+        setIsAdmin(me.account.is_admin);
+      } catch {
+        /* ignore */
+      }
     },
   };
 

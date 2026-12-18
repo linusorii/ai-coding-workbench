@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { ChevronRight, Database, Menu, NotebookPen, PanelLeft, ShieldCheck } from 'lucide-react';
+import { ChevronRight, Menu, NotebookPen, PanelLeft, ShieldCheck } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
@@ -37,10 +37,10 @@ function crumbsFor(pathname: string, t: Messages): Crumb[] {
     ];
   }
   if (pathname.startsWith('/data')) {
-    return [{ label: t.nav.local, to: '/data' }, { label: t.nav.dataBackup }];
+    return [{ label: t.nav.dataBackup }];
   }
   if (pathname.startsWith('/import')) {
-    return [{ label: t.nav.local, to: '/data' }, { label: t.crumbs.importCloud }];
+    return [{ label: t.nav.dataBackup, to: '/data' }, { label: t.crumbs.importCloud }];
   }
   if (pathname.startsWith('/settings')) {
     return [{ label: t.nav.settings }];
@@ -159,14 +159,14 @@ export default function Topbar({
           </PopoverContent>
         </Popover>
 
-        {isAdmin ? (
+        {!LOCAL_MODE && isAdmin ? (
           <button
             type="button"
-            onClick={() => navigate(LOCAL_MODE ? '/data' : '/admin')}
+            onClick={() => navigate('/admin')}
             className="hidden h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 sm:inline-flex"
           >
-            {LOCAL_MODE ? <Database size={13} /> : <ShieldCheck size={13} />}
-            {LOCAL_MODE ? t.topbar.dataBackup : t.topbar.admin}
+            <ShieldCheck size={13} />
+            {t.topbar.admin}
           </button>
         ) : null}
         <ThemeToggle />

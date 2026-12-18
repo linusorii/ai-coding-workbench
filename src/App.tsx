@@ -78,23 +78,19 @@ export default function App() {
       <Route path="/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
 
       {/*
-        本地单机版 = 客户端：统一使用工作台外壳，「数据与备份」在 /data；
-        旧的 /admin 数据总览入口重定向过去。云端版仍是平台总后台。
+        平台总后台：本机版只管理账号与项目 / 提示词数量统计，不读取、不展示提示词内容；
+        首个登录账号即管理员，后续账号由管理员在后台启用 / 停用。
       */}
-      {LOCAL_MODE ? (
-        <Route path="/admin/*" element={<Navigate to="/data" replace />} />
-      ) : (
-        <Route
-          path="/admin/*"
-          element={
-            <RequireAdmin>
-              <Suspense fallback={<RouteFallback />}>
-                <AdminApp />
-              </Suspense>
-            </RequireAdmin>
-          }
-        />
-      )}
+      <Route
+        path="/admin/*"
+        element={
+          <RequireAdmin>
+            <Suspense fallback={<RouteFallback />}>
+              <AdminApp />
+            </Suspense>
+          </RequireAdmin>
+        }
+      />
 
       <Route
         element={

@@ -29,13 +29,57 @@ import {
  * 云端多租户实现见 `data.cloud.ts`，由 `data.ts` 按 LOCAL_MODE 分派。
  */
 
+/** 本机账号会话 token：LocalAuthProvider 登录后写入，所有 /api 请求自动携带 */
+export const ACCOUNT_TOKEN_KEY = 'promptdesk-account-token';
+
+export function getAccountToken(): string | null {
+  try {
+    return localStorage.getItem(ACCOUNT_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAccountToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(ACCOUNT_TOKEN_KEY, token);
+    else localStorage.removeItem(ACCOUNT_TOKEN_KEY);
+  } catch {
+    /* 隐私模式忽略 */
+  }
+}
+
+export interface LocalAuthAccount {
+  id: string;
+  seq: number;
+  email: string;
+  name: string;
+  provider: 'email' | 'google' | 'microsoft';
+  status: 'active' | 'disabled';
+  is_admin: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  updated_at: string;
+}
+
+export interface LocalAuthResult {
+  token: string;
+  account: LocalAuthAccount;
+  profile: Profile;
+}
+
 /** 所有请求的唯一入口：统一错误文案，避免页面各自处理 */
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
+    const token = getAccountToken();
     res = await fetch(`/api${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'x-pd-account': token } : {}),
+        ...(init?.headers || {}),
+      },
     });
   } catch {
     throw new CloudDataError('本地数据服务未启动：请重新运行 一键启动.bat（或 npm run dev）');
@@ -63,6 +107,35 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 /** 供客户端数据页（src/client/api.ts）复用同一个本地请求入口与错误口径 */
 export { api as localRequest };
+
+/* ---------------------------------------------------------------- 本机账号登录 */
+
+export async function requestLocalEmailCode(email: string): Promise<{
+  email: string;
+  code: string;
+  verificationId: string;
+  expiresIn: number;
+  isExistingUser: boolean;
+}> {
+  return api('/auth/code', { method: 'POST', body: JSON.stringify({ email }) });
+}
+
+export async function loginLocalEmail(email: string, code: string): Promise<LocalAuthResult> {
+  return api('/auth/email', { method: 'POST', body: JSON.stringify({ email, code }) });
+}
+
+export async function loginLocalOAuth(provider: 'google' | 'microsoft'): Promise<LocalAuthResult> {
+  return api('/auth/oauth', { method: 'POST', body: JSON.stringify({ provider }) });
+}
+
+export async function fetchLocalMe(): Promise<{ account: LocalAuthAccount; profile: Profile }> {
+  return api('/auth/me');
+}
+
+export async function logoutLocal(): Promise<void> {
+  await api('/auth/logout', { method: 'POST', body: '{}' });
+}
+
 
 /* ------------------------------------------------------------------ 本机档案 */
 
@@ -258,89 +331,93 @@ export async function deletePrompt(id: number): Promise<void> {
 /* ---------------------------------------------------------------- 账号快照 / 后台 */
 
 export async function fetchAccount(): Promise<AccountSnapshot> {
-  const profile = await fetchMyProfile();
-  return { profile, isAdmin: false };
+  try {
+    const me = await fetchLocalMe();
+    return { profile: me.profile, isAdmin: me.account.is_admin };
+  } catch {
+    return { profile: null, isAdmin: false };
+  }
 }
 
 export async function checkPlatformAdmin(): Promise<boolean> {
-  return false;
+  try {
+    const me = await fetchLocalMe();
+    return me.account.is_admin;
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchAdminOverview(): Promise<AdminOverview> {
-  const stats = await api<{
+  const data = await api<{
+    accounts: number;
+    activeAccounts: number;
+    disabledAccounts: number;
+    newAccounts7d: number;
     projects: number;
     prompts: number;
-    notebooks: number;
-    groups: number;
-    files: number;
-    sizeBytes: number;
-    dbFile: string;
+    recentAccounts: Array<{ id: string; name: string; email: string; provider: string; status: string; created_at: string }>;
     recentProjects: Array<{ id: number; name: string; updated_at: string; prompt_count: number }>;
-  }>('/stats');
-  // 本地单机版没有租户与审计：这几项如实为 0 / 空，不用假数据填充
+  }>('/admin/overview');
   return {
-    tenants: 0,
-    activeTenants: 0,
-    newTenants7d: 0,
-    disabledTenants: 0,
-    projects: stats.projects,
-    prompts: stats.prompts,
-    recent: [],
-    notebooks: stats.notebooks,
-    groups: stats.groups,
-    files: stats.files,
-    sizeBytes: stats.sizeBytes,
-    dbFile: stats.dbFile,
-    recentProjects: stats.recentProjects,
+    tenants: data.accounts,
+    activeTenants: data.activeAccounts,
+    newTenants7d: data.newAccounts7d,
+    disabledTenants: data.disabledAccounts,
+    projects: data.projects,
+    prompts: data.prompts,
+    recent: data.recentAccounts.map((a) => ({
+      id: 0,
+      action: 'account.registered',
+      target: a.email || a.name,
+      actor: a.provider,
+      created_at: a.created_at,
+    })),
+    recentProjects: data.recentProjects,
   };
 }
 
 export async function listTenants(): Promise<TenantRow[]> {
-  const profile = await fetchMyProfile();
-  return profile ? [profile as TenantRow] : [];
+  const rows = await api<
+    Array<
+      Profile & {
+        provider?: string;
+        project_count?: number;
+        prompt_count?: number;
+        projects?: Array<{ id: number; name: string; updated_at: string; prompt_count: number }>;
+      }
+    >
+  >('/admin/accounts');
+  return rows.map((row) => ({
+    ...row,
+    tenant_status: row.tenant_status ?? 'active',
+    account_type: row.account_type ?? 'tenant',
+    projects: [{ count: row.project_count ?? 0 }],
+  })) as TenantRow[];
 }
 
 export async function listAllProjects(): Promise<AdminProjectRow[]> {
-  const projects = await listProjects();
-  const groups = await listProjectGroups().catch(() => []);
-  const groupName = new Map(groups.map((g) => [g.id, g.name]));
-  return projects.map((project) => ({
-    ...project,
-    owner_email: null,
-    profiles: { display_name: '本地用户', email: '', tenant_status: 'active' },
-    group_name: project.group_id != null ? groupName.get(project.group_id) ?? '未分组' : '未分组',
-  })) as unknown as AdminProjectRow[];
+  return api<AdminProjectRow[]>('/admin/projects');
 }
 
-export async function listAllPrompts(limit = 5000): Promise<AdminPromptRow[]> {
-  const projects = await listProjects();
-  const rows: AdminPromptRow[] = [];
-  for (const project of projects) {
-    const prompts = await listPrompts(project.id);
-    for (const prompt of prompts) {
-      rows.push({
-        ...prompt,
-        project_name: project.name,
-        owner_email: null,
-        projects: { name: project.name, owner_name: '本地用户', owner_id: 'local' },
-        profiles: { display_name: '本地用户', email: '', tenant_status: 'active' },
-      });
-    }
-    if (rows.length >= limit) break;
-  }
-  return rows.slice(0, limit);
-}
-
-export async function listAdminAudit(_limit = 100): Promise<AdminAuditRow[]> {
+export async function listAllPrompts(_limit = 5000): Promise<AdminPromptRow[]> {
+  // 后台只统计数量，不读取、不展示任何提示词内容
   return [];
 }
 
+export async function listAdminAudit(limit = 100): Promise<AdminAuditRow[]> {
+  return api<AdminAuditRow[]>(`/admin/audit?limit=${limit}`);
+}
+
 export async function setTenantStatus(
-  _ownerId: string,
-  _status: 'disabled' | 'active',
-  _reason: string,
+  ownerId: string,
+  status: 'disabled' | 'active',
+  reason: string,
 ): Promise<void> {
-  throw new CloudDataError('本地版没有租户管理功能');
+  await api(`/admin/accounts/${encodeURIComponent(ownerId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, reason }),
+  });
 }
 
 export async function fetchTenantNameMap(): Promise<Map<string, string>> {

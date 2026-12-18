@@ -6,6 +6,9 @@ import Navbar from '@/components/Navbar';
 import Topbar from '@/components/Topbar';
 import DesktopTitleBar from '@/components/DesktopTitleBar';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import LoginGate from '@/components/auth/LoginGate';
+import { useAuth } from '@/cloud/auth';
+import { LOCAL_MODE } from '@/local-mode';
 import RouteFallback from '@/components/RouteFallback';
 import { LiveProvider } from '@/hooks/useLiveMetrics';
 import { useTheme } from '@/hooks/useTheme';
@@ -29,6 +32,7 @@ const COLLAPSE_KEY = 'vantage-sidebar-collapsed';
 export default function Layout() {
   const location = useLocation();
   const { resolvedTheme } = useTheme();
+  const { session } = useAuth();
   const hasTitleBar = Boolean(desktopBridge());
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -106,6 +110,8 @@ export default function Layout() {
             </motion.main>
           </div>
         </div>
+
+        {LOCAL_MODE && !session ? <LoginGate /> : null}
 
         <Toaster
           theme={resolvedTheme}

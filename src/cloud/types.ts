@@ -92,4 +92,7 @@ export interface AdminAuditRow {
 /** 列表页聚合后的租户行：档案 + 项目数。 */
 export interface TenantRow extends Profile {
   projects?: Array<{ count: number }>;
+  /** 本机后台补充：登录方式与提示词总数（只统计数量，不含内容） */
+  provider?: string;
+  prompt_count?: number;
 }

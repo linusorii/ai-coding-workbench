@@ -16,6 +16,8 @@ export interface DesktopWindowInfo {
 export interface DesktopBridge {
   platform: string;
   setTheme: (theme: DesktopTheme) => void;
+  /** 让系统窗口按钮区域与当前页面头部同色 */
+  setOverlay?: (colors: { color: string; symbolColor: string }) => void;
   info: () => Promise<DesktopWindowInfo>;
 }
 

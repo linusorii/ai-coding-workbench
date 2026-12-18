@@ -23,6 +23,18 @@ import { fileURLToPath } from 'node:url';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:42433';
 const CHROME = process.argv[3] || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+
+async function loginLocalAccount(base, key, email = 'owner@example.com') {
+  const headers = { 'Content-Type': 'application/json', 'x-pd-key': key };
+  const cRes = await fetch(`${base}/api/auth/code`, { method: 'POST', headers, body: JSON.stringify({ email }) });
+  const c = await cRes.json();
+  if (!cRes.ok) throw new Error(`auth/code ${cRes.status} ${JSON.stringify(c)}`);
+  const lRes = await fetch(`${base}/api/auth/email`, { method: 'POST', headers, body: JSON.stringify({ email, code: c.code }) });
+  const l = await lRes.json();
+  if (!lRes.ok) throw new Error(`auth/email ${lRes.status} ${JSON.stringify(l)}`);
+  return l.token;
+}
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = process.env.PD_VERIFY_OUT || join(ROOT, 'docs', '验收', '验收结果-2026-12-18.json');
 const SHOT_PREFIX = process.env.PD_VERIFY_PREFIX || '';
@@ -54,7 +66,11 @@ function readRuntime() {
   return null;
 }
 const RUNTIME = readRuntime();
-const AUTH_HEADERS = RUNTIME?.key ? { 'x-pd-key': RUNTIME.key } : {};
+const ACCOUNT_TOKEN = RUNTIME?.key ? await loginLocalAccount(BASE, RUNTIME.key) : '';
+const AUTH_HEADERS = {
+  ...(RUNTIME?.key ? { 'x-pd-key': RUNTIME.key } : {}),
+  ...(ACCOUNT_TOKEN ? { 'x-pd-account': ACCOUNT_TOKEN } : {}),
+};
 const ENTRY_URL = RUNTIME?.key ? `${BASE}/?key=${encodeURIComponent(RUNTIME.key)}` : `${BASE}/`;
 
 const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : null;
@@ -346,13 +362,17 @@ try {
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `window.__errs = [];
+    source: `try { localStorage.setItem('promptdesk-account-token', ${JSON.stringify(ACCOUNT_TOKEN)}); } catch (e) {}
+      window.__errs = [];
       window.addEventListener('error', (e) => window.__errs.push('error: ' + (e.message || e.type)));
       window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + String(e.reason)));
       const ce = console.error.bind(console);
       console.error = (...a) => { window.__errs.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); ce(...a); };`,
   });
   await setViewport(1600, 900);
+  /* 先明确走一遍带 key 的入口，等宿主下发会话 Cookie，再导航业务页面（避免首屏 302 竞态） */
+  await cdp.send('Page.navigate', { url: ENTRY_URL });
+  await waitFor(() => ev(`document.readyState === 'complete' && !!document.querySelector('[data-app-shell], [data-login-gate]')`).catch(() => false), 15000, 150, '入口会话 Cookie');
 
   // 记录原始数据，供最后恢复
   const originalNotebooks = await listNotebooks();
@@ -1140,9 +1160,9 @@ try {
   await waitForPage('/demo/overview', `!!document.querySelector('[data-app-main]') && (document.body.innerText || '').length > 100`);
   const overviewOk = await evJson(`(document.querySelectorAll('[data-app-sidebar]').length === 1)`);
   await cdp.send('Page.navigate', { url: `${BASE}/admin` });
-  await waitFor(() => ev(`document.readyState === 'complete' && location.pathname === '/data' && (document.body.innerText || '').includes('数据与备份')`), 12000, 200, '本地客户端 /admin 重定向到 /data');
-  const adminOk = await evJson(`location.pathname === '/data' && (document.body.innerText || '').includes('数据与备份')`);
-  assert('T6.9', '/projects、/demo/overview、/admin（本地模式重定向到数据与备份）均正常渲染', projectsOk === true && overviewOk === true && adminOk === true, { projectsOk, overviewOk, adminOk });
+  await waitFor(() => ev(`document.readyState === 'complete' && location.pathname === '/admin' && !!document.querySelector('.padmin-root') && (document.body.innerText || '').includes('运营概览')`), 12000, 200, '本地客户端 /admin 进入平台总后台');
+  const adminOk = await evJson(`location.pathname === '/admin' && !!document.querySelector('.padmin-root') && (document.body.innerText || '').includes('运营概览')`);
+  assert('T6.9', '/projects、/demo/overview、/admin（本地模式进入平台总后台：账号与统计）均正常渲染', projectsOk === true && overviewOk === true && adminOk === true, { projectsOk, overviewOk, adminOk });
 
   /* ============================================================ 运行期错误 */
   const errs = await evJson(`window.__errs || []`);

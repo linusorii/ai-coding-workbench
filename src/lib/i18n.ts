@@ -35,12 +35,124 @@ const zh = {
     dataBackup: '数据与备份',
     admin: '平台总后台',
     openMenu: '打开菜单',
+    closeMenu: '关闭菜单',
     collapseSidebar: '收起侧边栏',
     expandSidebar: '展开侧边栏',
   },
   theme: {
     switchLight: '切换到浅色模式',
     switchDark: '切换到深色模式',
+  },
+  product: {
+    name: 'AI编程工作栈',
+    tagline: 'AI创作资源管理',
+  },
+  common: {
+    cancel: '取消',
+    retry: '重试',
+    close: '关闭',
+    save: '保存',
+    delete: '删除',
+    loading: '加载中…',
+    saveFailed: '保存失败',
+    deleteFailed: '删除失败',
+    loadFailed: '加载失败',
+  },
+  account: {
+    fallbackName: '我的账号',
+    localOnline: '本机数据 · 不联网',
+    loggedIn: '已登录',
+    localClient: '本机客户端',
+    admin: '平台管理员',
+    tenant: '租户账号',
+    exportBackup: '导出备份',
+    exportSuccess: '备份已保存到 {path}',
+    exportFailed: '导出失败：请确认本地服务正在运行',
+    logout: '退出登录',
+  },
+  projects: {
+    title: '我的项目',
+    subtitle: '每个项目是一组提示词的边界。共 {projects} 个项目 · {prompts} 条提示词。',
+    newGroup: '新建分组',
+    newProject: '新建项目',
+    searchPlaceholder: '搜索项目名称或描述',
+    currentUser: '当前用户：',
+    loadFailed: '项目加载失败',
+    retry: '重试',
+    noMatch: '没有匹配的项目',
+    noProjects: '还没有项目',
+    noMatchHint: '换个关键词试试，或清空搜索条件。',
+    emptyHint: '把同一类开发场景的提示词放进一个项目，之后按项目回看、对比和迭代。',
+    createFirst: '新建第一个项目',
+    noMatchShort: '没有匹配的项目',
+    dragGroupHint: '把项目卡片拖到这里分组',
+    ungrouped: '未分组',
+    dragOutHint: '把卡片拖出分组即可取消分组',
+    groupCount: '{count} 个项目',
+    groupCountOne: '1 个项目',
+    dragGroupOrder: '拖动调整分组顺序',
+    groupActions: '分组操作',
+    renameGroup: '重命名分组',
+    deleteGroup: '删除分组',
+    deleteProjectTitle: '删除项目',
+    deleteProjectDesc: '将删除项目「{name}」，以及其中的 {count} 条提示词。此操作不可撤销。',
+    deleteGroupTitle: '删除分组',
+    deleteGroupDesc: '只删除分组「{name}」，其中的项目会回到「未分组」，项目与提示词都不会被删除。',
+    confirmDelete: '确认删除',
+    noDescription: '暂无描述',
+    dragProject: '拖动调整项目位置 / 分组',
+    moreActions: '更多操作',
+    projectInfo: '项目信息',
+    editProject: '编辑项目',
+    deleteProject: '删除项目',
+    promptCount: '{count} 条提示词',
+    promptCountOne: '1 条提示词',
+    promptUnit: '条提示词',
+    updatedAt: '更新于 {time}',
+    orderFailed: '调整顺序失败',
+    groupOrderFailed: '分组排序失败',
+    projectDeleted: '项目已删除',
+    deleteFailed: '删除失败',
+    groupDeleted: '分组已删除，其中的项目回到未分组',
+    groupDeleteFailed: '删除分组失败',
+    groupRenamed: '分组已重命名',
+    groupCreated: '分组已创建，把项目卡片拖进去即可',
+    saveFailed: '保存失败',
+    editGroupTitle: '重命名分组',
+    createGroupTitle: '新建分组',
+    editGroupDesc: '只改名字，不影响分组内的项目。',
+    createGroupDesc: '分组是卡片列表里的一个容器，用来把同类项目放在一起。',
+    groupNameRequired: '请填写分组名称',
+    groupName: '分组名称',
+    groupNamePlaceholder: '例如：前端 / 数据 / 写作',
+    saveName: '保存名称',
+    createGroup: '创建分组',
+    projectUpdated: '项目已更新',
+    projectCreated: '项目已创建',
+    editProjectTitle: '编辑项目',
+    createProjectTitle: '新建项目',
+    editProjectDesc: '修改名称或描述，不会影响项目内的提示词。',
+    createProjectDesc: '项目创建后即可在表格中添加提示词。',
+    projectNameRequired: '请填写项目名称',
+    projectName: '项目名称',
+    projectNamePlaceholder: '例如：前端重构 · 代码评审',
+    descriptionLabel: '描述',
+    descriptionOptional: '（可选）',
+    descriptionPlaceholder: '这个项目解决什么问题、提示词大致怎么用',
+    saveChanges: '保存修改',
+    createProject: '创建项目',
+  },
+  projectInfo: {
+    aria: '项目信息：{name}',
+    close: '关闭',
+    description: '描述',
+    emptyDescription: '暂无项目描述',
+    prompts: '提示词',
+    countUnit: '{count} 条',
+    countOne: '1 条',
+    group: '所属分组',
+    createdAt: '创建于',
+    updatedAt: '更新于',
   },
   settings: {
     title: '设置',
@@ -230,12 +342,124 @@ const en: Messages = {
     dataBackup: 'Data & Backup',
     admin: 'Admin console',
     openMenu: 'Open menu',
+    closeMenu: 'Close menu',
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
   },
   theme: {
     switchLight: 'Switch to light mode',
     switchDark: 'Switch to dark mode',
+  },
+  product: {
+    name: 'AI Coding Workstack',
+    tagline: 'AI Creation Resource Management',
+  },
+  common: {
+    cancel: 'Cancel',
+    retry: 'Retry',
+    close: 'Close',
+    save: 'Save',
+    delete: 'Delete',
+    loading: 'Loading…',
+    saveFailed: 'Failed to save',
+    deleteFailed: 'Failed to delete',
+    loadFailed: 'Failed to load',
+  },
+  account: {
+    fallbackName: 'My account',
+    localOnline: 'Local data · offline',
+    loggedIn: 'Signed in',
+    localClient: 'Local client',
+    admin: 'Platform admin',
+    tenant: 'Tenant account',
+    exportBackup: 'Export backup',
+    exportSuccess: 'Backup saved to {path}',
+    exportFailed: 'Export failed: make sure the local service is still running',
+    logout: 'Sign out',
+  },
+  projects: {
+    title: 'My Projects',
+    subtitle: 'Each project groups a set of prompts. {projects} projects · {prompts} prompts.',
+    newGroup: 'New group',
+    newProject: 'New project',
+    searchPlaceholder: 'Search project name or description',
+    currentUser: 'Current user: ',
+    loadFailed: 'Failed to load projects',
+    retry: 'Retry',
+    noMatch: 'No matching projects',
+    noProjects: 'No projects yet',
+    noMatchHint: 'Try another keyword, or clear the search.',
+    emptyHint: 'Group prompts for the same scenario into a project, then review, compare and iterate by project.',
+    createFirst: 'Create your first project',
+    noMatchShort: 'No matching projects',
+    dragGroupHint: 'Drag project cards here to add them to this group',
+    ungrouped: 'Ungrouped',
+    dragOutHint: 'Drag a card out of a group to ungroup it',
+    groupCount: '{count} projects',
+    groupCountOne: '1 project',
+    dragGroupOrder: 'Drag to reorder groups',
+    groupActions: 'Group actions',
+    renameGroup: 'Rename group',
+    deleteGroup: 'Delete group',
+    deleteProjectTitle: 'Delete project',
+    deleteProjectDesc: 'This deletes the project "{name}" and its {count} prompts. This action cannot be undone.',
+    deleteGroupTitle: 'Delete group',
+    deleteGroupDesc: 'Only the group "{name}" is deleted. Its projects return to "Ungrouped"; projects and prompts are kept.',
+    confirmDelete: 'Delete',
+    noDescription: 'No description',
+    dragProject: 'Drag to move project / change group',
+    moreActions: 'More actions',
+    projectInfo: 'Project info',
+    editProject: 'Edit project',
+    deleteProject: 'Delete project',
+    promptCount: '{count} prompts',
+    promptCountOne: '1 prompt',
+    promptUnit: 'prompts',
+    updatedAt: 'Updated {time}',
+    orderFailed: 'Failed to reorder',
+    groupOrderFailed: 'Failed to reorder groups',
+    projectDeleted: 'Project deleted',
+    deleteFailed: 'Failed to delete',
+    groupDeleted: 'Group deleted; its projects are now ungrouped',
+    groupDeleteFailed: 'Failed to delete group',
+    groupRenamed: 'Group renamed',
+    groupCreated: 'Group created — drag project cards into it',
+    saveFailed: 'Failed to save',
+    editGroupTitle: 'Rename group',
+    createGroupTitle: 'New group',
+    editGroupDesc: 'Rename only; projects in this group are unaffected.',
+    createGroupDesc: 'A group is a container in the card list that keeps similar projects together.',
+    groupNameRequired: 'Enter a group name',
+    groupName: 'Group name',
+    groupNamePlaceholder: 'e.g. Frontend / Data / Writing',
+    saveName: 'Save name',
+    createGroup: 'Create group',
+    projectUpdated: 'Project updated',
+    projectCreated: 'Project created',
+    editProjectTitle: 'Edit project',
+    createProjectTitle: 'New project',
+    editProjectDesc: 'Update the name or description; prompts in this project are unaffected.',
+    createProjectDesc: 'Once created, you can add prompts to the table.',
+    projectNameRequired: 'Enter a project name',
+    projectName: 'Project name',
+    projectNamePlaceholder: 'e.g. Frontend refactor · Code review',
+    descriptionLabel: 'Description',
+    descriptionOptional: ' (optional)',
+    descriptionPlaceholder: 'What this project is for and how its prompts are used',
+    saveChanges: 'Save changes',
+    createProject: 'Create project',
+  },
+  projectInfo: {
+    aria: 'Project info: {name}',
+    close: 'Close',
+    description: 'Description',
+    emptyDescription: 'No project description',
+    prompts: 'Prompts',
+    countUnit: '{count}',
+    countOne: '1',
+    group: 'Group',
+    createdAt: 'Created',
+    updatedAt: 'Updated',
   },
   settings: {
     title: 'Settings',
@@ -413,6 +637,8 @@ function applyLanguage() {
   const el = document.documentElement;
   el.lang = language === 'zh' ? 'zh-CN' : 'en';
   el.dataset.language = language;
+  const m = MESSAGES[language];
+  document.title = `${m.product.name} — ${m.product.tagline}`;
 }
 
 if (typeof document !== 'undefined') applyLanguage();
@@ -447,4 +673,37 @@ export function useI18n() {
 /** 简单占位符替换：fmt('撤销“{name}”', { name: 'x' }) */
 export function fmt(template: string, vars: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => vars[key] ?? match);
+}
+
+/* --------------------------------------------------------------------------
+ * 短语词典（中文原文 → 英文）。用于业务页 / 弹窗 / Toast 的全量英文化：
+ * 源文案保持中文，中文模式原样返回，英文模式查表替换；缺词条时回退中文，
+ * 自动化验收会扫描页面文本确保英文模式下没有中文残留。
+ * ------------------------------------------------------------------------ */
+const EN_PHRASES: Record<string, string> = {};
+
+export function phrase(source: string, vars?: Record<string, string | number>): string {
+  const raw = language === 'en' ? (EN_PHRASES[source] ?? source) : source;
+  if (!vars) return raw;
+  return raw.replace(/\{(\w+)\}/g, (match, key: string) => String(vars[key] ?? match));
+}
+
+export function registerPhrases(dict: Record<string, string>) {
+  Object.assign(EN_PHRASES, dict);
+}
+
+export function usePhrase() {
+  const current = useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => language,
+    () => language,
+  );
+  return (source: string, vars?: Record<string, string | number>) => {
+    const raw = current === 'en' ? (EN_PHRASES[source] ?? source) : source;
+    if (!vars) return raw;
+    return raw.replace(/\{(\w+)\}/g, (match, key: string) => String(vars[key] ?? match));
+  };
 }

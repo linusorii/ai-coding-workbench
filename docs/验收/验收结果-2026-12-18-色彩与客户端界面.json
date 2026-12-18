@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T13:20:50.981Z",
+  "startedAt": "2026-12-18T14:10:00.111Z",
   "assertions": [
     {
       "id": "T-03c",
@@ -371,7 +371,7 @@
       "name": "/data 展示客户端版本、端口、数据文件与备份目录（来自 client:hello）",
       "pass": true,
       "detail": {
-        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.5.0\n版本\n0.5.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-SLOfqw\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-SLOfqw\\home\\data\\backups\n启动时间\n2026-12-18 05:20\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-SLOfqw\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
+        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.5.0\n版本\n0.5.0\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hpsmA0\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hpsmA0\\home\\data\\backups\n启动时间\n2026-12-18 06:10\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hpsmA0\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
       }
     },
     {
@@ -415,11 +415,12 @@
     },
     {
       "id": "D-01b",
-      "name": "本地模式下 /admin 重定向到 /data",
+      "name": "本地模式下 /admin 进入平台总后台（账号与统计）",
       "pass": true,
       "detail": {
-        "path": "/data",
-        "hasTitle": true
+        "path": "/admin",
+        "hasAdmin": true,
+        "hasAccounts": true
       }
     },
     {
@@ -518,12 +519,12 @@
     "色彩-04-深色项目详情.png",
     "色彩-03-浅色项目详情.png",
     "色彩-05-浅色数据与备份.png",
-    "色彩-06-浅色数据总览重定向.png",
+    "色彩-06-浅色后台概览.png",
     "色彩-07-深色数据与备份.png"
   ],
   "fatal": null,
   "finalUrl": "http://127.0.0.1:42733/data",
-  "finishedAt": "2026-12-18T13:21:02.091Z",
+  "finishedAt": "2026-12-18T14:10:12.808Z",
   "summary": {
     "total": 45,
     "passed": 45,

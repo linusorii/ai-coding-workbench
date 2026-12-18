@@ -206,10 +206,49 @@ async function main() {
   await send('Log.enable');
   await send('Page.enable');
 
-  /* 重载一次：确保从页面加载开始收集控制台错误，并验证会话 Cookie 在刷新后仍有效 */
+  /* 重载一次：未登录时先出现不可关闭的毛玻璃登录弹窗，登录后再进入工作台 */
   events = [];
   await send('Page.reload', { ignoreCache: true });
-  await waitFor(() => ev(`document.readyState === 'complete' && !!document.querySelector('[data-project-card]')`), 15000, 200, '我的项目渲染');
+  await waitFor(() => ev(`document.readyState === 'complete' && (!!document.querySelector('[data-login-gate]') || !!document.querySelector('[data-project-card]'))`), 15000, 200, '登录门槛或工作台');
+
+  const gate = await evJson(`(() => {
+    const g = document.querySelector('[data-login-gate]');
+    const b = document.querySelector('[data-login-gate-backdrop]');
+    return {
+      present: !!g,
+      dialog: g ? { role: g.getAttribute('role'), ariaModal: g.getAttribute('aria-modal') } : null,
+      backdropFilter: b ? getComputedStyle(b).backdropFilter : null,
+      backdropBg: b ? getComputedStyle(b).backgroundColor : null,
+      closeButtons: g ? [...g.querySelectorAll('button')].filter((x) => /关闭|Close/i.test(x.getAttribute('aria-label') || x.textContent || '')).length : -1,
+      googlePaths: g ? g.querySelectorAll('[data-google-logo] path').length : 0,
+      microsoftRects: g ? g.querySelectorAll('[data-microsoft-logo] rect').length : 0,
+      cards: document.querySelectorAll('[data-project-card]').length,
+    };
+  })()`);
+  assert('D-04b', '首次进入出现不可关闭的登录弹窗：role=dialog、无关闭按钮、背景毛玻璃模糊',
+    gate.present === true &&
+      gate.dialog?.role === 'dialog' &&
+      gate.dialog?.ariaModal === 'true' &&
+      gate.closeButtons === 0 &&
+      /blur\(/.test(gate.backdropFilter || '') &&
+      gate.cards === 0 &&
+      gate.googlePaths === 4 &&
+      gate.microsoftRects === 4,
+    gate,
+  );
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await sleep(200);
+  assert('D-04c', '登录弹窗不可关闭：按 Escape 后仍存在', (await ev(`!!document.querySelector('[data-login-gate]')`)) === true, {});
+
+  await ev(`(() => { const el = document.querySelector('[data-login-email]'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(el, 'owner@example.com'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(120);
+  await ev(`document.querySelector('[data-login-send-code]').click()`);
+  await waitFor(() => ev(`document.querySelector('[data-login-code]')?.value?.length === 6 && !!document.querySelector('[data-login-code-hint]')`), 6000, 120, '验证码回显到输入框');
+  const codeEcho = await evJson(`({ code: document.querySelector('[data-login-code]')?.value, hint: document.querySelector('[data-login-code-hint]')?.textContent ?? null })`);
+  assert('D-04d', '获取邮箱验证码后直接回显并自动填入验证码输入框', /^\d{6}$/.test(codeEcho.code || '') && (codeEcho.hint || '').includes('回显'), codeEcho);
+  await ev(`document.querySelector('[data-login-submit]').click()`);
+  await waitFor(() => ev(`!document.querySelector('[data-login-gate]') && !!document.querySelector('[data-project-card]')`), 15000, 200, '登录后进入工作台');
 
   const runtimeFile = join(HOME, 'runtime.json');
   const runtime = JSON.parse(readFileSync(runtimeFile, 'utf8'));
@@ -289,9 +328,9 @@ async function main() {
     })),
     tenantVisible: (document.querySelector('nav[aria-label="面包屑"]')?.innerText || '').includes('验收租户'),
   })`);
-  assert('D-05a', '侧栏 185px、一级分组无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft',
+  assert('D-05a', '侧栏 185px、一级分组（AI项目/页面模版）无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft',
     Math.round(chrome.sidebarWidth) === 185 &&
-      chrome.groupCount === 3 &&
+      chrome.groupCount === 2 &&
       chrome.groupIcons.every((count) => count === 0) &&
       chrome.activeBar === false &&
       chrome.activeBg !== 'rgba(0, 0, 0, 0)' &&
@@ -371,18 +410,29 @@ async function main() {
   await waitFor(() => ev(`[...document.querySelectorAll('[data-nav-group]')].find((x) => x.innerText.trim() === '页面模版')?.parentElement.querySelectorAll('a').length === 4`), 4000, 100, '页面模版展开 4 项');
   const settingsNav = await evJson(`({
     direct: (() => { const a = document.querySelector('[data-nav-direct="settings"]'); if (!a) return null; return { text: a.textContent.trim(), href: a.getAttribute('href'), svg: a.querySelectorAll('svg').length, topLevel: !a.closest('[data-nav-group]') }; })(),
+    dataDirect: (() => { const a = document.querySelector('[data-nav-direct="data"]'); if (!a) return null; return { text: a.textContent.trim(), href: a.getAttribute('href'), svg: a.querySelectorAll('svg').length, topLevel: !a.closest('[data-nav-group]') }; })(),
+    directOrder: [...document.querySelectorAll('[data-nav-direct]')].map((a) => ({ id: a.dataset.navDirect, text: a.textContent.trim() })),
     demoSettingsLink: !!document.querySelector('[data-nav-group="demo"]')?.parentElement.querySelector('a[href="/settings"], a[href="/demo/settings"]'),
     demoChildren: [...document.querySelectorAll('[data-nav-group="demo"]')].flatMap((b) => [...b.parentElement.querySelectorAll('a')].map((a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() }))),
     groupLabels: [...document.querySelectorAll('[data-nav-group]')].map((b) => b.innerText.trim()),
+    topbarButtons: [...document.querySelectorAll('[data-app-topbar] button')].map((b) => (b.textContent || '').trim()).filter(Boolean),
   })`);
-  assert('D-05g', '设置是独立一级菜单：页面模版下只有 4 项且无设置，一级入口无图标、无折叠箭头',
+  assert('D-05g', '设置与数据备份都是一级独立菜单（数据与备份在设置上方）；页面模版下只有 4 项；顶栏无数据与备份按钮',
     settingsNav.direct?.text === '设置' &&
       settingsNav.direct?.href === '/settings' &&
       settingsNav.direct?.svg === 0 &&
       settingsNav.direct?.topLevel === true &&
+      settingsNav.dataDirect?.text === '数据与备份' &&
+      settingsNav.dataDirect?.href === '/data' &&
+      settingsNav.dataDirect?.svg === 0 &&
+      settingsNav.dataDirect?.topLevel === true &&
+      settingsNav.directOrder.length === 2 &&
+      settingsNav.directOrder[0].id === 'data' &&
+      settingsNav.directOrder[1].id === 'settings' &&
       settingsNav.demoSettingsLink === false &&
       settingsNav.demoChildren.length === 4 &&
-      !settingsNav.demoChildren.some((item) => item.href === '/settings' || item.href === '/demo/settings'),
+      !settingsNav.demoChildren.some((item) => item.href === '/settings' || item.href === '/demo/settings') &&
+      !settingsNav.topbarButtons.some((text) => /数据与备份|Data & Backup/.test(text)),
     settingsNav,
   );
 
@@ -491,6 +541,64 @@ async function main() {
   const redirectState = await evJson(`({ path: location.pathname, h1: document.querySelector('[data-settings-page] h1')?.textContent, lang: document.documentElement.lang })`);
   assert('D-05m', '旧地址 /demo/settings 重定向到 /settings，语言保持中文', redirectState.path === '/settings' && redirectState.h1 === '设置' && redirectState.lang === 'zh-CN', redirectState);
 
+  /* D-05n 后台：顶栏窗口按钮区域与白色头部同色；仅账号与数量统计 */
+  await ev(`location.href = '/admin'`);
+  await sleep(1200);
+  await waitFor(() => ev(`location.pathname === '/admin' && !!document.querySelector('.padmin-root') && document.body.innerText.includes('运营概览')`), 15000, 200, '后台概览');
+  const admin = await evJson(`(async () => {
+    const info = await window.promptdeskDesktop.info();
+    const header = document.querySelector('.padmin-root header');
+    return {
+      path: location.pathname,
+      overlay: info.overlay,
+      headerBg: header ? getComputedStyle(header).backgroundColor : null,
+      nav: [...document.querySelectorAll('.padmin-root aside a')].map((a) => a.textContent.trim()),
+      body: document.body.innerText,
+    };
+  })()`);
+  assert('D-05n', '后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台仅概览/用户账号/项目统计 3 项',
+    admin.overlay?.color === '#ffffff' &&
+      admin.overlay?.symbolColor === '#1c1c1c' &&
+      admin.headerBg === 'rgb(255, 255, 255)' &&
+      JSON.stringify(admin.nav) === JSON.stringify(['运营概览', '用户账号', '项目统计']) &&
+      admin.body.includes('提示词总数'),
+    { path: admin.path, overlay: admin.overlay, headerBg: admin.headerBg, nav: admin.nav },
+  );
+  await shot(`${PREFIX}-07-后台概览.png`);
+
+  /* D-05o 用户账号：账号列表统计项目数 / 提示词数，详情只看数量不看内容 */
+  await ev(`document.querySelector('.padmin-root aside a[href="/admin/accounts"]').click()`);
+  await waitFor(() => ev(`document.body.innerText.includes('owner@example.com') && !!document.querySelector('.padmin-root table')`), 10000, 150, '后台用户账号列表');
+  const accountsPage = await evJson(`({
+    headers: [...document.querySelectorAll('.padmin-root thead th')].map((th) => th.textContent.trim()),
+    row: (() => { const tr = document.querySelector('.padmin-root tbody tr'); return tr ? tr.innerText.replace(/\s+/g, ' ').trim() : null; })(),
+  })`);
+  assert('D-05o', '后台用户账号列表显示账号、邮箱、状态、项目数、提示词数',
+    accountsPage.headers.includes('账号') &&
+      accountsPage.headers.includes('邮箱') &&
+      accountsPage.headers.includes('项目数') &&
+      accountsPage.headers.includes('提示词数') &&
+      (accountsPage.row || '').includes('owner@example.com') &&
+      /\b14\b/.test(accountsPage.row || '') &&
+      /\b17\b/.test(accountsPage.row || ''),
+    accountsPage,
+  );
+  await ev(`(() => { const b = [...document.querySelectorAll('.padmin-root tbody button')].find((x) => x.textContent.trim() === '查看'); b?.click(); })()`);
+  await waitFor(() => ev(`document.body.innerText.includes('账号详情')`), 5000, 150, '账号详情弹窗');
+  const detail = await evJson(`({
+    text: document.body.innerText,
+    hasProjectNames: document.body.innerText.includes('Web Audio API代码播放器') || document.body.innerText.includes('printfilm'),
+    hasContentHeader: /提示词内容|提炼总结/.test(document.body.innerText),
+  })`);
+  assert('D-05p', '账号详情只列出项目与提示词数量，不展示任何提示词内容',
+    detail.text.includes('项目与提示词数量') && detail.hasContentHeader === false,
+    { hasProjectNames: detail.hasProjectNames, hasContentHeader: detail.hasContentHeader },
+  );
+  await ev(`location.href = '/projects'`);
+  await waitFor(() => ev(`location.pathname === '/projects' && !!document.querySelector('[data-project-card]')`), 15000, 200, '从后台返回工作台');
+  const restoreOverlay = await evJson(`(await window.promptdeskDesktop.info()).overlay?.color`);
+  assert('D-05q', '离开后台回到工作台后窗口按钮区域恢复主题色 #ededed', restoreOverlay === '#ededed', { restoreOverlay });
+
   /* D-06 进入 /data 数据与备份页（客户端信息为桌面形态） */
   await ev(`(() => { const link = [...document.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/data'); if (!link) return false; link.click(); return true; })()`);
   await waitFor(() => ev(`location.pathname === '/data' && (document.body.innerText || '').includes('桌面客户端：独立窗口运行')`), 12000, 150, '/data 页面渲染');
@@ -503,12 +611,10 @@ async function main() {
     stats: [...document.querySelectorAll('section')].map((s) => s.innerText).join('\\n').includes('数据文件'),
     crumbs: [...document.querySelectorAll('nav[aria-label="面包屑"] > span')].map((s) => ({ text: s.textContent.trim(), links: [...s.querySelectorAll('a')].map((a) => a.getAttribute('href')), current: s.querySelector('[aria-current="page"]')?.textContent ?? null })),
   })`);
-  assert('D-06', '/data「数据与备份」展示桌面客户端信息，面包屑为「本机 › 数据与备份」',
+  assert('D-06', '/data「数据与备份」展示桌面客户端信息，面包屑只有一级「数据与备份」',
     dataPage.path === '/data' && dataPage.hasTitle && dataPage.desktopFlavorText && dataPage.version && dataPage.origin && dataPage.stats &&
-      dataPage.crumbs.length === 2 &&
-      dataPage.crumbs[0].text === '本机' &&
-      dataPage.crumbs[0].links.includes('/data') &&
-      dataPage.crumbs[1].current === '数据与备份',
+      dataPage.crumbs.length === 1 &&
+      dataPage.crumbs[0].current === '数据与备份',
     dataPage,
   );
   await shot(`${PREFIX}-02-数据与备份.png`);
@@ -519,7 +625,7 @@ async function main() {
   const beforeMtime = existsSync(todayFile) ? statSync(todayFile).mtimeMs : null;
   await ev(`document.querySelector('[data-action="backup-now"]').click()`);
   await waitFor(() => ev(`(document.body.innerText || '').includes('已创建快照')`), 10000, 150, '立即备份提示');
-  const afterBackups = await evJson(`fetch('/api/backups').then((r) => r.json())`);
+  const afterBackups = await evJson(`fetch('/api/backups', { headers: { 'x-pd-account': localStorage.getItem('promptdesk-account-token') || '' } }).then((r) => r.json())`);
   const afterMtime = existsSync(todayFile) ? statSync(todayFile).mtimeMs : null;
   assert('D-07', '「立即备份」通过宿主写入当日快照并在页面提示',
     afterBackups.items.some((item) => item.name === `db-${today}.json`) &&

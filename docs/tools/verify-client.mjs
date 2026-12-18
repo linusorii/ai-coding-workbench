@@ -102,8 +102,14 @@ async function waitRuntime(home, child, timeout = 20000) {
   );
 }
 
+let accountToken = '';
+
 async function fetchJson(url, init = {}) {
-  const res = await fetch(url, init);
+  const headers = { ...(init.headers || {}) };
+  if (accountToken && !headers['x-pd-account'] && String(url).includes('/api/')) {
+    headers['x-pd-account'] = accountToken;
+  }
+  const res = await fetch(url, { ...init, headers });
   const text = await res.text();
   let body = null;
   try {
@@ -199,11 +205,23 @@ try {
     { status: entry.status, location, setCookie: setCookie.replace(rtA.key, '<key>') },
   );
   const cookiePair = `pd_session=${rtA.key}`;
+  /* 账号登录：邮箱验证码回显 → 换取本机账号会话 token，后续 /api 请求自动携带 */
+  const codeRes = await fetchJson(`${rtA.origin}/api/auth/code`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-pd-key': rtA.key },
+    body: JSON.stringify({ email: 'owner@example.com' }),
+  });
+  const loginRes = await fetchJson(`${rtA.origin}/api/auth/email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-pd-key': rtA.key },
+    body: JSON.stringify({ email: 'owner@example.com', code: codeRes.body?.code }),
+  });
+  accountToken = loginRes.body?.token || '';
   const withCookie = await fetchJson(`${rtA.origin}/api/projects`, { headers: { cookie: cookiePair } });
   const withHeader = await fetchJson(`${rtA.origin}/api/projects`, { headers: { 'x-pd-key': rtA.key } });
   assert(
     'C-07',
-    '会话 Cookie 与 x-pd-key 均可访问数据接口',
+    '账号登录后，会话 Cookie 与 x-pd-key + 账号会话均可访问数据接口',
     withCookie.status === 200 && Array.isArray(withCookie.body) && withHeader.status === 200 && withHeader.body.length === withCookie.body.length,
     { cookieStatus: withCookie.status, headerStatus: withHeader.status, count: withCookie.body?.length },
   );

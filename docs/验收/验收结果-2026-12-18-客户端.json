@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-12-18T13:20:49.298Z",
+  "startedAt": "2026-12-18T14:08:33.080Z",
   "assertions": [
     {
       "id": "C-01",
       "name": "首次启动创建客户端数据目录并从仓库遗留数据迁移（只复制）",
       "pass": true,
       "detail": {
-        "homeDbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a\\data\\db.json",
+        "homeDbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a\\data\\db.json",
         "migratedCounts": {
           "projects": 14,
           "prompts": 17,
@@ -22,14 +22,14 @@
         "runtime": {
           "app": "promptdesk",
           "version": "0.5.0",
-          "pid": 24076,
+          "pid": 39340,
           "port": 42620,
           "origin": "http://127.0.0.1:42620",
-          "key": "23e985ef24af6f146d64fb9ffe78442f4b5f020847bc923b",
-          "startedAt": "2026-12-18T13:20:49.387Z",
-          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a",
-          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a\\data",
-          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a\\data\\db.json"
+          "key": "a30f615ffa5b87729695d60a43f2725958d89b95e8fedfe1",
+          "startedAt": "2026-12-18T14:08:33.166Z",
+          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a",
+          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a\\data",
+          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a\\data\\db.json"
         }
       }
     },
@@ -43,7 +43,7 @@
         "port": 42620,
         "origin": "http://127.0.0.1:42620",
         "keyLength": 48,
-        "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a\\data"
+        "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a\\data"
       }
     },
     {
@@ -87,7 +87,7 @@
     },
     {
       "id": "C-07",
-      "name": "会话 Cookie 与 x-pd-key 均可访问数据接口",
+      "name": "账号登录后，会话 Cookie 与 x-pd-key + 账号会话均可访问数据接口",
       "pass": true,
       "detail": {
         "cookieStatus": 200,
@@ -106,11 +106,11 @@
           "version": "0.5.0",
           "port": 42620,
           "origin": "http://127.0.0.1:42620",
-          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a",
-          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a\\data",
-          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a\\data\\db.json",
-          "backupsDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a\\data\\backups",
-          "startedAt": "2026-12-18T13:20:49.387Z"
+          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a",
+          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a\\data",
+          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a\\data\\db.json",
+          "backupsDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a\\data\\backups",
+          "startedAt": "2026-12-18T14:08:33.166Z"
         }
       }
     },
@@ -121,7 +121,7 @@
       "detail": {
         "result": {
           "saved": true,
-          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\client-export.json"
+          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\client-export.json"
         },
         "projects": 14
       }
@@ -133,7 +133,7 @@
       "detail": {
         "backupName": "db-2026-12-18.json",
         "items": 6,
-        "dir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\home-a\\data\\backups"
+        "dir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\home-a\\data\\backups"
       }
     },
     {
@@ -146,7 +146,7 @@
         "restore": {
           "restored": true,
           "name": "db-2026-12-18.json",
-          "safety": "db.before-restore-2026-12-18T13-20-49.json",
+          "safety": "db.before-restore-2026-12-18T14-08-33.json",
           "counts": {
             "projects": 15,
             "prompts": 17,
@@ -155,7 +155,7 @@
           }
         },
         "safetyFiles": [
-          "db.before-restore-2026-12-18T13-20-49.json"
+          "db.before-restore-2026-12-18T14-08-33.json"
         ]
       }
     },
@@ -167,8 +167,8 @@
         "picked": {
           "picked": true,
           "name": "client-export.json",
-          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\client-export.json",
-          "size": 1824370,
+          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\client-export.json",
+          "size": 1824468,
           "counts": {
             "projects": 14,
             "prompts": 17,
@@ -193,7 +193,7 @@
               "notebooks": 9,
               "groups": 3
             },
-            "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-9nkUOI\\client-export.json"
+            "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-bBHvHr\\client-export.json"
           }
         }
       }
@@ -276,7 +276,7 @@
     }
   ],
   "fatal": null,
-  "finishedAt": "2026-12-18T13:20:50.863Z",
+  "finishedAt": "2026-12-18T14:08:34.738Z",
   "summary": {
     "total": 19,
     "passed": 19,
