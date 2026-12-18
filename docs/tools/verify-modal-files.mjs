@@ -7,7 +7,7 @@
  *             → 链接标签（存储名+后缀）→ 同名去重 / 多文件 / 失败回滚 / 刷新保持 / 记事本 / 删除清理 / 迁移导出
  *   H-01..10 图片标签 hover 缩略图 + 点击原图弹窗（Esc 仅关预览）；文件标签 hover 信息且点击无动作；
  *             只读详情与旧 <span data-attachment> 兼容；深色模式与英文短语
- *   A-01..10 上传接口归属校验、目录隔离、did/业务编号唯一、鉴权、路径清洗、20MB 上限、统计、导出/导入/备份
+ *   A-01..11 上传接口归属校验、目录隔离、did/业务编号唯一、鉴权、路径清洗、20MB 上限、统计、导出/导入/备份、附件定位
  *
  * 用法：node docs/tools/verify-modal-files.mjs [chromePath]
  * 结果：docs/验收/验收结果-2026-12-18-弹窗与粘贴.json + 截图 docs/验收/弹窗-*.png / 粘贴-*.png
@@ -418,7 +418,7 @@ try {
   copyFileSync(SEED_FILE, join(DATA_DIR, 'db.json'));
   host = spawn(process.execPath, ['server/local-server.mjs'], {
     cwd: ROOT,
-    env: { ...process.env, PD_HOME: HOME, PORT: String(PORT), PD_NO_BROWSER: '1' },
+    env: { ...process.env, PD_HOME: HOME, PORT: String(PORT), PD_NO_BROWSER: '1', PD_REVEAL_DRY_RUN: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
@@ -1054,12 +1054,13 @@ try {
   await shot('粘贴-03-文件标签信息.png');
   assert(
     'H-05',
-    '文件标签 hover：显示名称、类型、大小、业务编号与存储位置，浮层在视口内',
+    '文件标签 hover：显示名称、类型、大小、业务编号与存储位置，并提示可点击定位，浮层在视口内',
     hoverFile.pointerEvents === 'none' && hoverFile.withinViewport &&
       hoverFile.text.includes(fileRecord.name) &&
       hoverFile.text.includes('text/plain') &&
       hoverFile.text.includes(fileRecord.code) &&
       hoverFile.text.includes(fileRecord.storage_path) &&
+      hoverFile.text.includes('点击标签打开所在文件夹并选中该文件') &&
       /\d/.test(hoverFile.text),
     hoverFile,
   );
@@ -1073,9 +1074,21 @@ try {
     allTagsNow.every((t) => t.tag === 'a' && t.text === t.name && databaseNameMatches(t.text, dbNames) && isPlainFileName(t.text)),
     { labelNames, dbNames },
   );
-  // 点击前安装探测：React 阻止默认跳转 + 不出现任何弹窗/下载/导航
+  // 点击前安装探测：React 阻止默认跳转 + 请求宿主定位文件 + 不出现任何弹窗/下载/导航
   await ev(`(() => {
     window.__lastAttachmentClick = null;
+    window.__revealCalls = [];
+    if (!window.__revealProbe) {
+      window.__revealProbe = true;
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : input && input.url ? input.url : String(input);
+        if (/\\/api\\/files\\/\\d+\\/reveal$/.test(url)) {
+          window.__revealCalls.push({ url, method: String((init && init.method) || 'GET').toUpperCase() });
+        }
+        return originalFetch(input, init);
+      };
+    }
     if (!window.__attachProbe) {
       window.__attachProbe = true;
       const report = (event) => {
@@ -1095,6 +1108,7 @@ try {
   await sleep(400);
   const fileClick = await evJson(`({
     probe: window.__lastAttachmentClick,
+    reveals: window.__revealCalls,
     lightbox: !!document.querySelector('[data-attachment-lightbox]'),
     dialogCount: document.querySelectorAll('[role="dialog"]').length,
     url: location.href,
@@ -1103,16 +1117,31 @@ try {
   const dbCountAfterFileClick = readDb().prompt_files.length;
   assert(
     'H-06',
-    '文件标签点击：阻止链接跳转后不做任何动作（无弹窗、无下载、无导航）',
+    '文件标签点击：阻止链接跳转并请求宿主在文件夹中选中该文件（无弹窗、无导航、无记录变化）',
     fileClick.probe?.defaultPrevented === true &&
       fileClick.probe?.kind === 'file' &&
       Number(fileClick.probe?.file) === fileRecord.id &&
+      Array.isArray(fileClick.reveals) && fileClick.reveals.length === 1 &&
+      fileClick.reveals[0].method === 'POST' &&
+      String(fileClick.reveals[0].url).endsWith(`/api/files/${fileRecord.id}/reveal`) &&
       fileClick.lightbox === false &&
       fileClick.dialogCount === dialogCountBeforeFileClick &&
       fileClick.url === urlBeforeFileClick &&
       fileClick.editorOpen === true &&
       dbCountAfterFileClick === dbCountBeforeFileClick,
-    { probe: fileClick.probe, lightbox: fileClick.lightbox, dialogBefore: dialogCountBeforeFileClick, dialogAfter: fileClick.dialogCount, dbBefore: dbCountBeforeFileClick, dbAfter: dbCountAfterFileClick },
+    { probe: fileClick.probe, reveals: fileClick.reveals, lightbox: fileClick.lightbox, dialogBefore: dialogCountBeforeFileClick, dialogAfter: fileClick.dialogCount, dbBefore: dbCountBeforeFileClick, dbAfter: dbCountAfterFileClick },
+  );
+  // A-11 定位接口：返回数据目录内存活文件的绝对路径（dry-run 不弹资源管理器），不存在的附件 404
+  const revealRes = await api(`/files/${fileRecord.id}/reveal`, { method: 'POST' });
+  const ghostReveal = await api('/files/999999/reveal', { method: 'POST' });
+  assert(
+    'A-11',
+    '文件标签定位接口：返回数据目录内真实存在的文件绝对路径（dry-run），不存在附件返回 404',
+    revealRes.status === 200 && revealRes.body?.ok === true && revealRes.body?.dry_run === true &&
+      typeof revealRes.body?.path === 'string' && existsSync(revealRes.body.path) &&
+      revealRes.body.path.startsWith(HOME) && revealRes.body.path.endsWith(fileRecord.name) &&
+      ghostReveal.status === 404,
+    { status: revealRes.status, path: revealRes.body?.path, ghostStatus: ghostReveal.status },
   );
   await moveMouse(6, 6);
   await sleep(200);
@@ -1486,10 +1515,11 @@ try {
   const enHoverText = await ev(`document.querySelector('[data-attachment-hover][data-hover-kind="file"]').innerText`);
   assert(
     'H-10',
-    '英文界面：文件信息浮层使用英文短语（Type/Size/Storage location/Code），无中文残留',
+    '英文界面：文件信息浮层使用英文短语（Type/Size/Storage location/Code + 定位提示），无中文残留',
     enHoverText.includes('Type') && enHoverText.includes('Size') &&
       enHoverText.includes('Storage location') && enHoverText.includes('Code') &&
-      !/类型|大小|存储位置|编号/.test(enHoverText),
+      enHoverText.includes('reveal it in its folder') &&
+      !/类型|大小|存储位置|编号|点击标签/.test(enHoverText),
     { enHoverText },
   );
   await moveMouse(6, 6);

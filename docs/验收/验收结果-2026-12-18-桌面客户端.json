@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T18:38:24.627Z",
+  "startedAt": "2026-12-18T19:02:02.399Z",
   "mode": "source",
   "assertions": [
     {
@@ -31,7 +31,7 @@
       "name": "获取邮箱验证码后直接回显并自动填入验证码输入框",
       "pass": true,
       "detail": {
-        "code": "646082",
+        "code": "859231",
         "hint": "验证码已发送，并已回显到下方输入框（演示模式）。"
       }
     },
@@ -79,7 +79,7 @@
       "pass": true,
       "detail": {
         "flavor": "desktop",
-        "version": "0.8.0",
+        "version": "0.9.0",
         "port": 42434,
         "homeMatches": true
       }
@@ -446,7 +446,7 @@
           "创建时间",
           "操作"
         ],
-        "row": "owner u1 owner@example.com 正常 14 17 2026-12-18 10:38 查看 停用",
+        "row": "owner u1 owner@example.com 正常 14 17 2026-12-18 11:02 查看 停用",
         "search": {
           "paddingLeft": 34,
           "iconRight": 1126.3333740234375,
@@ -496,8 +496,8 @@
       "name": "「立即备份」通过宿主写入当日快照并在页面提示",
       "pass": true,
       "detail": {
-        "beforeMtime": 1797619106268.754,
-        "afterMtime": 1797619116936.0413,
+        "beforeMtime": 1797620523890.5154,
+        "afterMtime": 1797620534254.479,
         "backups": [
           "db-2026-12-18.json"
         ],
@@ -522,7 +522,7 @@
       "detail": {
         "picked": true,
         "name": "export-test.json",
-        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-Zf4LDm\\home\\export-test.json",
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-MLD19d\\home\\export-test.json",
         "size": 1825080,
         "counts": {
           "projects": 14,
@@ -544,7 +544,7 @@
           "notebooks": 11,
           "groups": 3
         },
-        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-Zf4LDm\\home\\export-test.json"
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-MLD19d\\home\\export-test.json"
       }
     },
     {
@@ -569,7 +569,7 @@
   ],
   "fatal": null,
   "consoleErrors": [],
-  "finishedAt": "2026-12-18T18:38:38.934Z",
+  "finishedAt": "2026-12-18T19:02:15.104Z",
   "summary": {
     "total": 29,
     "passed": 29,

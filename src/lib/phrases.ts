@@ -406,6 +406,8 @@ export const EN_PHRASES: Record<string, string> = {
   '存储位置': 'Storage location',
   '查看原图': 'View original image',
   '关闭原图预览': 'Close image preview',
+  '点击标签打开所在文件夹并选中该文件': 'Click the tag to reveal it in its folder',
+  '打开所在文件夹失败': 'Failed to open the containing folder',
   '文件保存失败': 'Failed to save the file',
   '附件读取失败': 'Failed to read the attachment',
 };

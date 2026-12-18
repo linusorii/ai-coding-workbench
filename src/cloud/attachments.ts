@@ -99,6 +99,30 @@ export async function uploadAttachment(
 /** 同一附件只取一次原始字节：缩略图、原图弹窗共用同一个 Blob URL */
 const objectUrlCache = new Map<number, Promise<string>>();
 
+/**
+ * 在系统文件管理器中打开附件所在目录并选中文件。
+ * 定位由本地宿主完成（Windows explorer /select、macOS open -R、Linux 打开目录），
+ * 前端只带会话头请求，不把绝对路径写进正文或 URL。
+ */
+export async function revealAttachment(id: number): Promise<void> {
+  if (!Number.isFinite(id) || id <= 0) throw new Error('附件标识无效');
+  let res: Response;
+  try {
+    res = await fetch(`/api/files/${id}/reveal`, { method: 'POST', headers: authHeaders() });
+  } catch {
+    throw new Error('本地数据服务未连接，无法打开文件夹');
+  }
+  if (res.ok) return;
+  let message = '打开所在文件夹失败';
+  try {
+    const payload = (await res.json()) as { error?: string } | null;
+    if (payload?.error) message = payload.error;
+  } catch {
+    /* 保持默认文案 */
+  }
+  throw new Error(message);
+}
+
 export function getAttachmentObjectUrl(id: number): Promise<string> {
   if (!Number.isFinite(id) || id <= 0) return Promise.reject(new Error('附件标识无效'));
   const cached = objectUrlCache.get(id);

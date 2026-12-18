@@ -8,11 +8,11 @@
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.8.0） | 当前状态 |
+| 系统 | 安装包（v0.9.0） | 当前状态 |
 |---|---|---|
-| Windows x64 | `release/AI创作工作栈-Setup-0.8.0-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载**；安装后为 `AI创作工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
-| Linux x64 | `release/AI创作工作栈-0.8.0-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
-| macOS（Apple 芯片 / Intel） | `AI创作工作栈-0.8.0-arm64.dmg` / `AI创作工作栈-0.8.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
+| Windows x64 | `release/AI创作工作栈-Setup-0.9.0-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载**；安装后为 `AI创作工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
+| Linux x64 | `release/AI创作工作栈-0.9.0-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
+| macOS（Apple 芯片 / Intel） | `AI创作工作栈-0.9.0-arm64.dmg` / `AI创作工作栈-0.9.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
   之后从开始菜单或桌面图标启动的是独立桌面窗口，不再打开浏览器。
@@ -167,6 +167,7 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-18 文件标签点击定位（v0.9.0）**：文件标签的信息浮层末尾新增「点击标签打开所在文件夹并选中该文件」提示；点击标签时阻止链接跳转并请求 `POST /api/files/:id/reveal`，服务端按附件记录 `storage_path` 解析出数据目录内的绝对路径、确认文件存在后交给系统文件管理器定位（Windows `explorer.exe /select,"<path>"`、macOS `open -R`，Linux 打开所在目录），失败 toast 明确报错；`PD_REVEAL_DRY_RUN=1` 供自动化验收只校验不弹窗。连带修复 Windows 上 explorer 定位失效：必须手写 `/select,"<路径>"`（交给 Node 自动加引号会让 explorer 退回「文档」目录）并关闭 `windowsHide`（否则新窗口被隐藏），修正后本机实测新开 `files - File Explorer` 窗口指向 `projects/12/files` 并选中文件。验收：verify-modal-files **59 / 59**（文件标签点击请求断言 + 定位接口校验）、verify-project-detail 52/52、verify-client 19/19、verify-theme-client 45/45、桌面源码 29/29、安装包 33/33；产物 `release/AI创作工作栈-Setup-0.9.0-x64.exe`（122,132,878 字节，sha256 `803a7983…c2994cb`）、`release/AI创作工作栈-0.9.0-amd64.deb`（126,529,338 字节，sha256 `778d8b0d…f8cad7ea`）。
 - **2026-12-18 弹窗统一居中 + 富文本粘贴文件落盘标签化（v0.8.0）**：项目详情提示词列表的单元格编辑弹窗（模块 / 提示词内容 / 提炼总结 / 使用工具 / 使用模型）、提示词详情、行操作菜单与删除确认、记事本弹窗、编辑提示词弹窗、后台弹窗全部改为视口上下左右居中显示；富文本粘贴（Ctrl+V / 右键粘贴 / 拖入）识别截图与文件，落盘到项目专属文件夹（`<dataDir>/projects/<项目id>/files/`，全局记事本 `<dataDir>/global/files/`），`prompt_files` 只存元数据（`did` / 业务编号 / 存储路径 / 创建与更新时间，写入时校验唯一性），正文以 `<a data-attachment href="/api/files/:id/raw">存储文件名+后缀</a>` 标签呈现，图片标签悬停显示缩略图、点击弹出原图弹窗（Esc / 点遮罩 / 关闭按钮，不误关下层弹窗），文件标签悬停显示类型 / 大小 / 编号等信息且无点击事件；旧 base64 附件读取与备份导入时自动物化到项目文件夹，删除项目 / 提示词 / 附件 / 记事本按记录引用清理文件，导出备份内嵌附件文件；连带修复主题快速切换竞态（函数式更新读最新队列值）与验收脚本卸载参数补 `/currentuser`（与 `/S /currentuser` 安装对称）。验收：新增 verify-modal-files 58/58（弹窗居中 + 粘贴落盘 + 标签交互 + 权限隔离 + 导入导出 + 删除清理），回归 verify-project-detail 52/52、verify-client 19/19、verify-theme-client 45/45、桌面源码 29/29、安装包 33/33；验收文档 `docs/验收/2026-12-18-弹窗居中与富文本文件粘贴-验收文档.md`，证据 `docs/验收/弹窗-01..03`、`粘贴-01..04`；产物 `release/AI创作工作栈-Setup-0.8.0-x64.exe`（122,132,154 字节，sha256 `6cb1aba9…933638bb`）、`release/AI创作工作栈-0.8.0-amd64.deb`（126,527,652 字节，sha256 `dc70b26c…74d4e2ab`）。
 - **2026-12-18 全站双语补齐 + 窗口按钮透明底（v0.7.0）**：业务与后台页面（项目详情、提示词表格/编辑弹窗/详情、富文本编辑器、数据与备份、云端导入、平台总后台全部页面、登录/注册/路由守卫、错误边界）全部接入 `tr()` 词典，英文模式下运行时逐页扫描界面中文残留为 0；窗口右上角最小化/最大化/关闭按钮底色改为 `rgba(0,0,0,0)`，让页面（含登录弹窗毛玻璃）透上来，悬停高亮仍由系统绘制。源码桌面 29/29、安装包 33/33、回归 19/19 + 45/45 + 52/52；产物 `release/AI创作工作栈-Setup-0.8.0-x64.exe`（122,127,761 字节，sha256 `769666d4…d4fb6ae0`）、`release/AI创作工作栈-0.8.0-amd64.deb`（126,521,064 字节，sha256 `b5d5d0b2…736cbd52`）。
 - **2026-12-18 产品改名 + 记事本删除修复（v0.6.2）**：产品名统一为「AI创作工作栈」（英文 AI Creation Workstack），安装包/客户端 exe/快捷方式/PE ProductName/界面标题同步；修复分组与记事本删除路由遗漏 `req` 参数导致的 `req is not defined`；记事本模块全部文案与提示条接入中英切换。源码桌面 29/29、安装包 33/33、项目详情回归 52/52；产物 `release/AI创作工作栈-Setup-0.6.2-x64.exe`（122,121,040 字节，sha256 `93d96ff2e0d532ea839142dd90c0a3d1690d46082c09545fac60abbd87473b86`）、`release/AI创作工作栈-0.6.2-amd64.deb`（126,514,734 字节，sha256 `13868b70baa432c95be31b72cda079b16a1beefa49de2b9e440362388a5ad66a`）。

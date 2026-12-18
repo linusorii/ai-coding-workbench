@@ -8,14 +8,15 @@ import {
   markAttachmentPreviewClosed,
   markAttachmentPreviewOpened,
 } from './attachmentPreviewState';
-import { getAttachmentObjectUrl } from '@/cloud/attachments';
+import { getAttachmentObjectUrl, revealAttachment } from '@/cloud/attachments';
 import { tr } from '@/lib/i18n';
 
 /**
  * 附件标签的统一交互层（编辑器 / 只读详情 / 后台详情共用）。
  *
  *   · 图片标签：hover 在标签旁显示缩略图；点击打开居中的原图弹窗；
- *   · 文件标签：hover 显示文件信息（名称、类型、大小、编号、存储位置）；点击不做任何动作；
+ *   · 文件标签：hover 显示文件信息（名称、类型、大小、编号、存储位置）；点击在系统文件管理器中
+ *     打开所在文件夹并选中该文件；
  *   · 旧 `<span data-attachment>` 缺少 data-kind 时按 mime 推断；非法的附件 id 直接忽略。
  *
  * 通过容器事件委托工作，不依赖 React 控制标签内部 DOM（Tiptap / dangerouslySetInnerHTML 都适用）。
@@ -155,9 +156,16 @@ export function useAttachmentPreview() {
     // 标签本质是链接：无论图片还是文件都先阻止默认跳转
     event.preventDefault();
     event.stopPropagation();
-    if (info.kind !== 'image') return; // 文件标签不做点击事件
+    if (info.kind === 'image') {
+      clearHover();
+      openPreview(info);
+      return;
+    }
+    // 文件标签：打开所在文件夹并选中该文件（定位由本地宿主完成）
     clearHover();
-    openPreview(info);
+    revealAttachment(info.id).catch((cause) => {
+      toast.error(cause instanceof Error ? cause.message : tr('打开所在文件夹失败'));
+    });
   };
 
   const containerProps = {

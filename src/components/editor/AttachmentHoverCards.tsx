@@ -94,6 +94,9 @@ export function FileInfoCard({ info }: { info: TagInfo }) {
           </div>
         ))}
       </dl>
+      <div className="mt-2 border-t border-line-soft pt-1.5 text-[11px] leading-4 text-ink-3">
+        {tr('点击标签打开所在文件夹并选中该文件')}
+      </div>
     </div>
   );
 }

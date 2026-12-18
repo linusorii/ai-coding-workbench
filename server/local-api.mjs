@@ -16,7 +16,7 @@ import { readFile, writeFile, rename, mkdir, stat, readdir, rm, copyFile } from 
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { resolveClientPaths, migrateLegacyData, SNAPSHOT_NAME } from './paths.mjs';
-import { createHostApi } from './host-api.mjs';
+import { createHostApi, revealFile } from './host-api.mjs';
 import { randomBytes, randomInt, createHash } from 'node:crypto';
 
 const PATHS = resolveClientPaths();
@@ -1322,6 +1322,32 @@ route('GET', /^\/api\/files\/(\d+)$/, async (m, req) => {
   const file = db.prompt_files.find((f) => f.id === Number(m[1]) && f.owner_id === req.account.id);
   if (!file) return [404, { error: '附件不存在' }];
   return [200, fileMeta(file)];
+});
+
+/**
+ * 在系统文件管理器中打开附件所在目录并选中文件。
+ *
+ * 只按记录里的 storage_path 定位，且必须落在数据目录内（resolveDataPath 已挡住穿越），
+ * 文件不存在时明确报错而不是打开一个空目录。`PD_REVEAL_DRY_RUN=1` 供自动化验收使用：
+ * 完整走权限与存在性校验，但不真的弹出资源管理器，并把绝对路径回给测试断言。
+ */
+route('POST', /^\/api\/files\/(\d+)\/reveal$/, async (m, req) => {
+  const file = db.prompt_files.find((f) => f.id === Number(m[1]) && f.owner_id === req.account.id);
+  if (!file) return [404, { error: '附件不存在' }];
+  const abs = resolveDataPath(file.storage_path);
+  if (!abs) return [404, { error: '附件还没有落盘，无法定位所在文件夹' }];
+  let info;
+  try {
+    info = await stat(abs);
+  } catch {
+    return [404, { error: '附件文件缺失，无法定位所在文件夹' }];
+  }
+  if (!info.isFile()) return [400, { error: '附件路径不是文件' }];
+  if (process.env.PD_REVEAL_DRY_RUN === '1') {
+    return [200, { ok: true, dry_run: true, path: abs, name: file.name }];
+  }
+  revealFile(abs);
+  return [200, { ok: true, name: file.name, folder: fileFolderOf(file) }];
 });
 
 route('GET', /^\/api\/files\/(\d+)\/raw$/, async (m, req) => {

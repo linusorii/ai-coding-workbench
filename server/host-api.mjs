@@ -42,15 +42,32 @@ async function runCommand(file, args) {
   }
 }
 
-function spawnDetached(command, args) {
-  spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+function spawnDetached(command, args, options = {}) {
+  spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true, ...options }).unref();
 }
 
+/**
+ * 在系统文件管理器中打开文件所在目录并选中该文件。
+ *
+ * Windows 的 explorer 只认「开关与路径连写、且只给路径加引号」这一种形式：
+ *   explorer.exe /select,"C:\dir with space\file.txt"
+ * 若交给 Node 自动加引号（整个 `/select,<path>` 被包住），explorer 会解析失败并
+ * 退回「文档」目录；`windowsHide: true` 还会把新窗口隐藏，必须显式关掉。
+ * macOS 用 `open -R` 选中；Linux 文件管理器没有统一的「选中」语义，退化为打开所在目录。
+ */
 function revealFile(file) {
-  if (isWindows) return spawnDetached('explorer.exe', [`/select,${file}`]);
+  if (isWindows) {
+    const target = String(file).replace(/"/g, '');
+    return spawnDetached('explorer.exe', [`/select,"${target}"`], {
+      windowsHide: false,
+      windowsVerbatimArguments: true,
+    });
+  }
   if (isMac) return spawnDetached('open', ['-R', file]);
   return spawnDetached('xdg-open', [path.dirname(file)]);
 }
+
+export { revealFile };
 
 function openFolder(dir) {
   if (isWindows) return spawnDetached('explorer.exe', [dir]);

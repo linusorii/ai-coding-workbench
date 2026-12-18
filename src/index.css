@@ -390,6 +390,9 @@ select:focus-visible,
   border-color: color-mix(in srgb, var(--accent) 38%, var(--border-strong));
   color: var(--accent-strong);
 }
+[data-attachment][data-kind="file"] {
+  cursor: pointer;
+}
 [data-attachment]:hover {
   border-color: var(--accent);
   color: var(--accent-strong);
