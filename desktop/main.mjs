@@ -1,5 +1,5 @@
 /**
- * AI编程工作栈 桌面客户端（Electron 主进程）。
+ * AI创作工作栈 桌面客户端（Electron 主进程）。
  *
  * 与 OpenFilm 桌面端同一形态：Electron 提供原生窗口与系统集成，业务页面仍是同一套 React 产物，
  * 本地宿主（server/local-server.mjs）直接在主进程内启动，不依赖用户机器上另装 Node，

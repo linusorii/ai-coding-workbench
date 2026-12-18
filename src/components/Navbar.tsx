@@ -302,7 +302,7 @@ function SidebarBody({
                       try {
                         const today = new Date().toISOString().slice(0, 10);
                         const result = await getClientBridge().exportBackup({
-                          suggestedName: `ai-coding-workstack-backup-${today}.json`,
+                          suggestedName: `ai-creation-workstack-backup-${today}.json`,
                         });
                         if (result.saved) toast.success(fmt(a.exportSuccess, { path: result.path ?? '' }));
                       } catch (cause) {

@@ -119,7 +119,7 @@ export default function LoginGate() {
         </div>
 
         <h2 id="login-gate-title" className="mt-5 text-[18px] font-semibold tracking-[-0.01em] text-ink-1">
-          {tr('登录 AI编程工作栈')}
+          {tr('登录 AI创作工作栈')}
         </h2>
         <p className="mt-1 text-[12.5px] leading-5 text-ink-3">
           {tr('首次使用需要先登录，登录后才能进入工作台。')}

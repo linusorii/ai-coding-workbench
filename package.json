@@ -1,7 +1,7 @@
 {
   "name": "my-app",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.6.2",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -99,5 +99,5 @@
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
   },
-  "description": "AI编程工作栈（内部标识 PromptDesk）：本地优先的提示词管理与跨平台桌面客户端"
+  "description": "AI创作工作栈（内部标识 PromptDesk）：本地优先的提示词管理与跨平台桌面客户端"
 }

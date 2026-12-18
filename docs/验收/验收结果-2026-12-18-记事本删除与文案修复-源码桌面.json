@@ -1,0 +1,578 @@
+{
+  "startedAt": "2026-12-18T15:11:49.208Z",
+  "mode": "source",
+  "assertions": [
+    {
+      "id": "D-04b",
+      "name": "首次进入出现不可关闭的登录弹窗：role=dialog、无关闭按钮、背景毛玻璃模糊",
+      "pass": true,
+      "detail": {
+        "present": true,
+        "dialog": {
+          "role": "dialog",
+          "ariaModal": "true"
+        },
+        "backdropFilter": "blur(20px) saturate(1.6)",
+        "backdropBg": "rgba(0, 0, 0, 0)",
+        "closeButtons": 0,
+        "googlePaths": 4,
+        "microsoftRects": 4,
+        "cards": 0
+      }
+    },
+    {
+      "id": "D-04c",
+      "name": "登录弹窗不可关闭：按 Escape 后仍存在",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "D-04d",
+      "name": "获取邮箱验证码后直接回显并自动填入验证码输入框",
+      "pass": true,
+      "detail": {
+        "code": "574465",
+        "hint": "验证码已发送，并已回显到下方输入框（演示模式）。"
+      }
+    },
+    {
+      "id": "D-03",
+      "name": "桌面窗口加载本机页面：标题/窗口顶栏为「AI创作工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏",
+      "pass": true,
+      "detail": {
+        "href": "http://127.0.0.1:42434/projects",
+        "title": "AI创作工作栈 — AI创作资源管理",
+        "theme": "light",
+        "hasKeyInUrl": false,
+        "origin": "http://127.0.0.1:42434",
+        "visible": "visible",
+        "viewport": [
+          1320,
+          842
+        ],
+        "product": "AI创作工作栈",
+        "titlebar": {
+          "height": 36,
+          "top": 0,
+          "drag": "drag",
+          "text": "AI创作工作栈"
+        },
+        "windowInfo": {
+          "platform": "win32",
+          "titleBarStyle": "hidden",
+          "overlay": {
+            "color": "#ededed",
+            "symbolColor": "#1c1c1c",
+            "height": 36
+          },
+          "maximized": false
+        },
+        "desktopBridge": "object",
+        "runtimeOrigin": "http://127.0.0.1:42434",
+        "expectedOverlay": "#ededed",
+        "productName": "AI创作工作栈"
+      }
+    },
+    {
+      "id": "D-04",
+      "name": "原生桥 client:hello 返回桌面形态：flavor=desktop、版本一致、数据目录为隔离 PD_HOME",
+      "pass": true,
+      "detail": {
+        "flavor": "desktop",
+        "version": "0.6.1",
+        "port": 42434,
+        "homeMatches": true
+      }
+    },
+    {
+      "id": "D-05",
+      "name": "我的项目页渲染 14 张项目卡（与种子快照一致，无控制台错误）",
+      "pass": true,
+      "detail": {
+        "cards": 14,
+        "summary": "共 14 个项目 · 17 条提示词",
+        "hasTitle": true,
+        "expectProjects": 14,
+        "consoleErrors": []
+      }
+    },
+    {
+      "id": "D-05a",
+      "name": "侧栏 185px、一级分组（AI项目/页面模版）无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft",
+      "pass": true,
+      "detail": {
+        "sidebarWidth": 185,
+        "groupCount": 2,
+        "groupIcons": [
+          0,
+          0
+        ],
+        "activeBar": false,
+        "activeBg": "color(srgb 0 0.419608 0.45098 / 0.11)",
+        "toggle": {
+          "slot": "button",
+          "variant": "ghost",
+          "size": "icon-sm",
+          "icon": "lucide lucide-panel-left"
+        },
+        "crumbs": [
+          {
+            "text": "AI项目",
+            "links": [
+              "/projects"
+            ],
+            "current": null
+          },
+          {
+            "text": "AI编程项目",
+            "links": [],
+            "current": "AI编程项目"
+          }
+        ],
+        "tenantVisible": false
+      }
+    },
+    {
+      "id": "D-05b",
+      "name": "面包屑为「AI项目 › AI编程项目」：无租户名，AI项目可点击，当前页 aria-current",
+      "pass": true,
+      "detail": {
+        "crumbs": [
+          {
+            "text": "AI项目",
+            "links": [
+              "/projects"
+            ],
+            "current": null
+          },
+          {
+            "text": "AI编程项目",
+            "links": [],
+            "current": "AI编程项目"
+          }
+        ],
+        "tenantVisible": false
+      }
+    },
+    {
+      "id": "D-05c",
+      "name": "收起/展开宽度 48↔185，收起态仍有二级入口图标",
+      "pass": true,
+      "detail": {
+        "collapsedWidth": 48,
+        "collapsedLinks": 7
+      }
+    },
+    {
+      "id": "D-05d",
+      "name": "面包屑悬停时文字变亮（text-2 → text-1）",
+      "pass": true,
+      "detail": {
+        "before": "rgb(82, 82, 82)",
+        "hovered": "rgb(28, 28, 28)"
+      }
+    },
+    {
+      "id": "D-05e",
+      "name": "详情页面包屑「AI项目 › AI编程项目 › 项目详情」，点击 AI项目 回到 /projects",
+      "pass": true,
+      "detail": {
+        "detailPath": "/projects/15",
+        "detailCrumbs": [
+          {
+            "text": "AI项目",
+            "links": [
+              "/projects"
+            ]
+          },
+          {
+            "text": "AI编程项目",
+            "links": [
+              "/projects"
+            ]
+          },
+          {
+            "text": "项目详情",
+            "links": []
+          }
+        ],
+        "path": "/projects"
+      }
+    },
+    {
+      "id": "D-05f",
+      "name": "页面主题切换后窗口按钮配色同步（深色 #141414/#f0f0f0）",
+      "pass": true,
+      "detail": {
+        "platform": "win32",
+        "titleBarStyle": "hidden",
+        "overlay": {
+          "color": "#141414",
+          "symbolColor": "#f0f0f0",
+          "height": 36
+        },
+        "maximized": false
+      }
+    },
+    {
+      "id": "D-05g",
+      "name": "设置与数据备份都是一级独立菜单（数据与备份在设置上方）；页面模版下只有 4 项；顶栏无数据与备份按钮",
+      "pass": true,
+      "detail": {
+        "direct": {
+          "text": "设置",
+          "href": "/settings",
+          "svg": 0,
+          "topLevel": true
+        },
+        "dataDirect": {
+          "text": "数据与备份",
+          "href": "/data",
+          "svg": 0,
+          "topLevel": true
+        },
+        "directOrder": [
+          {
+            "id": "data",
+            "text": "数据与备份"
+          },
+          {
+            "id": "settings",
+            "text": "设置"
+          }
+        ],
+        "demoSettingsLink": false,
+        "demoChildren": [
+          {
+            "href": "/demo/overview",
+            "text": "运营概览"
+          },
+          {
+            "href": "/demo/analytics",
+            "text": "分析"
+          },
+          {
+            "href": "/demo/reports",
+            "text": "报表"
+          },
+          {
+            "href": "/demo/customers",
+            "text": "客户"
+          }
+        ],
+        "groupLabels": [
+          "AI项目",
+          "页面模版"
+        ],
+        "topbarButtons": [
+          "全局记事本"
+        ]
+      }
+    },
+    {
+      "id": "D-05h",
+      "name": "设置页为独立一级：面包屑只有「设置」，默认中文（zh-CN）",
+      "pass": true,
+      "detail": {
+        "path": "/settings",
+        "h1": "设置",
+        "crumbs": [
+          "设置"
+        ],
+        "tabs": [
+          {
+            "id": "general",
+            "text": "通用"
+          },
+          {
+            "id": "appearance",
+            "text": "外观"
+          },
+          {
+            "id": "notifications",
+            "text": "通知"
+          },
+          {
+            "id": "api-keys",
+            "text": "API 密钥"
+          },
+          {
+            "id": "billing",
+            "text": "计费"
+          }
+        ],
+        "lang": "zh-CN",
+        "dataLang": "zh"
+      }
+    },
+    {
+      "id": "D-05i",
+      "name": "Language 紧接 Theme 下方，仅有中文 / English 两个选项，默认选中中文",
+      "pass": true,
+      "detail": {
+        "titles": [
+          "主题",
+          "语言",
+          "密度",
+          "界面"
+        ],
+        "options": [
+          {
+            "id": "zh",
+            "pressed": "true",
+            "text": "中文\n简体中文界面"
+          },
+          {
+            "id": "en",
+            "pressed": "false",
+            "text": "English\n英文界面"
+          }
+        ],
+        "stored": null,
+        "lang": "zh-CN",
+        "dataLang": "zh",
+        "optionTexts": [
+          "中文\n简体中文界面",
+          "English\n英文界面"
+        ]
+      }
+    },
+    {
+      "id": "D-05j",
+      "name": "切英文后设置页 / 导航即时变英文并写入 vantage-language=en",
+      "pass": true,
+      "detail": {
+        "lang": "en",
+        "dataLang": "en",
+        "stored": "en",
+        "h1": "Settings",
+        "tabs": [
+          "General",
+          "Appearance",
+          "Notifications",
+          "API Keys",
+          "Billing"
+        ],
+        "titles": [
+          "Theme",
+          "Language",
+          "Density",
+          "Interface"
+        ],
+        "optionPressed": [
+          {
+            "id": "zh",
+            "pressed": "false"
+          },
+          {
+            "id": "en",
+            "pressed": "true"
+          }
+        ],
+        "navTexts": "AI Creation Workstack\nAI Creation Resource Management\nAI Projects\nAI Coding Projects\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
+      }
+    },
+    {
+      "id": "D-05k",
+      "name": "刷新后保持英文：标题 Settings、Language 选中 English、localStorage 仍为 en",
+      "pass": true,
+      "detail": {
+        "h1": "Settings",
+        "stored": "en",
+        "selected": "true",
+        "titles": [
+          "Theme",
+          "Language",
+          "Density",
+          "Interface"
+        ]
+      }
+    },
+    {
+      "id": "D-05l",
+      "name": "切回中文后恢复中文标题与模块顺序，localStorage 写 zh",
+      "pass": true,
+      "detail": {
+        "stored": "zh",
+        "selected": "true",
+        "titles": [
+          "主题",
+          "语言",
+          "密度",
+          "界面"
+        ]
+      }
+    },
+    {
+      "id": "D-05m",
+      "name": "旧地址 /demo/settings 重定向到 /settings，语言保持中文",
+      "pass": true,
+      "detail": {
+        "path": "/settings",
+        "h1": "设置",
+        "lang": "zh-CN"
+      }
+    },
+    {
+      "id": "D-05n",
+      "name": "后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台仅概览/用户账号/项目统计 3 项",
+      "pass": true,
+      "detail": {
+        "path": "/admin",
+        "overlay": {
+          "color": "#ffffff",
+          "symbolColor": "#1c1c1c",
+          "height": 36
+        },
+        "headerBg": "rgb(255, 255, 255)",
+        "nav": [
+          "运营概览",
+          "用户账号",
+          "项目统计"
+        ]
+      }
+    },
+    {
+      "id": "D-05o",
+      "name": "后台用户账号列表显示账号、邮箱、状态、项目数、提示词数；搜索图标不压占位文字",
+      "pass": true,
+      "detail": {
+        "headers": [
+          "账号",
+          "邮箱",
+          "状态",
+          "项目数",
+          "提示词数",
+          "创建时间",
+          "操作"
+        ],
+        "row": "owner u1 owner@example.com 正常 14 17 2026-12-18 07:11 查看 停用",
+        "search": {
+          "paddingLeft": 34,
+          "iconRight": 1126.3333740234375,
+          "textStart": 1137.3333740234375
+        }
+      }
+    },
+    {
+      "id": "D-05p",
+      "name": "账号详情只列出项目与提示词数量，不展示任何提示词内容",
+      "pass": true,
+      "detail": {
+        "hasProjectNames": true,
+        "hasContentHeader": false
+      }
+    },
+    {
+      "id": "D-05q",
+      "name": "离开后台回到工作台后窗口按钮区域恢复主题色 #ededed",
+      "pass": true,
+      "detail": {
+        "restoreOverlay": "#ededed"
+      }
+    },
+    {
+      "id": "D-06",
+      "name": "/data「数据与备份」展示桌面客户端信息，面包屑只有一级「数据与备份」",
+      "pass": true,
+      "detail": {
+        "path": "/data",
+        "hasTitle": true,
+        "desktopFlavorText": true,
+        "version": true,
+        "origin": true,
+        "stats": true,
+        "crumbs": [
+          {
+            "text": "数据与备份",
+            "links": [],
+            "current": "数据与备份"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-07",
+      "name": "「立即备份」通过宿主写入当日快照并在页面提示",
+      "pass": true,
+      "detail": {
+        "beforeMtime": 1797606710850.6667,
+        "afterMtime": 1797606721764.0447,
+        "backups": [
+          "db-2026-12-18.json"
+        ],
+        "size": 1825080
+      }
+    },
+    {
+      "id": "D-08",
+      "name": "原生导出通道写出完整备份 JSON（项目 / 提示词数量与种子一致）",
+      "pass": true,
+      "detail": {
+        "saved": true,
+        "projects": 14,
+        "prompts": 17,
+        "notebooks": 11
+      }
+    },
+    {
+      "id": "D-09",
+      "name": "原生选取备份通道预览计数正确",
+      "pass": true,
+      "detail": {
+        "picked": true,
+        "name": "export-test.json",
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-e79XuL\\home\\export-test.json",
+        "size": 1825080,
+        "counts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 11,
+          "groups": 3
+        }
+      }
+    },
+    {
+      "id": "D-10",
+      "name": "确认导入复用同一写入口并返回导入计数（数据保持一致）",
+      "pass": true,
+      "detail": {
+        "imported": true,
+        "counts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 11,
+          "groups": 3
+        },
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-e79XuL\\home\\export-test.json"
+      }
+    },
+    {
+      "id": "D-11",
+      "name": "页面「关闭本地服务」通道会真正退出桌面进程并清理 runtime.json、释放端口",
+      "pass": true,
+      "detail": {
+        "exited": true,
+        "exitCode": 0,
+        "runtimeRemoved": true,
+        "portClosed": true
+      }
+    }
+  ],
+  "screenshots": [
+    "修复2-01-我的项目.png",
+    "修复2-03-深色我的项目.png",
+    "修复2-05-设置中文.png",
+    "修复2-06-设置英文.png",
+    "修复2-07-后台概览.png",
+    "修复2-02-数据与备份.png"
+  ],
+  "fatal": null,
+  "consoleErrors": [],
+  "finishedAt": "2026-12-18T15:12:02.874Z",
+  "summary": {
+    "total": 29,
+    "passed": 29,
+    "failed": []
+  }
+}

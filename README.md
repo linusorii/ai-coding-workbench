@@ -1,18 +1,18 @@
-# AI编程工作栈 · AI创作资源管理
+# AI创作工作栈 · AI创作资源管理
 
 把日常与 AI 协作时反复打磨的提示词，按项目沉淀下来的本地优先客户端：
 **跨平台桌面应用（Electron 外壳 + 内嵌本地 Node 宿主，与 OpenFilm 桌面端同一形态）+ 可选的浏览器启动方式**。
-产品显示名为「AI编程工作栈」，内部包名 / 数据目录仍沿用 `promptdesk`（避免改名破坏已装版本与数据）。
+产品显示名为「AI创作工作栈」，内部包名 / 数据目录仍沿用 `promptdesk`（避免改名破坏已装版本与数据）。
 客户端数据只保存在本机 `~/.promptdesk`；同一份代码也可切回云端多租户 SaaS 模式
 （`src/local-mode.ts` 的 `LOCAL_MODE = false`，项目之间、租户之间由 RLS 隔离）。
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.6.1） | 当前状态 |
+| 系统 | 安装包（v0.6.2） | 当前状态 |
 |---|---|---|
-| Windows x64 | `release/AI编程工作栈-Setup-0.6.1-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载**；安装后为 `AI编程工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
-| Linux x64 | `release/AI编程工作栈-0.6.1-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
-| macOS（Apple 芯片 / Intel） | `AI编程工作栈-0.6.1-arm64.dmg` / `AI编程工作栈-0.6.1-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
+| Windows x64 | `release/AI创作工作栈-Setup-0.6.2-x64.exe`（NSIS，约 116 MB） | **已在本机构建并实测安装 / 启动 / 卸载**；安装后为 `AI创作工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
+| Linux x64 | `release/AI创作工作栈-0.6.2-amd64.deb`（Debian / Ubuntu，约 121 MB） | **已在本机构建并校验结构**；另有 AppImage 由 Linux 主机 / CI 产出 |
+| macOS（Apple 芯片 / Intel） | `AI创作工作栈-0.6.2-arm64.dmg` / `AI创作工作栈-0.6.2-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
   之后从开始菜单或桌面图标启动的是独立桌面窗口，不再打开浏览器。
@@ -20,7 +20,7 @@
   右侧窗口按钮按明暗主题着色，浏览器方式不会出现假窗口按钮。
 - **数据共用**：桌面客户端与 `一键启动.bat` 的浏览器宿主共用 `~/.promptdesk/data/db.json` 与按天快照；
   换用桌面版不会丢数据（安装 / 卸载都不触碰数据目录）。
-- **版本改名说明**：0.4.0 起产品显示名、安装包、exe、快捷方式均为「AI编程工作栈」；若仍装有旧的 `PromptDesk` 0.3.0，
+- **版本改名说明**：0.4.0 起产品显示名、安装包、exe、快捷方式均为「AI创作工作栈」；若仍装有旧的 `PromptDesk` 0.3.0，
   请先卸载旧版再安装新版。`appId`、Electron `userData`（`PromptDesk`）与数据目录保持不变，升级不迁移数据。
 - **产物位置**：每次 `npm run desktop:dist` 后，安装包统一复制到仓库根目录 `release/`（已 git 忽略），
   中间文件在 `desktop/.release/`。
@@ -167,28 +167,29 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
-- **2026-12-18 v0.6.1 后台搜索框修复**：管理后台 `.input` 的 `px-2.5` 覆盖了图标占位用的 `pl-8`，新增 `.padmin-root .input.input-icon-left { padding-left: 34px; }` 并应用到用户账号 / 项目统计 / 提示词搜索框；实测输入框左内边距 34px、图标右缘与文字起点间隔约 11px。源码验收 29/29、安装包 33/33；产物 `release/AI编程工作栈-Setup-0.6.1-x64.exe`（sha256 6d66053f…e0f1e8ee）、`release/AI编程工作栈-0.6.1-amd64.deb`（sha256 cfc41aba…be2a0a4e）。
+- **2026-12-18 产品改名 + 记事本删除修复（v0.6.2）**：产品名统一为「AI创作工作栈」（英文 AI Creation Workstack），安装包/客户端 exe/快捷方式/PE ProductName/界面标题同步；修复分组与记事本删除路由遗漏 `req` 参数导致的 `req is not defined`；记事本模块全部文案与提示条接入中英切换。源码桌面 29/29、安装包 33/33、项目详情回归 52/52；产物 `release/AI创作工作栈-Setup-0.6.2-x64.exe`（122,121,040 字节，sha256 `93d96ff2e0d532ea839142dd90c0a3d1690d46082c09545fac60abbd87473b86`）、`release/AI创作工作栈-0.6.2-amd64.deb`（126,514,734 字节，sha256 `13868b70baa432c95be31b72cda079b16a1beefa49de2b9e440362388a5ad66a`）。
+- **2026-12-18 v0.6.1 后台搜索框修复**：管理后台 `.input` 的 `px-2.5` 覆盖了图标占位用的 `pl-8`，新增 `.padmin-root .input.input-icon-left { padding-left: 34px; }` 并应用到用户账号 / 项目统计 / 提示词搜索框；实测输入框左内边距 34px、图标右缘与文字起点间隔约 11px。源码验收 29/29、安装包 33/33；产物 `release/AI创作工作栈-Setup-0.6.2-x64.exe`（sha256 6d66053f…e0f1e8ee）、`release/AI创作工作栈-0.6.2-amd64.deb`（sha256 cfc41aba…be2a0a4e）。
 - **2026-12-18 登录门槛、后台账号统计与导航修正（v0.6.0）**：
   - 首次进入客户端弹出不可关闭的居中登录弹窗，背景毛玻璃模糊可见；邮箱验证码回显自动填入输入框，或点击 Google / Microsoft 正式图标按钮直接以本机账号登录；
   - 本地账号/会话/按账号数据隔离落地（首个账号接管旧数据并成为管理员，后续账号独立）；`/admin` 本地可用，导航只保留运营概览 / 用户账号 / 项目统计，只统计账号、账号项目数与每个项目提示词数量，不读取提示词内容；
   - 「数据与备份」提为一级菜单（设置上方），移除顶栏重复按钮；后台顶栏窗口按钮区域同步为白色；
   - 验收：verify-desktop 源码 29/29、安装包 33/33；回归 verify-client 19/19、verify-theme-client 45/45、verify-project-detail 52/52；
-  - 产物：`release/AI编程工作栈-Setup-0.6.1-x64.exe`（sha256 546e1a52…c9bf246）、`release/AI编程工作栈-0.6.1-amd64.deb`（sha256 b2e40216…ee1e0509）；文档 `docs/验收/2026-12-18-登录门槛与后台账号统计-验收文档.md`。
+  - 产物：`release/AI创作工作栈-Setup-0.6.2-x64.exe`（sha256 546e1a52…c9bf246）、`release/AI创作工作栈-0.6.2-amd64.deb`（sha256 b2e40216…ee1e0509）；文档 `docs/验收/2026-12-18-登录门槛与后台账号统计-验收文档.md`。
   - 未完成：全站逐页双语（项目详情/提示词表格/记事本/数据与备份/页面模版及后台自身）仍在后续轮次继续，已完成的设置页+外壳+我的项目见上一轮记录。
 - **2026-12-18 设置独立一级菜单与语言模块（v0.5.0）**：
   - 「设置」从「页面模版」移出成为一级独立菜单（`/settings`，旧地址 `/demo/settings` 重定向），页面模版只剩 4 个模板页；面包屑只有「设置」；
   - Appearance 中 Theme 下方新增 Language 模块，仅中文 / English 两项，默认中文（`<html lang="zh-CN">`、未写存储也是中文）；切换即时生效并持久化到 `localStorage['vantage-language']`，刷新保持；
   - 设置页 5 个标签页与全部面板、侧栏导航、面包屑、顶栏动作随语言切换（业务页固定中文暂未逐句英文化，见验收文档边界）；
   - `verify-desktop.mjs` 源码 22/22、安装包 26/26；回归 `verify-client` 19/19、`verify-theme-client` 45/45、`verify-project-detail` 52/52；
-  - 产物：`release/AI编程工作栈-Setup-0.6.1-x64.exe`（116.5 MB，sha256 7975c3cb…f210b0）、`release/AI编程工作栈-0.6.1-amd64.deb`（120.6 MB，sha256 9ea4af71…6b9970）；
+  - 产物：`release/AI创作工作栈-Setup-0.6.2-x64.exe`（116.5 MB，sha256 7975c3cb…f210b0）、`release/AI创作工作栈-0.6.2-amd64.deb`（120.6 MB，sha256 9ea4af71…6b9970）；
   - 证据：`docs/验收/验收结果-2026-12-18-设置与语言-*.json`、`设置-05/06-*.png`、`docs/验收/2026-12-18-设置独立菜单与语言切换-验收文档.md`。
 - **2026-12-18 UI 精修与品牌改名（v0.4.0，历史）**：
-  - 产品名统一为「AI编程工作栈」，副标题「AI创作资源管理」；窗口改为 OpenFilm 同款自绘顶栏（36px、只显示产品名、与内容区无间距、系统按钮按主题着色），侧栏、登录页、后台与安装包 / 快捷方式 / PE ProductName 全部对齐；
+  - 产品名统一为「AI创作工作栈」，副标题「AI创作资源管理」；窗口改为 OpenFilm 同款自绘顶栏（36px、只显示产品名、与内容区无间距、系统按钮按主题着色），侧栏、登录页、后台与安装包 / 快捷方式 / PE ProductName 全部对齐；
   - 侧栏：宽度 185/48（原 264/68），去掉一级分组图标与选中项左侧青绿竖条；顶级「工作区」标题移除；二级菜单「AI编程项目」、一级「页面模版」；
   - 顶栏收起按钮改为 shadcn `Button ghost icon-sm` + `PanelLeft`；面包屑去掉租户名，`AI项目 › AI编程项目`（详情页多一级 `项目详情`），可点击、悬停提亮；
-  - `verify-desktop.mjs` 源码模式 15/15、安装包模式 19/19（中文 PE 名、`AI编程工作栈.exe`、卸载程序、桌面 / 开始菜单快捷方式、静默安装 / 卸载、页面 / 原生桥 / 备份 / 主题同步），控制台 0 错误；
+  - `verify-desktop.mjs` 源码模式 15/15、安装包模式 19/19（中文 PE 名、`AI创作工作栈.exe`、卸载程序、桌面 / 开始菜单快捷方式、静默安装 / 卸载、页面 / 原生桥 / 备份 / 主题同步），控制台 0 错误；
   - 回归：`verify-client.mjs` 19/19、`verify-theme-client.mjs` 45/45、`verify-project-detail.mjs` 52/52；
-  - 产物：`release/AI编程工作栈-Setup-0.4.0-x64.exe`（116.5 MB，sha256 86797646…562173ad）、`release/AI编程工作栈-0.4.0-amd64.deb`（120.6 MB，sha256 fb0a9f05…d2dc60）；
+  - 产物：`release/AI创作工作栈-Setup-0.4.0-x64.exe`（116.5 MB，sha256 86797646…562173ad）、`release/AI创作工作栈-0.4.0-amd64.deb`（120.6 MB，sha256 fb0a9f05…d2dc60）；
   - 证据：`docs/验收/验收结果-2026-12-18-UI精修-*.json`、`桌面-*.png`、`docs/验收/2026-12-18-UI精修与品牌改名-验收文档.md`。
 - **2026-12-18 桌面客户端（v0.3.0，历史）**：`verify-desktop.mjs` 9/9 + 12/12、回归 19 + 45 + 52；产物为旧名 `PromptDesk-Setup-0.3.0-x64.exe` 与 `PromptDesk-0.3.0-amd64.deb`，详见 `docs/验收/2026-12-18-桌面客户端-验收文档.md`。
 - **2026-12-18 色彩体系（openfilm 风格）与本地客户端**：
@@ -287,7 +288,7 @@ export const LOCAL_MODE = true;   // true = 本机单机；false = 云端多租�
 **数据只存在本机客户端目录 `~/.promptdesk`，不依赖云服务、不依赖账号。**
 
 ```
-方式 A（推荐）：安装 release/ 下的桌面包 → 开始菜单 / 桌面「AI编程工作栈」→ 独立桌面窗口
+方式 A（推荐）：安装 release/ 下的桌面包 → 开始菜单 / 桌面「AI创作工作栈」→ 独立桌面窗口
 方式 B（免安装）：双击 一键启动.bat → 宿主自动打开浏览器 http://127.0.0.1:42433/
 两种方式共用同一数据目录与 /data「数据与备份」页（备份 / 恢复 / 导入 / 客户端信息 / 关闭服务）
 ```

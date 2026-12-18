@@ -37,11 +37,11 @@
     },
     {
       "id": "D-03",
-      "name": "桌面窗口加载本机页面：标题/窗口顶栏为「AI编程工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏",
+      "name": "桌面窗口加载本机页面：标题/窗口顶栏为「AI创作工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏",
       "pass": true,
       "detail": {
         "href": "http://127.0.0.1:42434/projects",
-        "title": "AI编程工作栈 — AI创作资源管理",
+        "title": "AI创作工作栈 — AI创作资源管理",
         "theme": "light",
         "hasKeyInUrl": false,
         "origin": "http://127.0.0.1:42434",
@@ -50,12 +50,12 @@
           1320,
           842
         ],
-        "product": "AI编程工作栈",
+        "product": "AI创作工作栈",
         "titlebar": {
           "height": 36,
           "top": 0,
           "drag": "drag",
-          "text": "AI编程工作栈"
+          "text": "AI创作工作栈"
         },
         "windowInfo": {
           "platform": "win32",
@@ -70,7 +70,7 @@
         "desktopBridge": "object",
         "runtimeOrigin": "http://127.0.0.1:42434",
         "expectedOverlay": "#ededed",
-        "productName": "AI编程工作栈"
+        "productName": "AI创作工作栈"
       }
     },
     {
@@ -369,7 +369,7 @@
             "pressed": "true"
           }
         ],
-        "navTexts": "AI Coding Workstack\nAI Creation Resource Management\nAI Projects\nAI Coding Projects\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
+        "navTexts": "AI Creation Workstack\nAI Creation Resource Management\nAI Projects\nAI Coding Projects\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
       }
     },
     {

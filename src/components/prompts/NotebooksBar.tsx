@@ -40,6 +40,7 @@ import { useAuth } from '@/cloud/auth';
 import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/autosave';
 import { normalizeRich, toEditorHtml } from '@/lib/richtext';
 import { cn } from '@/lib/utils';
+import { usePhrase } from '@/lib/i18n';
 
 const RichTextEditor = lazy(() =>
   import('@/components/editor/RichTextEditor').then((m) => ({ default: m.RichTextEditor })),
@@ -62,7 +63,7 @@ export function NotebooksBar({
   /** 供外层容器（如全局记事本弹窗）判断是否需要阻止"点击外部关闭" */
   onEditorOpenChange?: (open: boolean) => void;
 }) {
-  /** null = 全局记事本（不属于任何项目） */
+  const tr = usePhrase();  /** null = 全局记事本（不属于任何项目） */
   const isGlobal = projectId === null;
   const { session } = useAuth();
   const uid = session?.user.id ?? null;
@@ -101,15 +102,15 @@ export function NotebooksBar({
     if (creating) return;
     setCreating(true);
     try {
-      const defaultName = `记事本 ${notebooks.length + 1}`;
+      const defaultName = tr('记事本 {n}', { n: notebooks.length + 1 });
       const created = await (isGlobal
         ? createGlobalNotebook(defaultName)
         : createNotebook(projectId as number, defaultName));
       cache([...notebooks, created]);
       setOpenId(created.id);
-      toast.success('已创建记事本');
+      toast.success(tr('已创建记事本'));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : '创建记事本失败');
+      toast.error(cause instanceof Error ? cause.message : tr('创建记事本失败'));
     } finally {
       setCreating(false);
     }
@@ -124,7 +125,7 @@ export function NotebooksBar({
       cache(notebooks.map((n) => (n.id === updated.id ? updated : n)));
       setRenaming(null);
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : '重命名失败');
+      toast.error(cause instanceof Error ? cause.message : tr('重命名失败'));
     }
   };
 
@@ -137,9 +138,9 @@ export function NotebooksBar({
       if (openId === deleteTarget.id) setOpenId(null);
       setDeleteTarget(null);
       setDeleteStep(0);
-      toast.success('记事本已删除');
+      toast.success(tr('记事本已删除'));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : '删除失败');
+      toast.error(cause instanceof Error ? cause.message : tr('删除失败'));
     } finally {
       setDeleting(false);
     }
@@ -164,7 +165,7 @@ export function NotebooksBar({
       else await arrangeNotebooks(projectId as number, renumbered.map((n) => n.id));
     } catch (cause) {
       cache(before);
-      toast.error(cause instanceof Error ? cause.message : '调整顺序失败');
+      toast.error(cause instanceof Error ? cause.message : tr('调整顺序失败'));
     }
   };
 
@@ -180,7 +181,7 @@ export function NotebooksBar({
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-ink-2">
           <NotebookPen size={13} className="text-ink-3" />
-          {isGlobal ? '全局记事本' : '项目记事本'}
+          {isGlobal ? tr('全局记事本') : tr('项目记事本')}
           {listQuery.isPending ? (
             <Loader2 size={12} className="animate-spin text-ink-3" />
           ) : notebooks.length > 0 ? (
@@ -194,29 +195,29 @@ export function NotebooksBar({
           className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 disabled:opacity-60"
         >
           {creating ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
-          {isGlobal ? '新建全局记事本' : '新建项目记事本'}
+          {isGlobal ? tr('新建全局记事本') : tr('新建项目记事本')}
         </button>
       </div>
 
       <div className="border-t border-line-soft px-3 py-2">
         {listQuery.isPending ? (
-          <div className="py-1 text-[12px] text-ink-3">正在加载记事本…</div>
+          <div className="py-1 text-[12px] text-ink-3">{tr('正在加载记事本…')}</div>
         ) : listQuery.error ? (
           <div className="rounded-md bg-danger-soft px-2.5 py-2 text-[11.5px] leading-5 text-ink-2">
             <span className="inline-flex items-center gap-1.5 font-medium text-danger">
               <TriangleAlert size={13} />
-              记事本加载失败
+              {tr('记事本加载失败')}
             </span>
             <p className="mt-1 text-ink-3">
-              {listQuery.error instanceof Error ? listQuery.error.message : '未知错误'}
-              —— 本地数据服务可能没有运行，请重新运行 一键启动.bat。
+              {listQuery.error instanceof Error ? listQuery.error.message : tr('未知错误')}
+              {tr('—— 本地数据服务可能没有运行，请重新运行 一键启动.bat。')}
             </p>
           </div>
         ) : notebooks.length === 0 ? (
           <div className="py-1 text-[12px] text-ink-3">
             {isGlobal
-              ? '还没有全局记事本。点右上角「新建全局记事本」创建，写在里面的内容不属于任何项目。'
-              : '还没有项目记事本。点右上角「新建项目记事本」创建第一个，用于记录该项目的账号、地址、部署信息等。'}
+              ? tr('还没有全局记事本。点右上角「新建全局记事本」创建，写在里面的内容不属于任何项目。')
+              : tr('还没有项目记事本。点右上角「新建项目记事本」创建第一个，用于记录该项目的账号、地址、部署信息等。')}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -263,12 +264,12 @@ export function NotebooksBar({
                     title={notebook.name}
                   >
                     {notebook.name}
-                    {notebook.content ? '' : <span className="ml-1 text-ink-3">（空）</span>}
+                    {notebook.content ? '' : <span className="ml-1 text-ink-3">{tr('（空）')}</span>}
                   </button>
                   <div className="relative">
                     <button
                       type="button"
-                      aria-label={`记事本菜单：${notebook.name}`}
+                      aria-label={tr('记事本菜单：{name}', { name: notebook.name })}
                       aria-expanded={menuId === notebook.id}
                       onClick={() => setMenuId(menuId === notebook.id ? null : notebook.id)}
                       className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
@@ -292,7 +293,7 @@ export function NotebooksBar({
                               setRenameValue(notebook.name);
                             }}
                           >
-                            重命名
+                            {tr('重命名')}
                           </button>
                           {isGlobal ? null : (
                             <button
@@ -309,14 +310,14 @@ export function NotebooksBar({
                                       queryKey: ['notebooks', uid, 'global'],
                                     });
                                     if (openId === notebook.id) setOpenId(null);
-                                    toast.success(`「${notebook.name}」已转为全局记事本`);
+                                    toast.success(tr('「{name}」已转为全局记事本', { name: notebook.name }));
                                   } catch (cause) {
-                                    toast.error(cause instanceof Error ? cause.message : '转换失败');
+                                    toast.error(cause instanceof Error ? cause.message : tr('转换失败'));
                                   }
                                 })();
                               }}
                             >
-                              转为全局记事本
+                              {tr('转为全局记事本')}
                             </button>
                           )}
                           <button
@@ -329,7 +330,7 @@ export function NotebooksBar({
                               setDeleteStep(1);
                             }}
                           >
-                            删除
+                            {tr('删除')}
                           </button>
                         </div>
                       </>
@@ -351,14 +352,14 @@ export function NotebooksBar({
           <form
             role="dialog"
             aria-modal="true"
-            aria-label="重命名记事本"
+            aria-label={tr('重命名记事本')}
             className="w-full max-w-[360px] rounded-xl border border-line bg-surface p-4 shadow-pop"
             onSubmit={(event) => {
               event.preventDefault();
               void submitRename();
             }}
           >
-            <div className="text-[13.5px] font-medium text-ink-1">重命名记事本</div>
+            <div className="text-[13.5px] font-medium text-ink-1">{tr('重命名记事本')}</div>
             <input
               autoFocus
               value={renameValue}
@@ -371,14 +372,14 @@ export function NotebooksBar({
                 onClick={() => setRenaming(null)}
                 className="h-8 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
               >
-                取消
+                {tr('取消')}
               </button>
               <button
                 type="submit"
                 disabled={!renameValue.trim()}
                 className="h-8 rounded-md bg-primary px-3 text-[12.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
-                保存
+                {tr('保存')}
               </button>
             </div>
           </form>
@@ -391,7 +392,7 @@ export function NotebooksBar({
           <div
             role="alertdialog"
             aria-modal="true"
-            aria-label={`删除记事本：第 ${deleteStep} 次确认`}
+            aria-label={tr('删除记事本：第 {step} 次确认', { step: deleteStep })}
             className="w-full max-w-[400px] rounded-xl border border-line bg-surface p-4 shadow-pop"
           >
             <div className="flex items-center gap-2 text-[13.5px] font-medium text-ink-1">
@@ -399,14 +400,14 @@ export function NotebooksBar({
                 size={15}
                 className={deleteStep === 3 ? 'text-danger' : 'text-warning'}
               />
-              {deleteStep === 1 && `删除记事本「${deleteTarget.name}」？`}
-              {deleteStep === 2 && '再次确认：删除后无法恢复'}
-              {deleteStep === 3 && '最后确认：永久删除'}
+              {deleteStep === 1 && tr('删除记事本「{name}」？', { name: deleteTarget.name })}
+              {deleteStep === 2 && tr('再次确认：删除后无法恢复')}
+              {deleteStep === 3 && tr('最后确认：永久删除')}
             </div>
             <p className="mt-1.5 text-[12.5px] leading-5 text-ink-2">
-              {deleteStep === 1 && '记事本里的全部内容会一并删除。'}
-              {deleteStep === 2 && '该记事本的内容不会被移动到其他记事本，删除后无法找回。'}
-              {deleteStep === 3 && `即将永久删除「${deleteTarget.name}」。此操作立即生效。`}
+              {deleteStep === 1 && tr('记事本里的全部内容会一并删除。')}
+              {deleteStep === 2 && tr('该记事本的内容不会被移动到其他记事本，删除后无法找回。')}
+              {deleteStep === 3 && tr('即将永久删除「{name}」。此操作立即生效。', { name: deleteTarget.name })}
             </p>
             <div className="mt-2 flex gap-1">
               {[1, 2, 3].map((step) => (
@@ -428,7 +429,7 @@ export function NotebooksBar({
                 }}
                 className="h-8 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink-1 transition-colors hover:bg-hover"
               >
-                取消
+                {tr('取消')}
               </button>
               <button
                 type="button"
@@ -448,7 +449,7 @@ export function NotebooksBar({
                 )}
               >
                 {deleting ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-                {deleteStep === 1 ? '继续' : deleteStep === 2 ? '继续删除' : '永久删除'}
+                {deleteStep === 1 ? tr('继续') : deleteStep === 2 ? tr('继续删除') : tr('永久删除')}
               </button>
             </div>
           </div>
@@ -521,6 +522,7 @@ interface NotebookEditorProps {
 
 /** 单个记事本的编辑弹窗：自动保存节拍与单元格弹窗一致（防抖 900ms / 心跳 10s / 关闭 flush）。 */
 function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: NotebookEditorProps) {
+  const tr = usePhrase();
   /** 最新 props 走 ref：关闭流程 / 定时器 / 指针事件里读到的始终是当前值 */
   const notebookRef = useRef(notebook);
   notebookRef.current = notebook;
@@ -596,7 +598,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
         titleDraftRef.current = next;
         setTitleDraft(next);
         setEditingTitle(true);
-        toast.error(cause instanceof Error ? cause.message : '标题保存失败');
+        toast.error(cause instanceof Error ? cause.message : tr('标题保存失败'));
         return false;
       } finally {
         setRenaming(false);
@@ -714,7 +716,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
         await onResizedRef.current({ panel_width: next.width, panel_height: next.height });
       } catch (cause) {
         if (resizeSeqRef.current === seq) setSize(previous);
-        toast.error(cause instanceof Error ? cause.message : '弹窗尺寸保存失败');
+        toast.error(cause instanceof Error ? cause.message : tr('弹窗尺寸保存失败'));
       }
     })();
   };
@@ -765,7 +767,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
     } catch (cause) {
       dirtyRef.current = true;
       setSaveState('error');
-      setError(cause instanceof Error ? cause.message : '自动保存失败');
+      setError(cause instanceof Error ? cause.message : tr('自动保存失败'));
       return false;
     } finally {
       inflightRef.current = null;
@@ -847,16 +849,16 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
 
   const status =
     busy
-      ? '图片处理中…'
+      ? tr('图片处理中…')
       : saveState === 'saving'
-        ? '保存中…'
+        ? tr('保存中…')
         : saveState === 'dirty'
-          ? '未保存'
+          ? tr('未保存')
           : saveState === 'error'
-            ? '保存失败'
+            ? tr('保存失败')
             : saveState === 'saved' && savedAt
-              ? `已保存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false })}`
-              : '自动保存';
+              ? tr('已保存 {time}', { time: new Date(savedAt).toLocaleTimeString('zh-CN', { hour12: false }) })
+              : tr('自动保存');
 
   const panel = (
     <>
@@ -882,17 +884,17 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
                   cancelEditTitle();
                 }
               }}
-              aria-label="记事本标题"
+              aria-label={tr('记事本标题')}
               className="w-[min(320px,50vw)] rounded-sm border border-brand bg-surface-2 px-1 py-0 text-[13.5px] font-medium text-ink-1 outline-none"
             />
           ) : (
             <button
               type="button"
               onClick={beginEditTitle}
-              title="点击修改标题"
+              title={tr('点击修改标题')}
               className="-mx-1 max-w-[320px] cursor-text truncate rounded-sm px-1 text-left text-[13.5px] font-medium text-ink-1 transition-colors hover:bg-hover"
             >
-              {renaming ? '保存中…' : notebook.name}
+              {renaming ? tr('保存中…') : notebook.name}
             </button>
           )}
           <span
@@ -908,8 +910,8 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            aria-label={expanded ? '还原' : '最大化'}
-            title={expanded ? '还原' : '最大化'}
+            aria-label={expanded ? tr('还原') : tr('最大化')}
+            title={expanded ? tr('还原') : tr('最大化')}
             className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
@@ -917,7 +919,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
           <button
             type="button"
             onClick={() => void close()}
-            aria-label="关闭"
+            aria-label={tr('关闭')}
             className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
           >
             <X size={15} />
@@ -934,7 +936,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
           <RichTextEditor
             ref={editorRef}
             initialHtml={toEditorHtml(draft)}
-            placeholder="记录账号、地址、部署信息等重要内容，自动保存"
+            placeholder={tr('记录账号、地址、部署信息等重要内容，自动保存')}
             minHeight={260}
             fill
             onChange={(html) => {
@@ -961,7 +963,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`编辑${notebook.name}`}
+          aria-label={tr('编辑{name}', { name: notebook.name })}
           className="fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
           style={{ inset: EXPANDED_MARGIN }}
         >
@@ -997,7 +999,7 @@ function NotebookEditor({ notebook, onClose, onSaved, onRenamed, onResized }: No
       ref={panelRef}
       role="dialog"
       aria-modal="false"
-      aria-label={`编辑${notebook.name}`}
+      aria-label={tr('编辑{name}', { name: notebook.name })}
       className="fixed z-[85] flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
       style={panelStyle}
       onPointerMove={moveResize}

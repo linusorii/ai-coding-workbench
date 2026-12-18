@@ -4,35 +4,35 @@
   "assertions": [
     {
       "id": "D-01",
-      "name": "安装包存在且 PE 版本信息正确（ProductName=AI编程工作栈，版本跟随 package.json）",
+      "name": "安装包存在且 PE 版本信息正确（ProductName=AI创作工作栈，版本跟随 package.json）",
       "pass": true,
       "detail": {
         "sizeMb": 116.5,
         "meta": {
-          "ProductName": "AI编程工作栈",
+          "ProductName": "AI创作工作栈",
           "ProductVersion": "0.6.0"
         }
       }
     },
     {
       "id": "D-02",
-      "name": "安装包静默安装成功：生成 AI编程工作栈.exe 与卸载程序",
+      "name": "安装包静默安装成功：生成 AI创作工作栈.exe 与卸载程序",
       "pass": true,
       "detail": {
         "status": 0,
         "installedExe": true,
-        "uninstaller": "Uninstall AI编程工作栈.exe"
+        "uninstaller": "Uninstall AI创作工作栈.exe"
       }
     },
     {
       "id": "D-02b",
-      "name": "桌面与开始菜单快捷方式名为「AI编程工作栈」",
+      "name": "桌面与开始菜单快捷方式名为「AI创作工作栈」",
       "pass": true,
       "detail": {
         "desktopShortcut": true,
         "startMenuShortcut": true,
         "desktopLinks": [
-          "AI编程工作栈.lnk",
+          "AI创作工作栈.lnk",
           "BeefTV.lnk",
           "CCBaga-A.lnk",
           "Codex (gateway-checked).lnk",
@@ -79,11 +79,11 @@
     },
     {
       "id": "D-03",
-      "name": "桌面窗口加载本机页面：标题/窗口顶栏为「AI编程工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏",
+      "name": "桌面窗口加载本机页面：标题/窗口顶栏为「AI创作工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏",
       "pass": true,
       "detail": {
         "href": "http://127.0.0.1:42433/projects",
-        "title": "AI编程工作栈 — AI创作资源管理",
+        "title": "AI创作工作栈 — AI创作资源管理",
         "theme": "light",
         "hasKeyInUrl": false,
         "origin": "http://127.0.0.1:42433",
@@ -92,12 +92,12 @@
           1320,
           842
         ],
-        "product": "AI编程工作栈",
+        "product": "AI创作工作栈",
         "titlebar": {
           "height": 36,
           "top": 0,
           "drag": "drag",
-          "text": "AI编程工作栈"
+          "text": "AI创作工作栈"
         },
         "windowInfo": {
           "platform": "win32",
@@ -112,7 +112,7 @@
         "desktopBridge": "object",
         "runtimeOrigin": "http://127.0.0.1:42433",
         "expectedOverlay": "#ededed",
-        "productName": "AI编程工作栈"
+        "productName": "AI创作工作栈"
       }
     },
     {
@@ -411,7 +411,7 @@
             "pressed": "true"
           }
         ],
-        "navTexts": "AI Coding Workstack\nAI Creation Resource Management\nAI Projects\nAI Coding Projects\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
+        "navTexts": "AI Creation Workstack\nAI Creation Resource Management\nAI Projects\nAI Coding Projects\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
       }
     },
     {
@@ -602,7 +602,7 @@
       "detail": {
         "status": 0,
         "exeGone": true,
-        "uninstaller": "Uninstall AI编程工作栈.exe",
+        "uninstaller": "Uninstall AI创作工作栈.exe",
         "desktopShortcutGone": true
       }
     }

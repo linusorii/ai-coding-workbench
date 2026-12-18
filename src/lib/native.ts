@@ -52,7 +52,7 @@ declare global {
 
 export function getClientBridge(): NativeBridge {
   const bridge = typeof window !== 'undefined' ? window.promptdeskNative : undefined;
-  if (!bridge) throw new Error('客户端桥接未加载：请通过 一键启动.bat 或桌面客户端打开 AI编程工作栈');
+  if (!bridge) throw new Error('客户端桥接未加载：请通过 一键启动.bat 或桌面客户端打开 AI创作工作栈');
   return bridge;
 }
 

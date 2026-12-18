@@ -4,10 +4,10 @@
  * 用法：
  *   node docs/tools/verify-desktop.mjs
  *     用本仓库桌面壳（desktop/main.mjs + 本地 Electron）在隔离 PD_HOME 中启动验证
- *   node docs/tools/verify-desktop.mjs --installer=release/AI编程工作栈-Setup-0.4.0-x64.exe
- *     静默安装该安装包到临时目录 → 启动已安装的「AI编程工作栈.exe」验证 → 静默卸载并检查安装目录清理
- *   node docs/tools/verify-desktop.mjs --exe=<AI编程工作栈.exe 路径>
- *     直接验证指定的可执行文件（如 win-unpacked 里的 AI编程工作栈.exe）
+ *   node docs/tools/verify-desktop.mjs --installer=release/AI创作工作栈-Setup-0.4.0-x64.exe
+ *     静默安装该安装包到临时目录 → 启动已安装的「AI创作工作栈.exe」验证 → 静默卸载并检查安装目录清理
+ *   node docs/tools/verify-desktop.mjs --exe=<AI创作工作栈.exe 路径>
+ *     直接验证指定的可执行文件（如 win-unpacked 里的 AI创作工作栈.exe）
  *
  * 结果：docs/验收/验收结果-2026-12-18-桌面客户端.json（可用 --out= 指定）
  * 截图：docs/验收/桌面-01-我的项目.png、桌面-02-数据与备份.png（可用 --prefix= 指定）
@@ -274,7 +274,7 @@ async function main() {
     desktopBridge: typeof window.promptdeskDesktop,
   })`);
   const expectedOverlay = page.theme === 'dark' ? '#141414' : '#ededed';
-  assert('D-03', '桌面窗口加载本机页面：标题/窗口顶栏为「AI编程工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏',
+  assert('D-03', '桌面窗口加载本机页面：标题/窗口顶栏为「AI创作工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏',
     page.title.includes(PRODUCT.name) &&
       !page.hasKeyInUrl &&
       page.origin === runtime.origin &&
