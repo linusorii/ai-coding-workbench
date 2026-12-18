@@ -3,6 +3,9 @@
 export type TenantStatus = 'active' | 'disabled';
 export type AccountType = 'tenant' | 'platform';
 
+/** 提示词状态：稳定英文枚举码，中文展示见 src/lib/promptStatus.ts */
+export type PromptStatus = 'pending' | 'ready' | 'in_progress' | 'done' | 'paused' | 'invalid';
+
 export interface Profile {
   id: number;
   owner_id: string;
@@ -39,6 +42,10 @@ export interface ProjectNotebook {
   project_id: number;
   name: string;
   content: string | null;
+  /** 记事本编辑弹窗记忆宽度（px）；null = 未调整过，使用默认宽度 */
+  panel_width: number | null;
+  /** 记事本编辑弹窗记忆高度（px）；null = 未调整过，随内容自适应 */
+  panel_height: number | null;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -59,6 +66,8 @@ export interface Prompt {
   owner_id: string;
   project_id: number;
   code: string;
+  /** 处理状态：创建默认 pending（待处理） */
+  status: PromptStatus;
   module: string | null;
   content: string;
   /** 从原始提示词提炼出的通用版本（可复制后修改，不覆盖 content） */

@@ -175,6 +175,14 @@ export async function updateNotebookContent(id: number, content: string | null):
   return api<ProjectNotebook>(`/notebooks/${id}`, { method: 'PATCH', body: JSON.stringify({ content }) });
 }
 
+/** 记忆某个记事本弹窗的尺寸（宽度 / 高度，null 表示恢复默认） */
+export async function updateNotebookPanelSize(
+  id: number,
+  size: { panel_width: number | null; panel_height: number | null },
+): Promise<ProjectNotebook> {
+  return api<ProjectNotebook>(`/notebooks/${id}`, { method: 'PATCH', body: JSON.stringify(size) });
+}
+
 export async function deleteNotebook(id: number): Promise<void> {
   await api<void>(`/notebooks/${id}`, { method: 'DELETE' });
 }

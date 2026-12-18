@@ -55,6 +55,7 @@ export const reorderPrompts: typeof localImpl.reorderPrompts = impl.reorderPromp
 export const setTenantStatus: typeof localImpl.setTenantStatus = impl.setTenantStatus;
 export const updateMyProfile: typeof localImpl.updateMyProfile = impl.updateMyProfile;
 export const updateNotebookContent: typeof localImpl.updateNotebookContent = impl.updateNotebookContent;
+export const updateNotebookPanelSize: typeof localImpl.updateNotebookPanelSize = impl.updateNotebookPanelSize;
 export const updateProject: typeof localImpl.updateProject = impl.updateProject;
 export const updatePrompt: typeof localImpl.updatePrompt = impl.updatePrompt;
 
@@ -64,5 +65,6 @@ export type {
   AdminOverview,
   AdminProjectRow,
   AdminPromptRow,
+  NotebookPanelSize,
   PromptPatch,
 } from './data.types';

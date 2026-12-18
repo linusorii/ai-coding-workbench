@@ -24,10 +24,16 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Prompt } from '@/cloud/types';
+import type { Prompt, PromptStatus } from '@/cloud/types';
 import type { PromptPatch } from '@/cloud/data';
 import { downloadAttachment } from '@/cloud/attachments';
 import { formatDateTime } from '@/lib/datetime';
+import {
+  PROMPT_STATUS_OPTIONS,
+  normalizePromptStatus,
+  promptStatusOption,
+  promptStatusLabel,
+} from '@/lib/promptStatus';
 import {
   countRichImages,
   isRichEmpty,
@@ -59,7 +65,7 @@ import { cn } from '@/lib/utils';
  * 这样多行内容不会把整行卡片撑高，也不会把下方几行挤走。
  */
 
-type FieldKey = 'code' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model';
+type FieldKey = 'code' | 'status' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model';
 
 interface ColumnDef {
   key: FieldKey;
@@ -67,11 +73,14 @@ interface ColumnDef {
   placeholder: string;
   rich?: boolean;
   mono?: boolean;
+  /** 枚举字段：单元格显示胶囊标签，弹窗内是选项列表（点击即保存） */
+  select?: boolean;
   align?: 'left' | 'center';
 }
 
 const COLUMNS: ColumnDef[] = [
   { key: 'code', label: '编号', placeholder: '留空自动生成', mono: true },
+  { key: 'status', label: '状态', placeholder: '待处理', select: true },
   { key: 'module', label: '模块', placeholder: '如 需求澄清' },
   { key: 'content', label: '提示词内容', placeholder: '粘贴或输入提示词，支持加粗、列表、代码', rich: true },
   {
@@ -89,11 +98,20 @@ const COLUMN_MAP = Object.fromEntries(COLUMNS.map((column) => [column.key, colum
   ColumnDef
 >;
 
-/** # 与编号列必须固定宽度：fit-content 会按各容器自己的内容计算，表头与数据行会错位 */
+/**
+ * 列宽模板：
+ *   · 编号右侧新增「状态」列（固定 88px）；
+ *   · 模块列翻倍（112 → 224），便于阅读多行模块名；
+ *   · 提炼总结缩到约原来的 1/3（与提示词内容按 1:4 分配剩余宽度），让出的宽度归提示词内容列。
+ * # 与编号列必须固定宽度：fit-content 会按各容器自己的内容计算，表头与数据行会错位。
+ */
 const GRID =
-  '40px 84px 112px minmax(200px, 1.35fr) minmax(160px, 1fr) 100px 112px 136px';
-const MIN_WIDTH = 1000;
+  '40px 84px 88px 224px minmax(200px, 4fr) minmax(64px, 1fr) 100px 112px 136px';
+const MIN_WIDTH = 1080;
 const CELL_PAD_Y = 10;
+/** 单元格编辑弹窗的基准宽度；模块弹窗取其三分之一（紧凑单字段） */
+const PANEL_WIDTH = 880;
+const COMPACT_PANEL_WIDTH = Math.round(PANEL_WIDTH / 3);
 
 interface EditingState {
   prompt: Prompt;
@@ -146,8 +164,10 @@ function CellValue({
       )}
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
     >
-      {isBlank(text) && images === 0 ? (
-        <span className="text-[12px] text-ink-3">{column.placeholder}</span>
+      {column.select ? (
+        <StatusBadge value={value} />
+      ) : isBlank(text) && images === 0 ? (
+        <span className="min-w-0 truncate text-[12px] text-ink-3">{column.placeholder}</span>
       ) : (
         <span
           className={cn(
@@ -170,6 +190,23 @@ function CellValue({
         <Pencil size={11} className="text-ink-3" />
       </span>
     </div>
+  );
+}
+
+/** 状态胶囊：圆点 + 中文名，颜色取自既有语义 token */
+function StatusBadge({ value }: { value: string }) {
+  const option = promptStatusOption(value);
+  return (
+    <span
+      data-status-badge={option.value}
+      className={cn(
+        'inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11.5px] font-medium leading-none',
+        option.badgeClassName,
+      )}
+    >
+      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', option.dotClassName)} />
+      {option.label}
+    </span>
   );
 }
 
@@ -354,6 +391,8 @@ function CellEditor({
   onSave: (id: number, patch: PromptPatch) => Promise<void>;
 }) {
   const [draft, setDraft] = useState('');
+  /** 同步保存最新草稿：点击选项后立即关闭时，保存读到的不能是上一帧的 state */
+  const draftRef = useRef('');
   const [seed, setSeed] = useState(0);
   const [error, setError] = useState('');
   /** 图片压缩中：此时不落库，等插入完成后再保存 */
@@ -378,7 +417,9 @@ function CellEditor({
 
   useEffect(() => {
     if (!editing) return;
-    setDraft((editing.prompt[editing.field] as string | null) ?? '');
+    const initial = (editing.prompt[editing.field] as string | null) ?? '';
+    draftRef.current = initial;
+    setDraft(initial);
     setError('');
     setBusy(false);
     setSaveState('idle');
@@ -445,7 +486,7 @@ function CellEditor({
   const buildPatch = (): PromptPatch | null => {
     if (!editing) return null;
     const column = COLUMN_MAP[editing.field];
-    const source = column.rich ? (editorRef.current?.getHTML() ?? draft) : draft;
+    const source = column.rich ? (editorRef.current?.getHTML() ?? draftRef.current) : draftRef.current;
     const trimmed = source.trim();
 
     if (column.rich) {
@@ -455,6 +496,7 @@ function CellEditor({
         ? { content: normalized ?? '' }
         : { refined_summary: normalized };
     }
+    if (editing.field === 'status') return { status: normalizePromptStatus(trimmed) };
     if (editing.field === 'code') return { code: trimmed || editing.prompt.code };
     return { [editing.field]: trimmed || null } as PromptPatch;
   };
@@ -556,6 +598,17 @@ function CellEditor({
   const saveStateRef = useRef(saveState);
   saveStateRef.current = saveState;
 
+  /** 状态是枚举：点选即保存并关闭，失败留在弹窗显示原因 */
+  const chooseStatus = (value: PromptStatus): void => {
+    if (!editing) return;
+    draftRef.current = value;
+    setDraft(value);
+    dirtyRef.current = true;
+    seqRef.current += 1;
+    setSaveState('dirty');
+    void closeRef.current();
+  };
+
   /** 最大化时没有 Radix 的 Esc 处理，自己补一个 */
   useEffect(() => {
     if (!editing || !expanded) return;
@@ -571,6 +624,8 @@ function CellEditor({
   if (!editing) return null;
 
   const column = COLUMN_MAP[editing.field];
+  /** 紧凑弹窗（基准宽度的三分之一）：模块（两行输入框）与状态（选项列表） */
+  const compact = editing.field === 'module' || Boolean(column.select);
   /** 弹窗里除编辑区以外的固定高度：标题行 + 内边距 + 工具栏 */
   const chrome = column.rich ? 44 + 24 + 36 : 44 + 24;
   const avail = expanded ? Math.max(0, window.innerHeight - EXPANDED_MARGIN * 2) : room?.avail;
@@ -616,6 +671,7 @@ function CellEditor({
             <button
               type="button"
               onClick={() => {
+                draftRef.current = editing.prompt.content;
                 setDraft(editing.prompt.content);
                 setSeed((value) => value + 1);
                 scheduleSave();
@@ -646,7 +702,31 @@ function CellEditor({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
-        {column.rich ? (
+        {column.select ? (
+          <div role="listbox" aria-label="选择状态" className="flex flex-col gap-0.5">
+            {PROMPT_STATUS_OPTIONS.map((option) => {
+              const active = normalizePromptStatus(draft) === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  data-status-option={option.value}
+                  onClick={() => chooseStatus(option.value)}
+                  className={cn(
+                    'flex h-8 items-center gap-2 rounded-md px-2.5 text-left text-[12.5px] transition-colors',
+                    active ? 'bg-brand-soft font-medium text-brand' : 'text-ink-1 hover:bg-surface-2',
+                  )}
+                >
+                  <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', option.dotClassName)} />
+                  <span className="flex-1">{option.label}</span>
+                  {active ? <Check size={13} className="shrink-0" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : column.rich ? (
           <Suspense
             fallback={
               <div
@@ -664,6 +744,7 @@ function CellEditor({
               minHeight={editorMin}
               maxHeight={editorMax}
               onChange={(html) => {
+                draftRef.current = html;
                 setDraft(html);
                 scheduleSave();
               }}
@@ -671,11 +752,25 @@ function CellEditor({
               onSubmit={() => void close()}
             />
           </Suspense>
+        ) : compact ? (
+          <textarea
+            autoFocus
+            rows={2}
+            value={draft}
+            onChange={(event) => {
+              draftRef.current = event.target.value;
+              setDraft(event.target.value);
+              scheduleSave();
+            }}
+            placeholder={column.placeholder}
+            className="w-full resize-none rounded-md border border-line bg-surface px-3 py-2 text-[13px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+          />
         ) : (
           <Input
             autoFocus
             value={draft}
             onChange={(event) => {
+              draftRef.current = event.target.value;
               setDraft(event.target.value);
               scheduleSave();
             }}
@@ -729,7 +824,10 @@ function CellEditor({
         align="start"
         sideOffset={8}
         collisionPadding={12}
-        className="flex max-h-[calc(100dvh-24px)] w-[min(880px,calc(100vw-24px))] flex-col overflow-hidden p-0"
+        className="flex max-h-[calc(100dvh-24px)] flex-col overflow-hidden p-0"
+        style={{
+          width: `min(${compact ? COMPACT_PANEL_WIDTH : PANEL_WIDTH}px, calc(100vw - 24px))`,
+        }}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => {
           if (saveState === 'saving') event.preventDefault();
@@ -780,12 +878,12 @@ export function PromptTable({
   const [dropAt, setDropAt] = useState<number | null>(null);
   const canReorder = Boolean(onReorder) && !reorderDisabled;
 
-  /** 新增一行后自动打开「模块」的编辑弹窗（锚点取刚渲染出来的单元格） */
+  /** 新增一行后自动打开「提示词内容」的编辑弹窗（锚点取刚渲染出来的单元格） */
   useEffect(() => {
     if (!focusId) return;
     const prompt = rows.find((row) => row.id === focusId);
-    const anchor = document.querySelector<HTMLElement>(`[data-cell="${focusId}-module"]`);
-    if (prompt && anchor) setEditing({ prompt, field: 'module', anchor });
+    const anchor = document.querySelector<HTMLElement>(`[data-cell="${focusId}-content"]`);
+    if (prompt && anchor) setEditing({ prompt, field: 'content', anchor });
     onFocusConsumed();
   }, [focusId, rows, onFocusConsumed]);
 
@@ -798,6 +896,7 @@ export function PromptTable({
         >
           <div className="px-2 text-center">#</div>
           <div className="px-2">编号</div>
+          <div className="px-2">状态</div>
           <div className="px-2">模块</div>
           <div className="px-2">提示词内容</div>
           <div className="px-2">提炼总结</div>
@@ -1043,7 +1142,8 @@ export function PromptDetailDialog({
             />
           </section>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-2">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:col-span-2">
+            <Meta label="状态" value={promptStatusLabel(prompt.status)} />
             <Meta label="使用工具" value={prompt.tool || '—'} />
             <Meta label="使用模型" value={prompt.model || '—'} />
             <Meta label="编号" value={prompt.code} mono />

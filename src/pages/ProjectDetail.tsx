@@ -13,6 +13,7 @@ import { useAuth } from '@/cloud/auth';
 import { useProject, usePrompts } from '@/cloud/hooks';
 import { createPrompt, deletePrompt, reorderPrompts, updatePrompt, type PromptPatch } from '@/cloud/data';
 import type { Prompt } from '@/cloud/types';
+import { promptStatusLabel } from '@/lib/promptStatus';
 import { PromptTable, PromptDetailDialog } from '@/components/prompts/PromptTable';
 import { NotebooksBar } from '@/components/prompts/NotebooksBar';
 import { PromptEditDialog } from '@/components/prompts/PromptEditDialog';
@@ -50,7 +51,7 @@ export default function ProjectDetail() {
     const key = keyword.trim().toLowerCase();
     if (!key) return rows;
     return rows.filter((row) =>
-      [row.code, row.module ?? '', row.content, row.tool ?? '', row.model ?? '']
+      [row.code, promptStatusLabel(row.status), row.module ?? '', row.content, row.tool ?? '', row.model ?? '']
         .join('\n')
         .toLowerCase()
         .includes(key),

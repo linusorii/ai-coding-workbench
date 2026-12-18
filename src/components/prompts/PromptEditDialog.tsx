@@ -2,7 +2,8 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { updatePrompt } from '@/cloud/data';
-import type { Prompt } from '@/cloud/types';
+import type { Prompt, PromptStatus } from '@/cloud/types';
+import { PROMPT_STATUS_OPTIONS, normalizePromptStatus } from '@/lib/promptStatus';
 import { normalizeRich, toEditorHtml } from '@/lib/richtext';
 import type { RichTextEditorHandle } from '@/components/editor/RichTextEditor';
 
@@ -27,6 +28,7 @@ export function PromptEditDialog({
 
   const save = async (draft: {
     code: string;
+    status: PromptStatus;
     module: string;
     content: string;
     refined_summary: string;
@@ -44,6 +46,7 @@ export function PromptEditDialog({
     try {
       const next = await updatePrompt(prompt.id, {
         code: draft.code.trim() || prompt.code,
+        status: draft.status,
         module: draft.module.trim() || null,
         content,
         refined_summary: normalizeRich(draft.refined_summary),
@@ -102,6 +105,7 @@ function PromptForm({
   saving: boolean;
   onSubmit: (draft: {
     code: string;
+    status: PromptStatus;
     module: string;
     content: string;
     refined_summary: string;
@@ -111,6 +115,7 @@ function PromptForm({
   onCancel: () => void;
 }) {
   const [code, setCode] = useState(prompt.code);
+  const [status, setStatus] = useState<PromptStatus>(normalizePromptStatus(prompt.status));
   const [moduleName, setModuleName] = useState(prompt.module ?? '');
   const [content, setContent] = useState(prompt.content);
   const [refined, setRefined] = useState(prompt.refined_summary ?? '');
@@ -124,6 +129,7 @@ function PromptForm({
 
   const collect = () => ({
     code,
+    status,
     module: moduleName,
     content: contentRef.current?.getHTML() ?? content,
     refined_summary: refinedRef.current?.getHTML() ?? refined,
@@ -196,7 +202,21 @@ function PromptForm({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">状态</span>
+          <select
+            value={status}
+            onChange={(event) => setStatus(normalizePromptStatus(event.target.value))}
+            className="h-9 w-full rounded-md border border-line bg-surface px-3 text-[13px] text-ink-1 outline-none transition-colors focus:border-brand"
+          >
+            {PROMPT_STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="block">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">使用工具</span>
           <Input

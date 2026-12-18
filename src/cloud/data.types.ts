@@ -29,8 +29,14 @@ export class CloudDataError extends Error {
 }
 
 export type PromptPatch = Partial<
-  Pick<Prompt, 'code' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model' | 'sort_order'>
+  Pick<Prompt, 'code' | 'status' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model' | 'sort_order'>
 >;
+
+/** 记事本弹窗记忆尺寸：null 表示该项使用默认（宽度 880 / 高度自适应） */
+export interface NotebookPanelSize {
+  panel_width: number | null;
+  panel_height: number | null;
+}
 
 export interface AccountSnapshot {
   profile: Profile | null;

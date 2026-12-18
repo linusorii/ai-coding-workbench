@@ -279,6 +279,22 @@ export async function updateNotebookContent(id: number, content: string | null):
   return rows[0];
 }
 
+/** 记忆某个记事本弹窗的尺寸（宽度 / 高度，null 表示恢复默认） */
+export async function updateNotebookPanelSize(
+  id: number,
+  size: { panel_width: number | null; panel_height: number | null },
+): Promise<ProjectNotebook> {
+  const { data, error } = await cloud.database
+    .from('project_notebooks')
+    .update({ panel_width: size.panel_width, panel_height: size.panel_height })
+    .eq('id', id)
+    .select();
+  if (error) throw friendly(error);
+  const rows = (data as ProjectNotebook[] | null) ?? [];
+  if (rows.length === 0) throw new CloudDataError('记事本不存在或无权修改');
+  return rows[0];
+}
+
 /** 删除记事本：行级联属于表本身，无需额外清理 */
 export async function deleteNotebook(id: number): Promise<void> {
   const { data, error } = await cloud.database.from('project_notebooks').delete().eq('id', id).select();
@@ -374,7 +390,7 @@ export async function listProjectPromptsAsAdmin(projectId: number): Promise<Prom
 export async function createPrompt(projectId: number, sortOrder: number): Promise<Prompt> {
   const { data, error } = await cloud.database
     .from('prompts')
-    .insert({ project_id: projectId, content: '', sort_order: sortOrder })
+    .insert({ project_id: projectId, content: '', status: 'pending', sort_order: sortOrder })
     .select()
     .single();
   if (error) throw friendly(error);

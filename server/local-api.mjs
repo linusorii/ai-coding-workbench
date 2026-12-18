@@ -47,6 +47,38 @@ const EMPTY_DB = {
 let db = null;
 let writeChain = Promise.resolve();
 
+/** 记事本弹窗记忆尺寸的合法范围（与前端拖动时的最小/最大约束一致） */
+const PANEL_SIZE_LIMITS = {
+  panel_width: { min: 420, max: 2400, label: '宽度' },
+  panel_height: { min: 240, max: 2000, label: '高度' },
+};
+
+/** 旧数据没有尺寸字段时补 null，保证接口返回形状一致 */
+function normalizeNotebooks(list) {
+  for (const notebook of list) {
+    if (notebook.panel_width === undefined) notebook.panel_width = null;
+    if (notebook.panel_height === undefined) notebook.panel_height = null;
+  }
+}
+
+/** 提示词状态枚举：与前端 src/lib/promptStatus.ts、云端 CHECK 约束保持一致 */
+const PROMPT_STATUSES = ['pending', 'ready', 'in_progress', 'done', 'paused', 'invalid'];
+
+/** 旧数据没有状态字段（或值非法）时统一按「待处理」处理 */
+function normalizePrompts(list) {
+  for (const prompt of list) {
+    if (!PROMPT_STATUSES.includes(prompt.status)) prompt.status = 'pending';
+  }
+}
+
+/** 校验单个尺寸字段：null 或范围内的整数；非法返回 undefined */
+function readPanelSize(value, limit) {
+  if (value === null) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value)) return undefined;
+  if (value < limit.min || value > limit.max) return undefined;
+  return value;
+}
+
 async function load() {
   if (db) return db;
   try {
@@ -57,6 +89,8 @@ async function load() {
     for (const key of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files']) {
       if (!Array.isArray(db[key])) db[key] = [];
     }
+    normalizeNotebooks(db.project_notebooks);
+    normalizePrompts(db.prompts);
     if (!db.profile) db.profile = { ...EMPTY_DB.profile };
   } catch {
     db = structuredClone(EMPTY_DB);
@@ -381,6 +415,7 @@ route('POST', /^\/api\/projects\/(\d+)\/prompts$/, async (m, req) => {
     owner_id: OWNER_ID,
     project_id: projectId,
     code: nextPromptCode(projectId),
+    status: 'pending',
     module: null,
     content: '',
     refined_summary: null,
@@ -401,7 +436,11 @@ route('PATCH', /^\/api\/prompts\/(\d+)$/, async (m, req) => {
   const prompt = db.prompts.find((p) => p.id === id);
   if (!prompt) return [404, { error: '提示词不存在或无权修改' }];
   const body = await readBody(req);
-  for (const key of ['code', 'module', 'content', 'refined_summary', 'tool', 'model', 'sort_order']) {
+  // 先校验再写入：非法状态返回 400 时不留下半截修改
+  if ('status' in body && !PROMPT_STATUSES.includes(body.status)) {
+    return [400, { error: `状态不合法，可选值：${PROMPT_STATUSES.join(' / ')}` }];
+  }
+  for (const key of ['code', 'status', 'module', 'content', 'refined_summary', 'tool', 'model', 'sort_order']) {
     if (key in body) prompt[key] = body[key];
   }
   prompt.updated_at = now();
@@ -453,6 +492,8 @@ route('POST', /^\/api\/notebooks\/global$/, async (_m, req) => {
     project_id: null,
     name,
     content: null,
+    panel_width: null,
+    panel_height: null,
     sort_order: maxSort + 1,
     created_at: now(),
     updated_at: now(),
@@ -496,6 +537,8 @@ route('POST', /^\/api\/projects\/(\d+)\/notebooks$/, async (m, req) => {
     project_id: projectId,
     name,
     content: null,
+    panel_width: null,
+    panel_height: null,
     sort_order: maxSort + 1,
     created_at: now(),
     updated_at: now(),
@@ -510,17 +553,34 @@ route('PATCH', /^\/api\/notebooks\/(\d+)$/, async (m, req) => {
   const notebook = db.project_notebooks.find((n) => n.id === id);
   if (!notebook) return [404, { error: '记事本不存在或无权修改' }];
   const body = await readBody(req);
-  if (typeof body.name === 'string') notebook.name = body.name.trim();
-  if ('content' in body) notebook.content = body.content;
-  // 转为全局（project_id: null）或挂到另一个项目
+
+  // 先完成全部校验再写入，避免校验失败时内存里留下半截修改
+  const panelPatch = {};
+  for (const key of ['panel_width', 'panel_height']) {
+    if (!(key in body)) continue;
+    const limit = PANEL_SIZE_LIMITS[key];
+    const value = readPanelSize(body[key], limit);
+    if (value === undefined) {
+      return [400, { error: `弹窗${limit.label}必须是 ${limit.min}–${limit.max} 之间的整数，或 null` }];
+    }
+    panelPatch[key] = value;
+  }
+  let targetProject;
   if ('project_id' in body) {
-    const target = body.project_id === null ? null : Number(body.project_id);
-    if (target !== null && !db.projects.some((p) => p.id === target)) {
+    targetProject = body.project_id === null ? null : Number(body.project_id);
+    if (targetProject !== null && !db.projects.some((p) => p.id === targetProject)) {
       return [404, { error: '目标项目不存在' }];
     }
-    notebook.project_id = target;
+  }
+
+  if (typeof body.name === 'string') notebook.name = body.name.trim();
+  if ('content' in body) notebook.content = body.content;
+  Object.assign(notebook, panelPatch);
+  // 转为全局（project_id: null）或挂到另一个项目
+  if ('project_id' in body) {
+    notebook.project_id = targetProject;
     const siblings = db.project_notebooks.filter(
-      (n) => n.id !== notebook.id && (n.project_id ?? null) === target,
+      (n) => n.id !== notebook.id && (n.project_id ?? null) === targetProject,
     );
     notebook.sort_order = siblings.reduce((max, n) => Math.max(max, n.sort_order || 0), 0) + 1;
   }
@@ -628,6 +688,8 @@ route('POST', /^\/api\/import$/, async (_m, req) => {
     db[table] = list;
     db.seq[table] = list.reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
   }
+  normalizeNotebooks(db.project_notebooks);
+  normalizePrompts(db.prompts);
   await persist();
   return [200, { imported: true, counts: {
     projects: db.projects.length,
