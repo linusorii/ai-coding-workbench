@@ -1,4 +1,4 @@
-# 桌面客户端安装包：Windows NSIS exe、macOS dmg/zip（arm64 + x64）、Linux AppImage + deb。
+# 桌面客户端安装包：Windows NSIS exe、macOS dmg/zip（arm64 + x64）。Linux 不发布。
 #
 # 触发：
 #   · 手动 workflow_dispatch
@@ -45,10 +45,6 @@ jobs:
             os: macos-15
             artifact: ai-creation-workstack-macos-x64
             run: npm run desktop:dist -- --mac --arch=x64
-          - name: linux-x64
-            os: ubuntu-latest
-            artifact: ai-creation-workstack-linux-x64
-            run: npm run desktop:dist -- --linux --arch=x64
     steps:
       - uses: actions/checkout@v4
 
@@ -78,10 +74,10 @@ jobs:
           name: ${{ matrix.artifact }}
           path: |
             release/*.exe
+            release/*.blockmap
             release/*.dmg
             release/*.zip
-            release/*.AppImage
-            release/*.deb
+            release/latest*.yml
           if-no-files-found: error
           retention-days: 14
 

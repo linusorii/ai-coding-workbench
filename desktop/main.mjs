@@ -19,6 +19,9 @@ import { fileURLToPath } from 'node:url';
 import { startLocalHost } from './server/local-server.mjs';
 import { createWebsiteBrowser } from './website-browser.mjs';
 import { createUpdater } from './updater.mjs';
+import { createKeepalive } from './keepalive.mjs';
+/* 保活引擎读写同一个 db 实例：同进程导出函数，不走 HTTP 鉴权往返 */
+import { keepaliveStore } from './server/local-api.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const isMac = process.platform === 'darwin';
@@ -48,6 +51,7 @@ let host = null;
 let mainWindow = null;
 let websiteBrowser = null;
 let updater = null;
+let keepalive = null;
 let tray = null;
 let cleanupStarted = false;
 /** 只有托盘「退出」或系统注销才真正关闭窗口；点窗口关闭按钮只是收进通知区域 */
@@ -125,6 +129,13 @@ ipcMain.handle('desktop:info', (event) => {
  * 窗口控制通道：渲染层与自动验收共用同一条路径。
  * `close` 走 BrowserWindow.close()，与点原生关闭按钮触发的是同一个 close 事件（因此同样收进通知区域）。
  */
+/* 网站登录态保活：间隔自动探测（保存站点时）+ 手动立即保活 + 状态查询（验收用） */
+ipcMain.handle('keepalive:probe', (_event, url) =>
+  keepalive ? keepalive.probe(url) : { detected: false, intervalMinutes: null, reason: 'not-ready' },
+);
+ipcMain.handle('keepalive:state', () => (keepalive ? keepalive.state() : { running: false, lastRun: null }));
+ipcMain.handle('keepalive:run', () => (keepalive ? keepalive.runNow() : null));
+
 /* 自动更新：状态机在主进程（updater.mjs），渲染层只读状态与触发动作 */
 ipcMain.handle('update:check', () => (updater ? updater.check() : { status: 'error', message: '更新器未就绪' }));
 ipcMain.handle('update:install', () => {
@@ -477,6 +488,14 @@ if (!app.requestSingleInstanceLock()) {
     createWindow(host.entryUrl);
     createTray();
     updater = createUpdater({ getWindow: () => mainWindow });
+    try {
+      keepalive = createKeepalive({ store: await keepaliveStore(), getWindow: () => mainWindow });
+      keepalive.start();
+    } catch (error) {
+      /* 保活是增强能力：初始化失败不能阻断客户端启动 */
+      console.error('[promptdesk] 保活引擎初始化失败', error);
+      keepalive = null;
+    }
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0 && host) createWindow(host.entryUrl);
       else focusMainWindow();
@@ -501,6 +520,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', (event) => {
     quitting = true;
+    keepalive?.stop();
     if (!host || cleanupStarted) return;
     event.preventDefault();
     void cleanupHost().finally(() => app.quit());

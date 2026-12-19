@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import type { WebsiteLink, WebsiteLoginStatus } from '@/cloud/types';
@@ -15,6 +15,13 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { desktopKeepalive } from '@/lib/desktop';
+import {
+  DEFAULT_KEEPALIVE_SETTINGS,
+  KEEPALIVE_MAX_MINUTES,
+  KEEPALIVE_MIN_MINUTES,
+  fetchAppSettings,
+} from '@/lib/appSettings';
 import {
   WEBSITE_LOGIN_STATUS_OPTIONS,
   normalizeWebsiteLoginStatus,
@@ -79,6 +86,24 @@ function WebsiteLinkForm({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  /* 登录态保活：站点级开关 + 间隔（留空 = 保存时自动探测，探测不到跟随全局默认） */
+  const [keepaliveEnabled, setKeepaliveEnabled] = useState(Boolean(link.keepalive_enabled));
+  const [keepaliveInterval, setKeepaliveInterval] = useState(
+    link.keepalive_interval_minutes ? String(link.keepalive_interval_minutes) : '',
+  );
+  const [defaultInterval, setDefaultInterval] = useState<number>(DEFAULT_KEEPALIVE_SETTINGS.default_interval_minutes);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchAppSettings()
+      .then((settings) => {
+        if (alive) setDefaultInterval(settings.keepalive.default_interval_minutes);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const submit = async (): Promise<void> => {
     setError('');
@@ -87,16 +112,46 @@ function WebsiteLinkForm({
       setError(parsedUrl.error);
       return;
     }
+    /* 间隔：手填优先并校验范围；留空时保存阶段再自动探测 */
+    let intervalValue: number | null = null;
+    const rawInterval = keepaliveInterval.trim();
+    if (rawInterval) {
+      const parsedInterval = Number(rawInterval);
+      if (!Number.isInteger(parsedInterval) || parsedInterval < KEEPALIVE_MIN_MINUTES || parsedInterval > KEEPALIVE_MAX_MINUTES) {
+        setError(
+          tr('保活间隔需为 {min}–{max} 分钟的整数', { min: KEEPALIVE_MIN_MINUTES, max: KEEPALIVE_MAX_MINUTES }),
+        );
+        return;
+      }
+      intervalValue = parsedInterval;
+    }
     setSaving(true);
+    let autoDetected = false;
     try {
+      if (keepaliveEnabled && intervalValue === null && parsedUrl.url) {
+        const bridge = desktopKeepalive();
+        if (bridge) {
+          const probed = await bridge.probe(parsedUrl.url).catch(() => null);
+          if (probed?.detected && probed.intervalMinutes) {
+            intervalValue = probed.intervalMinutes;
+            autoDetected = true;
+          }
+        }
+      }
       const next = await updateWebsiteLink(link.id, {
         login_status: normalizeWebsiteLoginStatus(loginStatus),
         name: name.trim().slice(0, 120) || null,
         url: parsedUrl.url,
         username: username.trim() || null,
         password: password || null,
+        keepalive_enabled: keepaliveEnabled,
+        keepalive_interval_minutes: intervalValue,
       });
-      toast.success(tr('网站链接已保存'));
+      toast.success(
+        autoDetected && intervalValue !== null
+          ? tr('已保存，并按站点 Cookie 自动设置保活间隔 {minutes} 分钟', { minutes: intervalValue })
+          : tr('网站链接已保存'),
+      );
       onSaved(next);
       onClose();
     } catch (cause) {
@@ -202,6 +257,51 @@ function WebsiteLinkForm({
           </div>
         </label>
       </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div data-website-edit-field="keepalive">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('登录态保活')}</span>
+          <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line bg-surface-2 px-3 text-[13px] text-ink-1">
+            <input
+              type="checkbox"
+              data-keepalive-enabled=""
+              checked={keepaliveEnabled}
+              onChange={(event) => setKeepaliveEnabled(event.target.checked)}
+              className="h-3.5 w-3.5 accent-[var(--brand)]"
+            />
+            <span className="truncate">{tr('定时刷新登录态（仅需登录的站点）')}</span>
+          </label>
+        </div>
+        <label className="block" data-website-edit-field="keepalive-interval">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('保活间隔（分钟）')}</span>
+          <Input
+            type="number"
+            min={KEEPALIVE_MIN_MINUTES}
+            max={KEEPALIVE_MAX_MINUTES}
+            value={keepaliveInterval}
+            disabled={!keepaliveEnabled}
+            onChange={(event) => setKeepaliveInterval(event.target.value)}
+            placeholder={tr('留空：保存时自动检测，检测不到用默认（{minutes} 分钟）', { minutes: defaultInterval })}
+            className="h-9 text-[13px]"
+          />
+        </label>
+      </div>
+
+      {link.keepalive_last_at ? (
+        <div className="text-[12px] text-ink-3" data-keepalive-last="">
+          {tr('上次保活：{time}', { time: new Date(link.keepalive_last_at).toLocaleString() })}
+          {' · '}
+          {tr(
+            link.keepalive_last_result === 'ok'
+              ? '登录态正常'
+              : link.keepalive_last_result === 'login_required'
+                ? '登录态失效'
+                : link.keepalive_last_result === 'unreachable'
+                  ? '站点无法访问'
+                  : '保活出错',
+          )}
+        </div>
+      ) : null}
 
       {error ? (
         <div className="rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger" data-edit-error>

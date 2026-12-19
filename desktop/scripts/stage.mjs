@@ -62,6 +62,7 @@ export function stageApp() {
 
   copyFileSync(path.join(DESKTOP_DIR, 'main.mjs'), path.join(STAGE_DIR, 'main.mjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'website-browser.mjs'), path.join(STAGE_DIR, 'website-browser.mjs'));
+  copyFileSync(path.join(DESKTOP_DIR, 'keepalive.mjs'), path.join(STAGE_DIR, 'keepalive.mjs'));
   bundleUpdater();
   copyFileSync(path.join(DESKTOP_DIR, 'embedded-preload.cjs'), path.join(STAGE_DIR, 'embedded-preload.cjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'preload.cjs'), path.join(STAGE_DIR, 'preload.cjs'));

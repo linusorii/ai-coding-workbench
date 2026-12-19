@@ -459,6 +459,74 @@ try {
     { boardProjects, boardWebsites },
   );
 
+  /* 全局记事本按钮计数 + 弹窗可拖动调整尺寸并记住（T-03f / T-03g） */
+  await ev(`localStorage.removeItem('promptdesk.global-notes-size'); true`);
+  await waitForPage(null);
+  const globalNotesList = await apiGet('/api/notebooks/global');
+  const countShown = await ev(
+    `(document.querySelector('[data-global-notes-trigger] [data-global-notes-count]')?.textContent || '').trim()`,
+  );
+  assert('T-03f', '顶栏「全局记事本」按钮右侧显示全局记事本数量（与接口一致）',
+    Number(countShown) === globalNotesList.length,
+    { countShown, apiCount: globalNotesList.length });
+
+  const popRect = () =>
+    evJson(`(() => {
+      const el = document.querySelector('[data-global-notes-popover]');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
+    })()`);
+  const dragNoteHandle = async (name, dx, dy) => {
+    const box = await evJson(`(() => {
+      const el = document.querySelector('[data-global-notes-resize="${name}"]');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    if (!box) throw new Error(`找不到拖动热区：${name}`);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y, button: 'none', buttons: 0 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= 6; i += 1) {
+      await cdp.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: box.x + (dx * i) / 6,
+        y: box.y + (dy * i) / 6,
+        button: 'left',
+        buttons: 1,
+      });
+      await sleep(20);
+    }
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x + dx, y: box.y + dy, button: 'left', buttons: 0, clickCount: 1 });
+    await sleep(150);
+  };
+
+  await click('[data-global-notes-trigger]');
+  await waitFor(() => ev(`!!document.querySelector('[data-global-notes-popover]')`), 5000, 120, '全局记事本弹窗');
+  await sleep(220);
+  const popBefore = await popRect();
+  await dragNoteHandle('sw', -120, 80);
+  const popAfterSw = await popRect();
+  await dragNoteHandle('se', 0, 40);
+  const popAfterSe = await popRect();
+  await click('[data-global-notes-trigger]');
+  await waitFor(() => ev(`!document.querySelector('[data-global-notes-popover]')`), 4000, 100, '全局记事本弹窗关闭');
+  await click('[data-global-notes-trigger]');
+  await waitFor(() => ev(`!!document.querySelector('[data-global-notes-popover]')`), 5000, 120, '全局记事本弹窗重开');
+  await sleep(220);
+  const popReopened = await popRect();
+  assert('T-03g', '全局记事本弹窗可拖左下角/右下角调整尺寸（宽向左扩、高度向下），关闭重开后尺寸保持',
+    popBefore !== null && popBefore.width === 560 &&
+    Math.abs(popAfterSw.width - (popBefore.width + 120)) <= 4 &&
+    Math.abs(popAfterSw.height - (Math.max(popBefore.height, 220) + 80)) <= 4 &&
+    Math.abs(popAfterSe.height - (popAfterSw.height + 40)) <= 4 &&
+    Math.abs(popReopened.width - popAfterSe.width) <= 2 &&
+    Math.abs(popReopened.height - popAfterSe.height) <= 2,
+    { popBefore, popAfterSw, popAfterSe, popReopened });
+  await ev(`localStorage.removeItem('promptdesk.global-notes-size'); true`);
+  await click('[data-global-notes-trigger]');
+  await waitFor(() => ev(`!document.querySelector('[data-global-notes-popover]')`), 4000, 100, '清理后关闭弹窗');
+
   /* 旧色残留扫描（浅色 /projects） */
   const scanOld = () =>
     evJson(`(() => {

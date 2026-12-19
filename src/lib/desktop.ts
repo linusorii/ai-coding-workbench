@@ -44,6 +44,34 @@ export interface DesktopWebsiteBridge {
   openExternal(url: string): Promise<{ opened: boolean; dryRun?: boolean; url?: string }>;
 }
 
+/** 站点保活间隔自动探测结果：detected=false 时由调用方回落到全局默认 */
+export interface KeepaliveProbeResult {
+  detected: boolean;
+  intervalMinutes: number | null;
+  reason?: string;
+}
+
+export interface KeepaliveRunItem {
+  id: number;
+  result: 'ok' | 'login_required' | 'unreachable' | 'error';
+  rewritten: number;
+  finalUrl?: string;
+}
+
+export interface KeepaliveRunResult {
+  at: string;
+  skipped?: string;
+  checked: number;
+  results: KeepaliveRunItem[];
+}
+
+/** 网站链接登录态保活（主进程定时器；数据读写走同进程 local-api） */
+export interface DesktopKeepaliveBridge {
+  probe(url: string): Promise<KeepaliveProbeResult>;
+  state(): Promise<{ running: boolean; lastRun: KeepaliveRunResult | null }>;
+  run(): Promise<KeepaliveRunResult | null>;
+}
+
 export type UpdateStatus = 'idle' | 'checking' | 'downloading' | 'downloaded' | 'none' | 'error';
 
 /** 自动更新状态（主进程 updater.mjs 是唯一真源，页面只读） */
@@ -86,6 +114,7 @@ export interface DesktopBridge {
   info: () => Promise<DesktopWindowInfo>;
   website?: DesktopWebsiteBridge;
   update?: DesktopUpdateBridge;
+  keepalive?: DesktopKeepaliveBridge;
 }
 
 declare global {
@@ -106,4 +135,9 @@ export function embeddedWebsiteBridge(): DesktopWebsiteBridge | undefined {
 /** 自动更新只在桌面客户端可用；浏览器宿主返回 undefined，界面据此隐藏入口 */
 export function desktopUpdater(): DesktopUpdateBridge | undefined {
   return desktopBridge()?.update;
+}
+
+/** 站点登录态保活只在桌面客户端可用；浏览器宿主没有持久分区与定时器 */
+export function desktopKeepalive(): DesktopKeepaliveBridge | undefined {
+  return desktopBridge()?.keepalive;
 }

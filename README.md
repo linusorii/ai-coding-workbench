@@ -8,11 +8,11 @@
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.12.0，含网站链接内嵌全屏 / 弹窗顶栏对齐 / 项目操作列三点菜单） | 当前状态 |
+| 系统 | 安装包（v0.14.0） | 当前状态 |
 |---|---|---|
-| Windows x64 | `release/AI创作工作栈-Setup-0.12.0-x64.exe`（NSIS，122,152,408 字节 ≈ 116.5 MB） | **已在本机构建并实测安装 / 启动 / 卸载**（安装包验收 33/33）；安装后为 `AI创作工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
-| Linux x64 | `release/AI创作工作栈-0.12.0-amd64.deb`（Debian / Ubuntu，126,559,816 字节 ≈ 120.7 MB） | **已在本机构建并校验归档结构**（ar 成员 + app.asar / desktop / 可执行文件路径）；另有 AppImage 由 Linux 主机 / CI 产出 |
-| macOS（Apple 芯片 / Intel） | `AI创作工作栈-0.12.0-arm64.dmg` / `AI创作工作栈-0.12.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
+| Windows x64 | `promptdesk-setup-0.14.0-x64.exe`（NSIS，122,256,737 字节） | **CI 与本地同源产出，已实测安装 / 启动 / 卸载**（安装包验收 35/35）；安装后为 `AI创作工作栈.exe` |
+| macOS（Apple 芯片 / Intel） | `promptdesk-0.14.0-arm64.dmg` / `promptdesk-0.14.0-x64.dmg`（另附 `promptdesk-0.14.0-arm64-mac.zip` / `-x64-mac.zip`） | **由 GitHub Actions 的 macOS runner 产出并挂到 Release**（未签名：首次右键打开）；Windows 机器不能构建 macOS 包 |
+| Linux x64 | 不再发布 | 已从 CI 与发布流程移除 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
   之后从开始菜单或桌面图标启动的是独立桌面窗口，不再打开浏览器。
@@ -34,8 +34,7 @@ npm --prefix desktop install                        # 安装 Electron 45 与 ele
 node desktop/node_modules/electron/install.js       # 下载 Electron 二进制（Electron 45 起不再自动下载）
 npm run desktop:dev                                 # 以桌面窗口运行源码版（调试）
 npm run desktop:dist -- --win --arch=x64            # 产出 Windows 安装包 → release/
-npm run desktop:dist -- --linux --arch=x64          # 产出 Linux .deb → release/（Windows 上仅 deb；Linux 上同时产出 AppImage）
-npm run desktop:dist -- --mac --arch=arm64          # macOS 上产出 dmg + zip
+npm run desktop:dist -- --mac --arch=arm64          # 仅在 macOS 上产出 dmg + zip（Windows 上无法构建，需推 tag 由 CI 产出）
 ```
 
 > 网络受限时在命令前加 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`
@@ -175,7 +174,14 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
-- **2026-12-19 看板页头搜索、更新失败可重试、静默升级（v0.13.5）**：
+- **2026-12-19 登录态保活、全局记事本计数/可调尺寸、单链路 CI 发布（v0.14.0）**：
+  - **网站登录态保活（按站点）**：`website_links` 增 `keepalive_enabled / keepalive_interval_minutes / keepalive_last_at / keepalive_last_result`；全局设置 `settings.keepalive { default_interval_minutes, tray_background }`（`/api/app-settings` GET/PATCH 白名单）；设置页 › 通用新增「网站登录态保活」区（默认间隔 5–1440、托盘常驻开关）；站点编辑弹窗新增保活开关 + 间隔，保存时自动探测（Cookie 有效期的一半，夹 5–1440；检测不到跟随默认）并写入。
+  - **主进程保活引擎** `desktop/keepalive.mjs`（30s tick，启动 5s 后首跑）：同分区 `session.fetch` 访问站点，判定 `ok / login_required / unreachable`，保守回写 `login_status`（`active→expired` 仅在 `login_required`，成功后 `expired→active`）；**会话级 Cookie 自动重写为 30 天持久 Cookie**；托盘常驻开关控制窗口隐藏时是否继续；数据访问走 `local-api` 同进程导出的 `keepaliveStore()`（同一 db 实例，不走 HTTP 鉴权）。
+  - **全局记事本**：顶栏按钮右侧显示当前全局记事本数量（与列表同一 queryKey 共享缓存）；全局记事本弹窗可拖左边缘 / 下边缘 / 左下角 / 右下角调整尺寸并记住（`localStorage: promptdesk.global-notes-size`）。
+  - **发布单链路修复（真机缺陷）**：CI（tag 触发）同时产出 exe + blockmap + `latest.yml` / `latest-mac.yml` + macOS dmg/zip，**同批一致**；此前 CI 上传的 exe 覆盖了手动上传的 exe，而 `latest.yml` 仍是旧批 → 自动更新 sha512 失配。Mac 包统一 ASCII 命名（旧的中文 productName 被 GitHub 截成 `AI.-…`）；Linux 任务与资产移除；旧命名资产已删净。
+  - 验收：**保活真机 7/7**（`docs/tools/verify-keepalive.mjs`，S-01 接口校验 / S-02 自动探测 / S-03 保活成功 / S-04 空闲超时回写 / S-05 恢复 / S-06 会话 Cookie 持久化 / S-07 托盘常驻开关）、`verify-theme-client` **48/48**（T-03f 计数 / T-03g 调尺寸与记忆）、`verify-website-links` **59/59**（T-11 字段含保活/保活间隔）、`verify-project-detail` **55/55**、`verify-modal-files` **60/60**、`verify-desktop` **31/31**、`verify-desktop-website` **11/11**、`verify-client` **19/19**、安装包 **35/35**。
+  - Release `v0.14.0`（源码快照 commit `9c4b824`）：Windows `promptdesk-setup-0.14.0-x64.exe` 122,256,737 字节（`latest.yml` 的 size 同批一致）；macOS `promptdesk-0.14.0-arm64.dmg` 121,759,022 / `promptdesk-0.14.0-x64.dmg` 125,940,559 / `promptdesk-0.14.0-arm64-mac.zip` 118,206,694 / `x64-mac.zip` 122,358,797。
+- **2026-12-19 看板页头搜索、更新失败可重试、静默升级（v0.13.5）**：- **2026-12-19 看板页头搜索、更新失败可重试、静默升级（v0.13.5）**：
   - 项目看板与网站链接看板的搜索框收窄为 `190px` 并移入页头「新建分组」左侧（与详情页同一形态）；移除搜索框右侧「当前用户：…」文案（`i18n` 的 `currentUser` 键一并删除）。
   - **检查更新失败可手动重试**：主进程 `check()` 增加幂等保护（`checking`/`downloading`/`downloaded` 时重复触发直接返回，避免并发检查与重复下载），失败后菜单项文案变为「重试检查」，失败原因挂在该项 `title` 上；再点一次即重新发起检查。
   - **静默升级**：`quitAndInstall(true, true)`。此前传 `false` 会让 NSIS 以向导模式启动并停在「Setup」窗口等点击，更新永远不会装完（真机实测确认）；同时设 `disableWebInstaller = true`。

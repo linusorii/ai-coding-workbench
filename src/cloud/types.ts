@@ -125,6 +125,12 @@ export interface WebsiteLink {
   url: string | null;
   username: string | null;
   password: string | null;
+  /** 登录态保活：是否启用（只针对需要登录态的站点） */
+  keepalive_enabled?: boolean;
+  /** 站点级保活间隔（分钟）；null = 跟随全局默认 */
+  keepalive_interval_minutes?: number | null;
+  keepalive_last_at?: string | null;
+  keepalive_last_result?: 'ok' | 'login_required' | 'unreachable' | 'error' | null;
   sort_order: number;
   created_at: string;
   updated_at: string;

@@ -1052,10 +1052,10 @@ try {
     return row && row.login_status === 'expired' && row.name === 'Admin Portal 2';
   }, 7000, 150, '编辑落库');
   const editedCell = await evJson(`(() => ({ name: document.querySelector('[data-cell="${firstLink.id}-name"]')?.innerText.trim(), categoryCell: !!document.querySelector('[data-cell="${firstLink.id}-category"]'), status: document.querySelector('[data-cell="${firstLink.id}-login_status"] [data-status-badge]')?.getAttribute('data-status-badge') }))()`);
-  assert('T-11', '编辑弹窗 880px：字段与列顺序对齐（登录状态/名称/网站链接/账号/密码），无编号/分类/标签；状态用自定义 Radix 下拉并保存', (
+  assert('T-11', '编辑弹窗 880px：字段与列顺序对齐（登录状态/名称/网站链接/账号/密码 + 登录态保活/保活间隔），无编号/分类/标签；状态用自定义 Radix 下拉并保存', (
     !editDialogInfo.desc.includes('WL-') && editDialogInfo.codeVisible === false &&
-    JSON.stringify(editDialogInfo.fields) === JSON.stringify(['login_status', 'name', 'url', 'username', 'password']) &&
-    JSON.stringify(editDialogInfo.labels) === JSON.stringify(['登录状态', '名称', '网站链接', '账号', '密码']) &&
+    JSON.stringify(editDialogInfo.fields) === JSON.stringify(['login_status', 'name', 'url', 'username', 'password', 'keepalive', 'keepalive-interval']) &&
+    JSON.stringify(editDialogInfo.labels) === JSON.stringify(['登录状态', '名称', '网站链接', '账号', '密码', '登录态保活', '保活间隔（分钟）']) &&
     Math.abs(editDialogInfo.width - 880) <= 1 && editDialogInfo.nativeSelects === 0 &&
     editDialogInfo.statusTrigger && editDialogInfo.categoryTrigger === false && editDialogInfo.hasTagInput === false &&
     selectOpenInfo.options.length === 3 && selectOpenInfo.bg === selectOpenInfo.surface && selectOpenInfo.text === selectOpenInfo.textColor &&

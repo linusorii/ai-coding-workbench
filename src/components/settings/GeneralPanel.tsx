@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import SectionCard, { FieldLabel } from '@/components/settings/SectionCard';
 import { btnPrimary, inputCls } from '@/components/settings/bits';
 import DangerZone from '@/components/settings/DangerZone';
+import KeepalivePanel from '@/components/settings/KeepalivePanel';
 import {
   Select,
   SelectContent,
@@ -142,7 +143,9 @@ export default function GeneralPanel() {
         </div>
       </SectionCard>
 
-      <DangerZone index={2} />
+      <KeepalivePanel index={2} />
+
+      <DangerZone index={3} />
     </div>
   );
 }

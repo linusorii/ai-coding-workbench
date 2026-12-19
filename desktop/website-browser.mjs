@@ -17,6 +17,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PARTITION = 'persist:website-links';
+/** 内嵌浏览与登录态保活共用同一持久化分区（Cookie 的落盘位置） */
+export const WEBSITE_PARTITION = PARTITION;
 const EMBEDDED_PRELOAD = path.join(path.dirname(fileURLToPath(import.meta.url)), 'embedded-preload.cjs');
 const MAX_ATTEMPTS = 3;
 const RECHECK_MS = 2500;

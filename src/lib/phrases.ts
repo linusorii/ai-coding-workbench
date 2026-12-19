@@ -7,6 +7,17 @@
  * 源文案保持原语言，另一语言查表替换；缺词条时回退源语言。
  */
 export const EN_PHRASES: Record<string, string> = {
+  '登录态保活': 'Keep-alive',
+  '定时刷新登录态（仅需登录的站点）': 'Refresh sign-in periodically (signed-in sites only)',
+  '保活间隔（分钟）': 'Keep-alive interval (minutes)',
+  '留空：保存时自动检测，检测不到用默认（{minutes} 分钟）':
+    'Leave empty to auto-detect on save; falls back to the default ({minutes} min)',
+  '保活间隔需为 {min}–{max} 分钟的整数': 'Keep-alive interval must be an integer between {min} and {max} minutes',
+  '已保存，并按站点 Cookie 自动设置保活间隔 {minutes} 分钟':
+    'Saved. Keep-alive interval auto-set to {minutes} minutes from the site cookie',
+  '上次保活：{time}': 'Last keep-alive: {time}',
+  '站点无法访问': 'Site unreachable',
+  '保活出错': 'Keep-alive error',
   '检查更新': 'Check for updates',
   '重试检查': 'Retry check',
   '已是最新': 'Up to date',

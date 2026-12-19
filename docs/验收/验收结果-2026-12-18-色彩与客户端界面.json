@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T13:41:48.005Z",
+  "startedAt": "2026-12-19T14:25:11.566Z",
   "assertions": [
     {
       "id": "T-03c",
@@ -98,6 +98,46 @@
           "gapToGroup": 8,
           "centerDelta": 0,
           "currentUserText": false
+        }
+      }
+    },
+    {
+      "id": "T-03f",
+      "name": "顶栏「全局记事本」按钮右侧显示全局记事本数量（与接口一致）",
+      "pass": true,
+      "detail": {
+        "countShown": "2",
+        "apiCount": 2
+      }
+    },
+    {
+      "id": "T-03g",
+      "name": "全局记事本弹窗可拖左下角/右下角调整尺寸（宽向左扩、高度向下），关闭重开后尺寸保持",
+      "pass": true,
+      "detail": {
+        "popBefore": {
+          "x": 961,
+          "y": 69,
+          "width": 560,
+          "height": 115
+        },
+        "popAfterSw": {
+          "x": 841,
+          "y": 69,
+          "width": 680,
+          "height": 300
+        },
+        "popAfterSe": {
+          "x": 841,
+          "y": 69,
+          "width": 680,
+          "height": 340
+        },
+        "popReopened": {
+          "x": 841,
+          "y": 69,
+          "width": 680,
+          "height": 340
         }
       }
     },
@@ -398,7 +438,7 @@
       "name": "/data 展示客户端版本、端口、数据文件与备份目录（来自 client:hello）",
       "pass": true,
       "detail": {
-        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.13.3\n版本\n0.13.3\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-uEaKjK\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-uEaKjK\\home\\data\\backups\n启动时间\n2026-12-19 05:41\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-uEaKjK\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
+        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.13.5\n版本\n0.13.5\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-f7YaX4\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-f7YaX4\\home\\data\\backups\n启动时间\n2026-12-19 06:25\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-f7YaX4\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
       }
     },
     {
@@ -551,10 +591,10 @@
   ],
   "fatal": null,
   "finalUrl": "http://127.0.0.1:42733/data",
-  "finishedAt": "2026-12-19T13:42:01.075Z",
+  "finishedAt": "2026-12-19T14:25:26.634Z",
   "summary": {
-    "total": 46,
-    "passed": 46,
+    "total": 48,
+    "passed": 48,
     "failed": 0,
     "fatal": false
   }

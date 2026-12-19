@@ -38,7 +38,18 @@ export type PromptPatch = Partial<
 
 /** 网站链接可编辑字段；编号 / did / 归属由服务端维护，账号密码随同一补丁写入 */
 export type WebsiteLinkPatch = Partial<
-  Pick<WebsiteLink, 'login_status' | 'name' | 'url' | 'username' | 'password'>
+  Pick<
+    WebsiteLink,
+    | 'login_status'
+    | 'name'
+    | 'url'
+    | 'username'
+    | 'password'
+    | 'keepalive_enabled'
+    | 'keepalive_interval_minutes'
+    | 'keepalive_last_at'
+    | 'keepalive_last_result'
+  >
 >;
 
 /** 记事本弹窗记忆尺寸：null 表示该项使用默认（宽度 880 / 高度自适应） */

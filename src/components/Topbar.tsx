@@ -1,12 +1,10 @@
-import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { ChevronRight, Menu, NotebookPen, PanelLeft, ShieldCheck } from 'lucide-react';
+import { ChevronRight, Menu, PanelLeft, ShieldCheck } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
-import { NotebooksBar } from '@/components/prompts/NotebooksBar';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { GlobalNotebooksButton } from '@/components/GlobalNotebooksButton';
 import { useI18n } from '@/lib/i18n';
 import type { Messages } from '@/lib/i18n';
 
@@ -87,8 +85,6 @@ export default function Topbar({
   const { isAdmin } = useAuth();
   const { t } = useI18n();
   const crumbs = crumbsFor(location.pathname, t);
-  const [globalOpen, setGlobalOpen] = useState(false);
-  const [notebookEditing, setNotebookEditing] = useState(false);
 
   return (
     <header
@@ -139,38 +135,8 @@ export default function Topbar({
       </nav>
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {/*
-          全局记事本：不属于任何项目的记事本。面板内容与项目详情页的记事本容器同一套组件，
-          所以重命名 / 拖动排序 / 三次确认删除这些行为完全一致。
-        */}
-        <Popover open={globalOpen} onOpenChange={setGlobalOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label={t.topbar.globalNotes}
-              title={t.topbar.globalNotes}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1 data-[state=open]:border-brand data-[state=open]:text-ink-1"
-            >
-              <NotebookPen size={13} />
-              <span className="hidden sm:inline">{t.topbar.globalNotes}</span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            side="bottom"
-            align="end"
-            sideOffset={8}
-            collisionPadding={12}
-            className="w-[min(560px,calc(100vw-24px))] p-0"
-            onInteractOutside={(event) => {
-              // 记事本编辑器是独立的居中弹窗，点它不算"离开"这个下拉
-              if (notebookEditing) event.preventDefault();
-            }}
-          >
-            <div className="p-2">
-              <NotebooksBar projectId={null} onEditorOpenChange={setNotebookEditing} />
-            </div>
-          </PopoverContent>
-        </Popover>
+        {/* 全局记事本：按钮带数量统计，弹窗可拖动调整尺寸并记住（见 GlobalNotebooksButton） */}
+        <GlobalNotebooksButton />
 
         {!LOCAL_MODE && isAdmin ? (
           <button

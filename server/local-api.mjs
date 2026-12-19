@@ -61,6 +61,13 @@ const EMPTY_DB = {
   website_groups: [],
   website_collections: [],
   website_links: [],
+  /* 全局设置：网站登录态保活（默认间隔分钟数 + 关闭窗口后是否仍后台保活） */
+  settings: {
+    keepalive: {
+      default_interval_minutes: 60,
+      tray_background: true,
+    },
+  },
   project_notebooks: [],
   prompt_files: [],
   accounts: [],
@@ -119,6 +126,11 @@ function readPanelSize(value, limit) {
 /* ------------------------------------------------------------ 网站链接（资源）领域规则 */
 
 const WEBSITE_LOGIN_STATUSES = ['not_logged_in', 'active', 'expired'];
+/* 登录态保活：间隔单位分钟，夹在 [5, 1440]，null = 跟随全局默认 */
+const KEEPALIVE_MIN_MINUTES = 5;
+const KEEPALIVE_MAX_MINUTES = 1440;
+const DEFAULT_KEEPALIVE_INTERVAL = 60;
+const WEBSITE_KEEPALIVE_RESULTS = ['ok', 'login_required', 'unreachable', 'error'];
 const REMOVED_WEBSITE_FIELDS = ['category', 'tags'];
 const WEBSITE_URL_LENGTH_MAX = 2048;
 const WEBSITE_URL_ERROR = '请输入以 http:// 或 https:// 开头的有效网址';
@@ -170,6 +182,23 @@ function normalizeWebsiteUrlServer(raw) {
  * 补全旧数据 / 导入包缺的 did、业务编号、枚举、标签、时间戳。
  * did 全局唯一；业务编号集合级 / 账号级唯一；已有合法值不覆盖。
  */
+/** 全局设置归一化：保留未知键，只保证 keepalive 两个字段合法 */
+function normalizeSettings() {
+  const raw = db.settings && typeof db.settings === 'object' ? db.settings : {};
+  const k = raw.keepalive && typeof raw.keepalive === 'object' ? raw.keepalive : {};
+  const interval = Number(k.default_interval_minutes);
+  db.settings = {
+    ...raw,
+    keepalive: {
+      default_interval_minutes:
+        Number.isInteger(interval) && interval >= KEEPALIVE_MIN_MINUTES && interval <= KEEPALIVE_MAX_MINUTES
+          ? interval
+          : DEFAULT_KEEPALIVE_INTERVAL,
+      tray_background: typeof k.tray_background === 'boolean' ? k.tray_background : true,
+    },
+  };
+}
+
 function normalizeWebsiteData() {
   const stamp = now();
 
@@ -248,6 +277,16 @@ function normalizeWebsiteData() {
     }
     if (!('username' in link)) link.username = null;
     if (!('password' in link)) link.password = null;
+    if (typeof link.keepalive_enabled !== 'boolean') link.keepalive_enabled = false;
+    if (
+      !Number.isInteger(link.keepalive_interval_minutes) ||
+      link.keepalive_interval_minutes < KEEPALIVE_MIN_MINUTES ||
+      link.keepalive_interval_minutes > KEEPALIVE_MAX_MINUTES
+    ) {
+      link.keepalive_interval_minutes = null;
+    }
+    if (!('keepalive_last_at' in link)) link.keepalive_last_at = null;
+    if (!WEBSITE_KEEPALIVE_RESULTS.includes(link.keepalive_last_result)) link.keepalive_last_result = null;
     if (!Number.isFinite(Number(link.sort_order))) link.sort_order = 0;
   }
 }
@@ -524,6 +563,7 @@ async function load() {
     normalizeNotebooks(db.project_notebooks);
     normalizePrompts(db.prompts);
     normalizeWebsiteData();
+    normalizeSettings();
     if (!db.profile) db.profile = { ...EMPTY_DB.profile };
   } catch {
     db = structuredClone(EMPTY_DB);
@@ -1320,6 +1360,34 @@ function readWebsiteCollectionInput(body, { partial = false } = {}) {
   return { value: out };
 }
 
+/* ---------------------------------------------------------------- 全局设置 */
+
+route('GET', /^\/api\/app-settings$/, async () => [200, db.settings]);
+
+route('PATCH', /^\/api\/app-settings$/, async (_m, req) => {
+  const body = await readBody(req);
+  if (!body || typeof body !== 'object') return [400, { error: '请求体格式不正确' }];
+  const next = structuredClone(db.settings);
+  if ('keepalive' in body) {
+    const k = body.keepalive;
+    if (!k || typeof k !== 'object') return [400, { error: 'keepalive 设置格式不正确' }];
+    if ('default_interval_minutes' in k) {
+      const v = k.default_interval_minutes;
+      if (!Number.isInteger(v) || v < KEEPALIVE_MIN_MINUTES || v > KEEPALIVE_MAX_MINUTES) {
+        return [400, { error: `默认保活间隔需为 ${KEEPALIVE_MIN_MINUTES}–${KEEPALIVE_MAX_MINUTES} 分钟的整数` }];
+      }
+      next.keepalive.default_interval_minutes = v;
+    }
+    if ('tray_background' in k) {
+      if (typeof k.tray_background !== 'boolean') return [400, { error: 'tray_background 必须是布尔值' }];
+      next.keepalive.tray_background = k.tray_background;
+    }
+  }
+  db.settings = next;
+  await persist();
+  return [200, db.settings];
+});
+
 route('GET', /^\/api\/website-groups$/, async (_m, req) => [
   200,
   sortBy(
@@ -1515,6 +1583,10 @@ route('POST', /^\/api\/website-collections\/(\d+)\/links$/, async (m, req) => {
     url: null,
     username: null,
     password: null,
+    keepalive_enabled: false,
+    keepalive_interval_minutes: null,
+    keepalive_last_at: null,
+    keepalive_last_result: null,
     sort_order: Number.isFinite(requestedSort) && requestedSort > 0 ? requestedSort : maxSort + 1,
     created_at: stamp,
     updated_at: stamp,
@@ -1566,6 +1638,45 @@ route('PATCH', /^\/api\/website-links\/(\d+)$/, async (m, req) => {
       return [400, { error: '密码不能超过 500 个字符' }];
     } else {
       patch.password = body.password;
+    }
+  }
+
+  if ('keepalive_enabled' in body) {
+    if (typeof body.keepalive_enabled !== 'boolean') return [400, { error: 'keepalive_enabled 必须是布尔值' }];
+    patch.keepalive_enabled = body.keepalive_enabled;
+  }
+  if ('keepalive_interval_minutes' in body) {
+    const rawValue = body.keepalive_interval_minutes;
+    if (rawValue === null) {
+      patch.keepalive_interval_minutes = null;
+    } else if (
+      !Number.isInteger(rawValue) ||
+      rawValue < KEEPALIVE_MIN_MINUTES ||
+      rawValue > KEEPALIVE_MAX_MINUTES
+    ) {
+      return [400, { error: `保活间隔需为 ${KEEPALIVE_MIN_MINUTES}–${KEEPALIVE_MAX_MINUTES} 分钟的整数` }];
+    } else {
+      patch.keepalive_interval_minutes = rawValue;
+    }
+  }
+  if ('keepalive_last_at' in body) {
+    const rawValue = body.keepalive_last_at;
+    if (rawValue === null || rawValue === undefined) {
+      patch.keepalive_last_at = null;
+    } else if (typeof rawValue !== 'string' || Number.isNaN(Date.parse(rawValue))) {
+      return [400, { error: 'keepalive_last_at 需为 ISO 时间或 null' }];
+    } else {
+      patch.keepalive_last_at = new Date(rawValue).toISOString();
+    }
+  }
+  if ('keepalive_last_result' in body) {
+    const rawValue = body.keepalive_last_result;
+    if (rawValue === null) {
+      patch.keepalive_last_result = null;
+    } else if (!WEBSITE_KEEPALIVE_RESULTS.includes(rawValue)) {
+      return [400, { error: `keepalive_last_result 可选值：${WEBSITE_KEEPALIVE_RESULTS.join(' / ')}` }];
+    } else {
+      patch.keepalive_last_result = rawValue;
     }
   }
 
@@ -1962,6 +2073,7 @@ function applyImportedDb(incoming) {
   normalizeNotebooks(db.project_notebooks);
   normalizePrompts(db.prompts);
   normalizeWebsiteData();
+  normalizeSettings();
   normalizeFiles(db.prompt_files);
   return {
     projects: db.projects.length,
@@ -2075,6 +2187,54 @@ export async function handle(req, res) {
     return;
   }
   fail(res, 404, `未实现的接口：${req.method} ${pathname}`);
+}
+
+/**
+ * 桌面端保活引擎的数据访问口（同进程调用，不走 HTTP）：
+ * 主进程需要 Electron session 发请求、读写却必须落在同一个 db 实例上，
+ * 所以由本模块导出最小集合，校验只在这里做一次（与 PATCH 路由同一组常量）。
+ */
+export async function keepaliveStore() {
+  await load();
+  return {
+    getSettings: () => structuredClone(db.settings),
+    listLinks: () =>
+      db.website_links.map((link) => ({
+        id: link.id,
+        url: link.url,
+        login_status: link.login_status,
+        keepalive_enabled: link.keepalive_enabled,
+        keepalive_interval_minutes: link.keepalive_interval_minutes,
+        keepalive_last_at: link.keepalive_last_at,
+        keepalive_last_result: link.keepalive_last_result,
+      })),
+    /** 保活引擎回写：只允许 last_at / last_result / login_status 三个字段 */
+    patchLink: async (id, patch) => {
+      const link = db.website_links.find((item) => item.id === Number(id));
+      if (!link) return null;
+      if (typeof patch.login_status === 'string') {
+        if (!WEBSITE_LOGIN_STATUSES.includes(patch.login_status)) return null;
+        link.login_status = patch.login_status;
+      }
+      if (typeof patch.keepalive_last_at === 'string' && !Number.isNaN(Date.parse(patch.keepalive_last_at))) {
+        link.keepalive_last_at = new Date(patch.keepalive_last_at).toISOString();
+      }
+      if (WEBSITE_KEEPALIVE_RESULTS.includes(patch.keepalive_last_result)) {
+        link.keepalive_last_result = patch.keepalive_last_result;
+      }
+      const stamp = now();
+      link.updated_at = stamp;
+      const collection = db.website_collections.find((item) => item.id === link.collection_id);
+      if (collection) collection.updated_at = stamp;
+      await persist();
+      return {
+        id: link.id,
+        login_status: link.login_status,
+        keepalive_last_at: link.keepalive_last_at,
+        keepalive_last_result: link.keepalive_last_result,
+      };
+    },
+  };
 }
 
 /**

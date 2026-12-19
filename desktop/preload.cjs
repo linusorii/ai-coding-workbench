@@ -45,6 +45,12 @@ contextBridge.exposeInMainWorld('promptdeskDesktop', {
       return () => ipcRenderer.removeListener('update:event', wrapped);
     },
   },
+  /** 网站登录态保活：probe 自动探测间隔（保存站点时）、run 立即保活一次、state 查看上次结果 */
+  keepalive: {
+    probe: (url) => ipcRenderer.invoke('keepalive:probe', typeof url === 'string' ? url : ''),
+    state: () => ipcRenderer.invoke('keepalive:state'),
+    run: () => ipcRenderer.invoke('keepalive:run'),
+  },
   /** 窗口控制：close 与点原生关闭按钮同一条 close 事件（关闭即收进通知区域），quit 才真正退出 */
   window: {
     close: () => ipcRenderer.invoke('desktop:window-control', 'close'),

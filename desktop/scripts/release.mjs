@@ -114,7 +114,8 @@ const config = {
     target: ['dmg', 'zip'],
     category: 'public.app-category.productivity',
     icon: path.join(buildDir, 'icon.png'),
-    artifactName: `${NAME}-\${version}-\${arch}-mac.\${ext}`,
+    /* ASCII 命名：中文 productName 会被 GitHub 资产名规则截断（旧版变成 AI.-0.13.5-arm64-mac.zip） */
+    artifactName: 'promptdesk-\${version}-\${arch}-mac.\${ext}',
     minimumSystemVersion: '12.0',
     hardenedRuntime: true,
     gatekeeperAssess: false,
@@ -123,7 +124,7 @@ const config = {
   },
   dmg: {
     title: NAME,
-    artifactName: `${NAME}-\${version}-\${arch}.\${ext}`,
+    artifactName: 'promptdesk-\${version}-\${arch}.\${ext}',
   },
   linux: {
     target: linuxTargets,
@@ -190,9 +191,9 @@ for (const name of readdirSync(outDir)) {
   copied.push({ name, size: statSync(target).size });
 }
 
-/* latest.yml / latest-linux.yml 是 electron-updater 的版本清单，必须与安装包一起上传到 Release */
+/* latest.yml / latest-linux.yml / latest-mac.yml 是 electron-updater 的版本清单，必须与安装包一起上传到 Release */
 for (const name of readdirSync(outDir)) {
-  if (!/^latest(-linux)?\.yml$/i.test(name)) continue;
+  if (!/^latest(-linux|-mac)?\.yml$/i.test(name)) continue;
   const target = path.join(releaseDir, name);
   cpSync(path.join(outDir, name), target);
   copied.push({ name, size: statSync(target).size });
