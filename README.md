@@ -8,10 +8,10 @@
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.14.1，产物统一命名 `ai-coding-workbench`） | 当前状态 |
+| 系统 | 安装包（v0.14.2，产物统一命名 `ai-coding-workbench`） | 当前状态 |
 |---|---|---|
-| Windows x64 | `ai-coding-workbench-setup-0.14.1-x64.exe`（NSIS，122,256,599 字节，CI 产物） | **CI 与本地同源产出，已实测安装 / 启动 / 卸载**（安装包验收 35/35）；安装后为 `AI创作工作栈.exe` |
-| macOS（Apple 芯片 / Intel） | `ai-coding-workbench-0.14.1-arm64.dmg` / `ai-coding-workbench-0.14.1-x64.dmg`（另附 `-arm64-mac.zip` / `-x64-mac.zip`） | **由 GitHub Actions 的 macOS runner 一次构建双架构**并挂到 Release；`latest-mac.yml` 同时含两个架构（x64 与 arm64 各自可更新）；未签名：首次右键打开 |
+| Windows x64 | `ai-coding-workbench-setup-0.14.2-x64.exe`（NSIS，122,260,524 字节，CI 产物） | **CI 与本地同源产出，已实测安装 / 启动 / 卸载**（安装包验收 35/35）；安装后为 `AI创作工作栈.exe` |
+| macOS（Apple 芯片 / Intel） | `ai-coding-workbench-0.14.2-arm64.dmg` / `ai-coding-workbench-0.14.2-x64.dmg`（另附 `-arm64-mac.zip` / `-x64-mac.zip`） | **由 GitHub Actions 的 macOS runner 一次构建双架构**并挂到 Release；`latest-mac.yml` 同时含两个架构（x64 与 arm64 各自可更新）；未签名：首次右键打开 |
 | Linux x64 | 不再发布 | 已从 CI 与发布流程移除 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
@@ -173,6 +173,14 @@ ON CONFLICT (user_id) DO NOTHING;
 校验中显示进度，校验失败显示可重试的说明——网络问题不会被说成权限问题。
 
 ## 验证记录
+
+- **2026-12-19 富文本复制/剪切带图片与窗口右键菜单（v0.14.2）**：
+  - 新增 `src/lib/clipboard.ts` 作为唯一剪贴板物化层：选区快照 → 图片转内联 data URL（第一张同时转 PNG 位图）→ 文件转文件名文本 → 一次写入 `text/plain` + `text/html`（+ `image/png`）；复制/剪切后附件不再只剩文件名，粘贴到 Word / AI 对话框可直接看到图。
+  - `RichTextEditor` 的 copy/cut 保留 ProseMirror 默认文字基线，再异步覆盖完整载荷；只读区抽出 `RichContentView`（项目详情 + 后台详情共用）；粘贴时 data URL 图重新上传为附件，正文不再写 base64。
+  - 新增 `desktop/context-menu.mjs`：主窗口与内嵌网站视图都有右键菜单（剪切/复制/粘贴/全选、复制链接、复制图片、重新加载），已随 stage 入包。
+  - 平台边界：非图片文件复制为文件名（Electron 45 无 `writeBuffer`，Web 不能写 `CF_HDROP`），文件本体仍在项目附件目录。
+  - 验收：新增 `verify-clipboard` **22/22**；回归弹窗与粘贴 60、项目详情 55、网站链接 59、桌面源码 31；安装包 **35/35**（`--installer=release/ai-coding-workbench-setup-0.14.2-x64.exe`，真实安装 / 启动 / 卸载）。
+  - Release `v0.14.2`：Windows exe + blockmap + `latest.yml`；mac 4 包 + 4 blockmap + `latest-mac.yml`（CI 双架构单 job）。
 
 - **2026-12-19 产物统一命名 ai-coding-workbench、mac 双架构单次构建（v0.14.1）**：
   - 全部安装包命名统一为 `ai-coding-workbench-*`：Windows `ai-coding-workbench-setup-<version>-<arch>.exe`（`win` 与 `nsis` 两处 artifactName 都改，NSIS 覆盖 win）、mac `ai-coding-workbench-<version>-<arch>.dmg` / `-<arch>-mac.zip`；`latest.yml` / `latest-mac.yml` 的 url 自动跟随，与资产同批一致（实测 exe size 122,256,599 与清单一致）。
