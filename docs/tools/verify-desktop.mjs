@@ -693,20 +693,36 @@ async function main() {
     { trayInfo, closeResult, hiddenInfo, pageAlive, showResult, shownInfo },
   );
 
-  /* D-14 自动更新入口：桌面端账号菜单出现「检查更新」，点击进入检查流程（开发模式无更新源时明确失败） */
+  /* D-14 自动更新入口：失败必须可手动重试（文案变「重试检查」+ 悬停给原因 + 再次触发不被幂等保护挡住） */
   const updateBridgeReady = await ev(`typeof window.promptdeskDesktop?.update?.check === 'function'`);
   await ev(`(() => { const el = document.querySelector('[data-account-menu]'); if (!el) return false; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' })); return true; })()`);
   await waitFor(() => ev(`!!document.querySelector('[data-update-check]')`), 6000, 120, '检查更新入口');
   const updateEntryText = await ev(`(document.querySelector('[data-update-check]')?.innerText || '').replace(/\s+/g, ' ')`);
   await ev(`window.promptdeskDesktop.update.check()`);
-  await sleep(1200);
+  await waitFor(() => ev(`window.promptdeskDesktop.update.state().then((s) => s.status === 'error' || s.status === 'none' || s.status === 'downloaded')`), 12000, 150, '检查流程结束');
+  await sleep(400);
   const updateState = await evJson(`window.promptdeskDesktop.update.state()`);
   const updateDialogExists = await ev(`!!document.querySelector('[data-update-dialog]')`);
-  assert('D-14', '账号菜单出现「检查更新」并能进入检查流程；开发模式无更新源时明确失败，不伪造「已是最新」',
+  /* 失败后菜单项应变成「重试检查」，并把失败原因挂在 title 上 */
+  const retryEntry = await evJson(`(() => { const el = document.querySelector('[data-update-check]'); return el ? { text: (el.innerText || '').replace(/\s+/g, ' '), title: el.getAttribute('title') || '' } : null; })()`);
+  const retryResult = await evJson(`window.promptdeskDesktop.update.check()`);
+  const retryState = await evJson(`window.promptdeskDesktop.update.state()`);
+  /* 失败态必须给出「重试检查」+ 原因；成功态（已是最新 / 有新版本）必须给出对应状态。
+     源码模式没有 app-update.yml，必然走 error 分支；安装版会真实联网，可能 none/downloading。 */
+  const retryAffordance =
+    updateState.status === 'error'
+      ? retryEntry !== null && retryEntry.text.includes('重试检查') && retryEntry.title.length > 0
+      : updateState.status === 'none'
+        ? retryEntry !== null && retryEntry.text.includes('已是最新')
+        : retryEntry !== null && retryEntry.text.length > 0;
+  assert('D-14', results.mode === 'source'
+    ? '账号菜单「检查更新」失败后变为「重试检查」并给出失败原因，再次触发能重新进入检查（error 态不被幂等保护挡住）'
+    : '安装版「检查更新」能真实联网并给出明确结果（已是最新 / 下载中 / 已下载），失败时提供「重试检查」+ 原因',
     updateBridgeReady === true && updateEntryText.includes('检查更新') &&
     ['error', 'checking', 'downloading', 'none', 'downloaded'].includes(updateState.status) &&
-    updateDialogExists === false,
-    { updateBridgeReady, updateEntryText, updateState, updateDialogExists },
+    updateDialogExists === false && retryAffordance &&
+    (results.mode !== 'source' || (updateState.status === 'error' && retryResult.status === 'error' && retryState.status === 'error')),
+    { mode: results.mode, updateBridgeReady, updateEntryText, updateState, retryEntry, retryResult, retryState, updateDialogExists },
   );
 
   /* D-11 关闭客户端（client:quit → Electron 退出）：进程退出、端口释放、runtime.json 清理 */

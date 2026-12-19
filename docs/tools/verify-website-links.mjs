@@ -579,15 +579,34 @@ try {
     subtitle: document.querySelector('[data-app-main] header p')?.textContent?.trim(),
     searchPlaceholder: document.querySelector('[data-app-main] input')?.getAttribute('placeholder'),
     buttons: [...document.querySelectorAll('[data-app-main] header button')].map((b) => b.textContent.trim()),
-    user: document.querySelector('[data-app-main] header + div')?.textContent?.trim(),
+    searchBox: (() => {
+      const input = document.querySelector('[data-app-main] input');
+      if (!input) return null;
+      const box = input.parentElement;
+      const header = input.closest('header');
+      const groupBtn = header ? [...header.querySelectorAll('button')].find((b) => b.textContent.includes('新建分组')) : null;
+      const r = box.getBoundingClientRect();
+      const g = groupBtn ? groupBtn.getBoundingClientRect() : null;
+      return {
+        width: Math.round(r.width),
+        inHeader: Boolean(header),
+        gapToGroup: g ? Math.round(g.left - r.right) : null,
+        centerDelta: g ? Math.round(Math.abs(r.top + r.height / 2 - (g.top + g.height / 2))) : null,
+      };
+    })(),
+    hasCurrentUser: (document.querySelector('[data-app-main]')?.innerText || '').includes('当前用户'),
     emptyText: document.querySelector('[data-app-main]')?.innerText || '',
   }))()`);
-  assert('B-01', '「我的网站链接」标题/副标题/按钮/搜索占位/当前用户与集合术语对齐', (
+  assert('B-01', '「我的网站链接」标题/副标题/按钮/搜索占位与集合术语对齐；搜索框为 190px 窄框、位于页头「新建分组」左侧，不再显示「当前用户」', (
     boardHead.title === '我的网站链接' &&
     boardHead.subtitle === '每个集合是一组网站链接的边界。共 0 个集合 · 0 个网站链接。' &&
     boardHead.searchPlaceholder === '搜索集合名称或描述' &&
     boardHead.buttons.includes('新建分组') && boardHead.buttons.includes('新建集合') &&
-    boardHead.user.includes('当前用户：') &&
+    boardHead.searchBox !== null && boardHead.searchBox.inHeader &&
+    boardHead.searchBox.width >= 186 && boardHead.searchBox.width <= 194 &&
+    boardHead.searchBox.gapToGroup !== null && boardHead.searchBox.gapToGroup >= 4 && boardHead.searchBox.gapToGroup <= 16 &&
+    boardHead.searchBox.centerDelta !== null && boardHead.searchBox.centerDelta <= 6 &&
+    boardHead.hasCurrentUser === false &&
     boardHead.emptyText.includes('还没有集合') && boardHead.emptyText.includes('新建第一个集合')
   ), boardHead);
   await shot('网站链接-01-看板空状态.png');

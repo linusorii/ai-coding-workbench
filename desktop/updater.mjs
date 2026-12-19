@@ -43,6 +43,8 @@ export function createUpdater({ getWindow }) {
 
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
+  /* 只用完整安装包（不用 web installer），与 release.mjs 的 NSIS 产物一致 */
+  autoUpdater.disableWebInstaller = true;
   autoUpdater.allowPrerelease = false;
   if (OVERRIDE_FEED) autoUpdater.setFeedURL({ provider: 'generic', url: OVERRIDE_FEED });
 
@@ -66,6 +68,10 @@ export function createUpdater({ getWindow }) {
   });
 
   async function check() {
+    /* 幂等：正在检查/下载时重复触发不再发起第二遍（避免并发检查与重复下载）；
+       已下载完成的包不能被一次误点丢掉，也直接返回。
+       其余状态（idle / none / error）都可以重新检查 —— 失败后点一次就是重试。 */
+    if (['checking', 'downloading', 'downloaded'].includes(state.status)) return state;
     if (!app.isPackaged && !OVERRIDE_FEED) {
       /* 开发模式没有 app-update.yml，也没有发布源：直接说明，不假装检查过 */
       return set({ status: 'error', message: '开发模式未配置更新源' });
@@ -84,8 +90,9 @@ export function createUpdater({ getWindow }) {
     if (installed) return { ok: true, alreadyInstalling: true };
     installed = true;
     if (DRY_RUN) return { ok: true, dryRun: true, version: state.version };
-    /* 第二个参数 true：安装完成后自动启动新版本（用户点的是「立即重启」） */
-    setImmediate(() => autoUpdater.quitAndInstall(false, true));
+    /* 第一个参数 true = 静默安装：用户点的是「立即重启」，不该再看到安装向导；
+       第二个参数 true = 安装完成后自动拉起新版本。传 false 会让 NSIS 以向导模式启动并一直等点击。 */
+    setImmediate(() => autoUpdater.quitAndInstall(true, true));
     return { ok: true, version: state.version };
   }
 

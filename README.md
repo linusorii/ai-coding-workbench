@@ -175,6 +175,18 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-19 看板页头搜索、更新失败可重试、静默升级（v0.13.5）**：
+  - 项目看板与网站链接看板的搜索框收窄为 `190px` 并移入页头「新建分组」左侧（与详情页同一形态）；移除搜索框右侧「当前用户：…」文案（`i18n` 的 `currentUser` 键一并删除）。
+  - **检查更新失败可手动重试**：主进程 `check()` 增加幂等保护（`checking`/`downloading`/`downloaded` 时重复触发直接返回，避免并发检查与重复下载），失败后菜单项文案变为「重试检查」，失败原因挂在该项 `title` 上；再点一次即重新发起检查。
+  - **静默升级**：`quitAndInstall(true, true)`。此前传 `false` 会让 NSIS 以向导模式启动并停在「Setup」窗口等点击，更新永远不会装完（真机实测确认）；同时设 `disableWebInstaller = true`。
+  - 更新模块文案补齐英文词条（检查更新/重试检查/已是最新/失败/安装/软件更新/稍后/立即重启/就绪提示）。
+  - 真机闭环实测：装 `0.13.2` → 检查更新并下载 `0.13.3` → 点立即重启 → NSIS 静默安装 → 自动拉起新版本，`/api/health` 返回 `"version":"0.13.3"`。
+  - 验收：`verify-theme-client` **46/46**（新增 T-03e：两页搜索框 190px、距「新建分组」8px、垂直居中、无「当前用户」）、`verify-website-links` **59/59**（B-01 改为几何 + 无「当前用户」）、`verify-project-detail` **55/55**、`verify-modal-files` **60/60**、`verify-desktop-website` **11/11**、`verify-desktop` **31/31**（D-14 按源码/安装版分支：失败给「重试检查」+ 原因，安装版真实联网给「已是最新」）、`verify-client` **19/19**、安装包 **35/35**。
+  - 版本 `0.13.5`；产物：
+    - `release/promptdesk-setup-0.13.5-x64.exe`，122,249,416 字节，sha256 `6476224461799c3fcdc4957ce4c1c8f5488234c976e067dabe64b19a25c68de5`。
+    - `release/AI创作工作栈-0.13.5-amd64.deb`，126,680,088 字节，sha256 `409bea09515f39774b13a4e99dff85376c5247e9a182324223e7a15835fd38f0`。
+  - Release：`https://github.com/lwaaron/ai-coding-workbench/releases/tag/v0.13.5`（latest.yml + exe + blockmap），源码快照同版本单提交。
+
 - **2026-12-19 表格居中、关闭进托盘、公开仓库与自动更新（v0.13.1）**：
   - 两表单元格垂直居中：网站链接保持单行；提示词内容统一 `line-clamp-2`（最多两行），序号/操作列随行居中。
   - 原生关闭按钮改为收进系统通知区域：`desktop/main.mjs` 创建 `Tray`（打开 / 退出），`close` 事件 `preventDefault + hide`，只有 `quitting`（托盘退出、注销、`app.quit`）才真正销毁；新增 `desktop:window-control`（close/show/quit）供页面与验收共用同一条 close 事件。

@@ -79,7 +79,7 @@ interface FormState {
 export default function Websites() {
   const { t } = useI18n();
   const w = t.websites;
-  const { profile, session } = useAuth();
+  const { session } = useAuth();
   const uid = session?.user.id ?? null;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -282,7 +282,7 @@ export default function Websites() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink-1">{w.title}</h1>
           <p className="mt-1 text-[13px] leading-5 text-ink-2">
@@ -293,6 +293,15 @@ export default function Websites() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <div className="relative w-[190px] shrink-0">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder={w.searchPlaceholder}
+              className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            />
+          </div>
           <button
             type="button"
             onClick={() => setGroupForm({ mode: 'create' })}
@@ -310,21 +319,6 @@ export default function Websites() {
           </button>
         </div>
       </header>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-[280px]">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-          <input
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder={w.searchPlaceholder}
-            className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
-          />
-        </div>
-        <div className="text-[12px] text-ink-3">
-          {w.currentUser}<span className="text-ink-2">{profile?.display_name ?? '—'}</span>
-        </div>
-      </div>
 
       {isPending ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

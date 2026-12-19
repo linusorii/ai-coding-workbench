@@ -331,6 +331,8 @@ function SidebarBody({
                 {update.available ? (
                   <DropdownMenuItem
                     data-update-check=""
+                    /* 失败时把原因挂成原生提示：菜单里空间有限，但用户必须能看到是网络还是其它原因 */
+                    title={update.state?.status === 'error' ? update.state.message : undefined}
                     onSelect={(event) => {
                       event.preventDefault();
                       if (update.state?.status === 'downloaded') {
@@ -345,7 +347,9 @@ function SidebarBody({
                     ) : (
                       <RotateCw size={15} className="mr-2" />
                     )}
-                    <span className="flex-1">{tr('检查更新')}</span>
+                    <span className="flex-1">
+                      {update.state?.status === 'error' ? tr('重试检查') : tr('检查更新')}
+                    </span>
                     <span data-update-status="" className="text-[11px] text-ink-3">
                       {update.state?.status === 'downloading'
                         ? `${update.state.percent}%`

@@ -422,6 +422,43 @@ try {
   assertTheme(lightProjects, 'light');
   await shot('色彩-01-浅色我的项目.png');
 
+  /* 页头搜索框形态：/projects 与 /websites 都应是「190px 窄框 + 页头新建分组左侧 + 无当前用户文案」 */
+  const readBoardHeader = () => evJson(`(() => {
+    const root = document.querySelector('[data-app-content]') || document.body;
+    const input = [...root.querySelectorAll('input')].find((el) => (el.getAttribute('placeholder') || '').includes('搜索'));
+    if (!input) return { found: false };
+    const header = input.closest('header');
+    const box = input.parentElement;
+    const groupBtn = header ? [...header.querySelectorAll('button')].find((b) => (b.textContent || '').includes('新建分组')) : null;
+    const r = box.getBoundingClientRect();
+    const g = groupBtn ? groupBtn.getBoundingClientRect() : null;
+    return {
+      found: true,
+      inHeader: Boolean(header),
+      placeholder: input.getAttribute('placeholder'),
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+      gapToGroup: g ? Math.round(g.left - r.right) : null,
+      centerDelta: g ? Math.round(Math.abs(r.top + r.height / 2 - (g.top + g.height / 2))) : null,
+      currentUserText: (document.body.innerText || '').includes('当前用户'),
+    };
+  })()`);
+  const boardProjects = await readBoardHeader();
+  await waitForPage('/websites');
+  const boardWebsites = await readBoardHeader();
+  await waitForPage('/projects');
+  const boardOk = (b) =>
+    b.found && b.inHeader && b.width >= 186 && b.width <= 194 &&
+    b.gapToGroup !== null && b.gapToGroup >= 4 && b.gapToGroup <= 16 &&
+    b.centerDelta !== null && b.centerDelta <= 6 && b.currentUserText === false;
+  assert(
+    'T-03e',
+    '看板页搜索框为 190px 窄框且位于页头「新建分组」左侧，页面不再显示「当前用户」文案',
+    boardOk(boardProjects) && boardOk(boardWebsites) &&
+      String(boardProjects.placeholder || '').includes('搜索') && String(boardWebsites.placeholder || '').includes('搜索'),
+    { boardProjects, boardWebsites },
+  );
+
   /* 旧色残留扫描（浅色 /projects） */
   const scanOld = () =>
     evJson(`(() => {

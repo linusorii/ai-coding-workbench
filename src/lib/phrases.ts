@@ -7,6 +7,15 @@
  * 源文案保持原语言，另一语言查表替换；缺词条时回退源语言。
  */
 export const EN_PHRASES: Record<string, string> = {
+  '检查更新': 'Check for updates',
+  '重试检查': 'Retry check',
+  '已是最新': 'Up to date',
+  '失败': 'Failed',
+  '安装': 'Install',
+  '软件更新': 'Software update',
+  '稍后': 'Later',
+  '立即重启': 'Restart now',
+  '新版本 v{version} 已就绪，可立即更新。': 'Version v{version} is ready to install.',
   '暂无平台操作': 'No platform activity yet',
   '还没有平台操作记录': 'No admin actions recorded yet',
 
