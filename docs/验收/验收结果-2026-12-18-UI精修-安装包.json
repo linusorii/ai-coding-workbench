@@ -1,0 +1,335 @@
+{
+  "startedAt": "2026-12-18T12:35:45.543Z",
+  "mode": "installer",
+  "assertions": [
+    {
+      "id": "D-01",
+      "name": "安装包存在且 PE 版本信息正确（ProductName=AI创作工作栈，版本跟随 package.json）",
+      "pass": true,
+      "detail": {
+        "sizeMb": 116.5,
+        "meta": {
+          "ProductName": "AI创作工作栈",
+          "ProductVersion": "0.4.0"
+        }
+      }
+    },
+    {
+      "id": "D-02",
+      "name": "安装包静默安装成功：生成 AI创作工作栈.exe 与卸载程序",
+      "pass": true,
+      "detail": {
+        "status": 0,
+        "installedExe": true,
+        "uninstaller": "Uninstall AI创作工作栈.exe"
+      }
+    },
+    {
+      "id": "D-02b",
+      "name": "桌面与开始菜单快捷方式名为「AI创作工作栈」",
+      "pass": true,
+      "detail": {
+        "desktopShortcut": true,
+        "startMenuShortcut": true
+      }
+    },
+    {
+      "id": "D-03",
+      "name": "桌面窗口加载本机页面：标题/窗口顶栏为「AI创作工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏",
+      "pass": true,
+      "detail": {
+        "href": "http://127.0.0.1:42433/projects",
+        "title": "AI创作工作栈 — AI创作资源管理",
+        "theme": "light",
+        "hasKeyInUrl": false,
+        "origin": "http://127.0.0.1:42433",
+        "visible": "visible",
+        "viewport": [
+          1320,
+          842
+        ],
+        "product": "AI创作工作栈",
+        "titlebar": {
+          "height": 36,
+          "top": 0,
+          "drag": "drag",
+          "text": "AI创作工作栈"
+        },
+        "windowInfo": {
+          "platform": "win32",
+          "titleBarStyle": "hidden",
+          "overlay": {
+            "color": "#ededed",
+            "symbolColor": "#1c1c1c",
+            "height": 36
+          },
+          "maximized": false
+        },
+        "desktopBridge": "object",
+        "runtimeOrigin": "http://127.0.0.1:42433",
+        "expectedOverlay": "#ededed",
+        "productName": "AI创作工作栈"
+      }
+    },
+    {
+      "id": "D-04",
+      "name": "原生桥 client:hello 返回桌面形态：flavor=desktop、版本一致、数据目录为隔离 PD_HOME",
+      "pass": true,
+      "detail": {
+        "flavor": "desktop",
+        "version": "0.4.0",
+        "port": 42433,
+        "homeMatches": true
+      }
+    },
+    {
+      "id": "D-05",
+      "name": "我的项目页渲染 14 张项目卡（与种子快照一致，无控制台错误）",
+      "pass": true,
+      "detail": {
+        "cards": 14,
+        "summary": "共 14 个项目 · 17 条提示词",
+        "hasTitle": true,
+        "expectProjects": 14,
+        "consoleErrors": []
+      }
+    },
+    {
+      "id": "D-05a",
+      "name": "侧栏 185px、一级分组无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft",
+      "pass": true,
+      "detail": {
+        "sidebarWidth": 185,
+        "groupCount": 3,
+        "groupIcons": [
+          0,
+          0,
+          0
+        ],
+        "activeBar": false,
+        "activeBg": "color(srgb 0 0.419608 0.45098 / 0.11)",
+        "toggle": {
+          "slot": "button",
+          "variant": "ghost",
+          "size": "icon-sm",
+          "icon": "lucide lucide-panel-left"
+        },
+        "crumbs": [
+          {
+            "text": "AI项目",
+            "links": [
+              "/projects"
+            ],
+            "current": null
+          },
+          {
+            "text": "AI编程项目",
+            "links": [],
+            "current": "AI编程项目"
+          }
+        ],
+        "tenantVisible": false
+      }
+    },
+    {
+      "id": "D-05b",
+      "name": "面包屑为「AI项目 › AI编程项目」：无租户名，AI项目可点击，当前页 aria-current",
+      "pass": true,
+      "detail": {
+        "crumbs": [
+          {
+            "text": "AI项目",
+            "links": [
+              "/projects"
+            ],
+            "current": null
+          },
+          {
+            "text": "AI编程项目",
+            "links": [],
+            "current": "AI编程项目"
+          }
+        ],
+        "tenantVisible": false
+      }
+    },
+    {
+      "id": "D-05c",
+      "name": "收起/展开宽度 48↔185，收起态仍有二级入口图标",
+      "pass": true,
+      "detail": {
+        "collapsedWidth": 48,
+        "collapsedLinks": 7
+      }
+    },
+    {
+      "id": "D-05d",
+      "name": "面包屑悬停时文字变亮（text-2 → text-1）",
+      "pass": true,
+      "detail": {
+        "before": "rgb(82, 82, 82)",
+        "hovered": "rgb(28, 28, 28)"
+      }
+    },
+    {
+      "id": "D-05e",
+      "name": "详情页面包屑「AI项目 › AI编程项目 › 项目详情」，点击 AI项目 回到 /projects",
+      "pass": true,
+      "detail": {
+        "detailPath": "/projects/15",
+        "detailCrumbs": [
+          {
+            "text": "AI项目",
+            "links": [
+              "/projects"
+            ]
+          },
+          {
+            "text": "AI编程项目",
+            "links": [
+              "/projects"
+            ]
+          },
+          {
+            "text": "项目详情",
+            "links": []
+          }
+        ],
+        "path": "/projects"
+      }
+    },
+    {
+      "id": "D-05f",
+      "name": "页面主题切换后窗口按钮配色同步（深色 #141414/#f0f0f0）",
+      "pass": true,
+      "detail": {
+        "platform": "win32",
+        "titleBarStyle": "hidden",
+        "overlay": {
+          "color": "#141414",
+          "symbolColor": "#f0f0f0",
+          "height": 36
+        },
+        "maximized": false
+      }
+    },
+    {
+      "id": "D-06",
+      "name": "/data「数据与备份」展示桌面客户端信息，面包屑为「本机 › 数据与备份」",
+      "pass": true,
+      "detail": {
+        "path": "/data",
+        "hasTitle": true,
+        "desktopFlavorText": true,
+        "version": true,
+        "origin": true,
+        "stats": true,
+        "crumbs": [
+          {
+            "text": "本机",
+            "links": [
+              "/data"
+            ],
+            "current": null
+          },
+          {
+            "text": "数据与备份",
+            "links": [],
+            "current": "数据与备份"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D-07",
+      "name": "「立即备份」通过宿主写入当日快照并在页面提示",
+      "pass": true,
+      "detail": {
+        "beforeMtime": 1797597353365.3125,
+        "afterMtime": 1797597358541.1436,
+        "backups": [
+          "db-2026-12-18.json"
+        ],
+        "size": 1824988
+      }
+    },
+    {
+      "id": "D-08",
+      "name": "原生导出通道写出完整备份 JSON（项目 / 提示词数量与种子一致）",
+      "pass": true,
+      "detail": {
+        "saved": true,
+        "projects": 14,
+        "prompts": 17,
+        "notebooks": 11
+      }
+    },
+    {
+      "id": "D-09",
+      "name": "原生选取备份通道预览计数正确",
+      "pass": true,
+      "detail": {
+        "picked": true,
+        "name": "export-test.json",
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-wVNf4e\\home\\export-test.json",
+        "size": 1824988,
+        "counts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 11,
+          "groups": 3
+        }
+      }
+    },
+    {
+      "id": "D-10",
+      "name": "确认导入复用同一写入口并返回导入计数（数据保持一致）",
+      "pass": true,
+      "detail": {
+        "imported": true,
+        "counts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 11,
+          "groups": 3
+        },
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-wVNf4e\\home\\export-test.json"
+      }
+    },
+    {
+      "id": "D-11",
+      "name": "页面「关闭本地服务」通道会真正退出桌面进程并清理 runtime.json、释放端口",
+      "pass": true,
+      "detail": {
+        "exited": true,
+        "exitCode": 0,
+        "runtimeRemoved": true,
+        "portClosed": true
+      }
+    },
+    {
+      "id": "D-12",
+      "name": "静默卸载移除安装目录与快捷方式（安装包可完整卸载）",
+      "pass": true,
+      "detail": {
+        "status": 0,
+        "exeGone": true,
+        "uninstaller": "Uninstall AI创作工作栈.exe",
+        "desktopShortcutGone": true
+      }
+    }
+  ],
+  "screenshots": [
+    "UI-安装-01-我的项目.png",
+    "UI-安装-03-深色我的项目.png",
+    "UI-安装-02-数据与备份.png"
+  ],
+  "fatal": null,
+  "consoleErrors": [],
+  "finishedAt": "2026-12-18T12:36:02.361Z",
+  "summary": {
+    "total": 19,
+    "passed": 19,
+    "failed": []
+  }
+}
