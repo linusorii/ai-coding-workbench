@@ -418,14 +418,16 @@ select:focus-visible,
   display: inline-block;
   max-width: 100%;
   margin: 0 2px;
-  padding: 2px 8px;
+  /* 四周内边距统一 2px：标签贴合文件名词条，不再显得肥大 */
+  padding: 2px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   background: var(--surface-2);
   color: var(--text-1);
   font-size: 12px;
   line-height: 18px;
-  vertical-align: baseline;
+  /* 行内块带 overflow:hidden 时基线取盒底，baseline 会让标签整体偏上；text-bottom 让标签底边贴齐同行文字底部 */
+  vertical-align: text-bottom;
   cursor: default;
   user-select: none;
   text-decoration: none;

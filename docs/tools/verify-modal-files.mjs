@@ -773,6 +773,33 @@ try {
       noInlineImg === 0,
     { tag: shortcutTagInfo, inlineImages: noInlineImg, recordName: imageRecord.name },
   );
+  const tagBox = await evJson(`(() => {
+    const el = document.querySelector('${CELL_DIALOG} .rt-content [data-attachment]');
+    if (!el) return null;
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const p = el.closest('p') || el.parentElement;
+    const ps = getComputedStyle(p);
+    return {
+      paddingTop: s.paddingTop, paddingRight: s.paddingRight, paddingBottom: s.paddingBottom, paddingLeft: s.paddingLeft,
+      verticalAlign: s.verticalAlign,
+      height: Math.round(r.height * 10) / 10,
+      width: Math.round(r.width * 10) / 10,
+      parentLineHeight: ps.lineHeight,
+      parentFontSize: ps.fontSize,
+      top: Math.round(r.top * 10) / 10,
+      bottom: Math.round(r.bottom * 10) / 10,
+    };
+  })()`);
+  assert(
+    'P-01-style',
+    '标签内边距四周均为 2px；vertical-align:text-bottom 让标签底边与同行文字底部对齐（不再偏上）',
+    tagBox &&
+      tagBox.paddingTop === '2px' && tagBox.paddingRight === '2px' &&
+      tagBox.paddingBottom === '2px' && tagBox.paddingLeft === '2px' &&
+      tagBox.verticalAlign === 'text-bottom',
+    tagBox,
+  );
   const savedWithImage = await waitPromptContent(tempPrompt.id, (row) => row.content.includes(`/api/files/${imgId}/raw`));
   assert(
     'P-01-save',

@@ -8,11 +8,11 @@
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.10.0，含「资源 › 网站链接」与内嵌浏览器模块） | 当前状态 |
+| 系统 | 安装包（v0.11.0，含表格列精简 / 弹窗从触发点展开 / 附件标签样式精修） | 当前状态 |
 |---|---|---|
-| Windows x64 | `release/AI创作工作栈-Setup-0.10.0-x64.exe`（NSIS，约 116.5 MB） | **已在本机构建并实测安装 / 启动 / 卸载**（安装包验收 33/33）；安装后为 `AI创作工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
-| Linux x64 | `release/AI创作工作栈-0.10.0-amd64.deb`（Debian / Ubuntu，约 120.7 MB） | **已在本机构建并校验归档结构**（ar 成员 + 关键路径）；另有 AppImage 由 Linux 主机 / CI 产出 |
-| macOS（Apple 芯片 / Intel） | `AI创作工作栈-0.10.0-arm64.dmg` / `AI创作工作栈-0.10.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
+| Windows x64 | `release/AI创作工作栈-Setup-0.11.0-x64.exe`（NSIS，122,152,843 字节 ≈ 116.5 MB） | **已在本机构建并实测安装 / 启动 / 卸载**（安装包验收 33/33）；安装后为 `AI创作工作栈.exe`，桌面 / 开始菜单快捷方式同名 |
+| Linux x64 | `release/AI创作工作栈-0.11.0-amd64.deb`（Debian / Ubuntu，126,560,816 字节 ≈ 120.7 MB） | **已在本机构建并校验归档结构**（ar 成员 + app.asar / desktop / 可执行文件路径）；另有 AppImage 由 Linux 主机 / CI 产出 |
+| macOS（Apple 芯片 / Intel） | `AI创作工作栈-0.11.0-arm64.dmg` / `AI创作工作栈-0.11.0-x64.dmg`（另附 `.zip`） | 打包配置已就绪，需在 macOS 上构建，或推送 `v*` 标签由 GitHub Actions 产出 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
   之后从开始菜单或桌面图标启动的是独立桌面窗口，不再打开浏览器。
@@ -77,6 +77,7 @@ npm run desktop:dist -- --mac --arch=arm64          # macOS 上产出 dmg + zip
 表格最下方左侧还有一个「新增提示词」按钮（与页头右上角同一个动作），长列表不用再滚回顶部。
 拖动行首的**序号列**可上下调整顺序（按住显示抓手图标）；搜索过滤时禁用拖拽，避免"过滤后的下标"与全量顺序串位。顺序通过一次 RPC 重写 `sort_order`，失败回滚并提示。
 富文本以 HTML 存储、DOMPurify 白名单渲染；历史纯文本按标签特征识别后转义，列表摘要/复制会转回纯文本。编辑器按需加载（Tiptap 独立 chunk 418 kB），详情页主包仅 39 kB。
+附件标签（提示词内容 / 提炼总结 / 记事本等富文本编辑器与详情视图）：四周内边距统一 `2px`（紧凑贴合文件名），`vertical-align: text-bottom` 让标签底边与同行文字底部对齐（修复行内块 `overflow:hidden` + `baseline` 导致的标签偏上）。
 
 **图片**：截图可直接粘贴（Ctrl/⌘+V）或拖入编辑区，自动压缩为 WebP 内联进正文（长边 ≤1400，单张 ≤320 KB，超限会明确提示而不是静默降质）。不走上对象存储——签名地址 1 小时过期，而 `shared/` 前缀对所有登录用户可读，会破坏租户隔离。
 
@@ -172,6 +173,13 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-19 UI 精修 + 附件标签样式 + 全站弹窗从触发点展开（v0.11.0）**：
+  - 项目详情：去掉编号列（8 列：`# / 状态 / 模块 / 提示词内容 / 提炼总结 / 使用工具 / 使用模型 / 操作`，编号不在列表与弹窗显示，数据层只读保留）；模块列 `224 → 150px`；使用工具/使用模型列宽不变，单行编辑弹窗 `880 → 293px` 且去掉默认占位提示；操作列只保留「更多」（详情 / 编辑 / 删除，详情在编辑上方）；编辑弹窗 880px 字段与列对齐；无横向滚动条。
+  - 网站链接集合详情：去掉编号 / 分类 / 标签三列（分类、标签从类型 / 接口 / 数据表彻底移除，云迁移 `scripts/migrations/2026-12-19-website-links-drop-category-tags.sql`，本地加载与导入自动清理旧键，`PATCH category/tags` 400，删除 `WebsiteTagsInput.tsx`）；网站链接列单行显示、悬停下划线、点击直接打开；数据卡片单行；无横向滚动条；编辑弹窗 880px 与列对齐。
+  - 桌面内嵌浏览顶栏：48px，左侧 15px 纯地球图标 + 名称 + 状态（不显示网址）；外链 / 刷新 / 关闭均无边框纯图标按钮（关闭无文案）；顶栏铺满并预留系统窗口按钮区（Windows/Linux 右 138px、macOS 左 72px）。
+  - 弹窗原点：新增 `src/lib/dialogOrigin.ts`（全局指针 / 键盘起点写入 `:root --pd-origin-dx/dy`）+ `index.css` `v-dialog-*` 关键帧（合并居中平移并从触发点展开、关闭回缩），覆盖所有 Radix Dialog 与自建弹窗。
+  - 附件标签：`[data-attachment]` 内边距 `2px 8px → 2px`，`vertical-align: baseline → text-bottom`，标签底边与同行文字底部对齐（P-01-style 断言）。
+  - 验收：verify-project-detail 54/54、verify-website-links 57/57、verify-modal-files 60/60、verify-desktop-website 9/9、verify-desktop 源码 29/29、verify-client 19/19、verify-theme-client 45/45、安装包验收 33/33；验收文档 `docs/验收/2026-12-19-UI精修-验收文档.md`。产物 `release/AI创作工作栈-Setup-0.11.0-x64.exe`（122,152,843 字节，sha256 `76bb1da6…46a88ad4`）、`release/AI创作工作栈-0.11.0-amd64.deb`（126,560,816 字节，sha256 `5d852496…c4244`）。
 - **2026-12-18 资源 › 网站链接 + 编号只读 + 状态下拉重写（v0.10.0）**：
   - 一级菜单在「AI项目」下新增「资源」，二级「网站链接」→ `/websites`「我的网站链接」集合看板（新建集合 / 分组、拖拽分组与排序、搜索、集合信息 / 编辑 / 删除，结构与「AI编程项目」对齐，项目 → 集合、提示词 → 网站链接文案对齐）；集合详情 `/websites/:id` 表头严格为 `# | 编号 | 登录状态 | 名称 | 分类 | 标签 | 网站链接 | 账号密码 | 操作`，单元格自动保存弹窗（登录状态 / 分类 293px 紧凑列表，名称 / 标签 / 网址 880px）、拖拽排序、详情 / 编辑 / 删除、标签建议。
   - 数据层新增 `website_groups` / `website_collections` / `website_links` 三表（本地 `db.json` + `/api/website-*`，云端 `data.cloud.ts` / `schema.ts` / `scripts/migrations/2026-12-18-website-links.sql` 同签名）：写入时生成 `did`（`wgrp_` / `wcol_` / `wlnk_` + 24 hex）与业务编号（`WG-` / `WC-` / `WL-`），唯一性校验落库；规范化对自身编号做幂等判定（修复导入/重载时编号被重排的缺陷）；删除集合级联删链接、删除分组集合置空；整库导出 / 旧备份导入 / 缺 did/code 导入均规范化。
