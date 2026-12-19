@@ -737,7 +737,7 @@ try {
   ), detailCrumbs);
   assert('T-01', '详情页标题=集合名称、右上「新增网站链接」、搜索占位与提示、空状态与新增第一条', (
     detailHead.title === 'Work Console Pro' && detailHead.buttons.includes('新增网站链接') &&
-    detailHead.placeholder === '搜索名称或网址' && detailHead.hint.includes('双击单元格打开编辑弹窗') &&
+    detailHead.placeholder === '搜索名称或网址' &&
     detailHead.hint.includes('这个集合还没有网站链接') && detailHead.hint.includes('新增第一条网站链接')
   ), { title: detailHead.title, placeholder: detailHead.placeholder });
   await shot('网站链接-03-集合详情空状态.png');
@@ -775,6 +775,13 @@ try {
   assert('T-03', '表头严格为 # / 登录状态 / 名称 / 网站链接 / 账号密码 / 操作（编号、分类、标签列不显示）', (
     JSON.stringify(headers) === JSON.stringify(['#', '登录状态', '名称', '网站链接', '账号密码', '操作'])
   ), headers);
+  const bottomAddLinks = await evJson(`(() => {
+    const btns = [...document.querySelectorAll('button')].filter((b) => (b.textContent || '').trim() === '新增网站链接');
+    return { count: btns.length, allInHeader: btns.every((b) => Boolean(b.closest('header'))) };
+  })()`);
+  assert('T-03b', '列表下方不再有「新增网站链接」按钮：只剩右上角一个入口', (
+    bottomAddLinks.count === 1 && bottomAddLinks.allInHeader
+  ), bottomAddLinks);
   await shot('网站链接-04-新增第一行.png');
 
   // 已移除的三列：不存在对应表头与单元格

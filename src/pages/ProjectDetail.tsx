@@ -112,10 +112,14 @@ export default function ProjectDetail() {
     try {
       const maxSort = rows.reduce((max, row) => Math.max(max, row.sort_order), 0);
       const created = await createPrompt(projectId, maxSort + 1);
-      setRows((current) => [...current, created]);
+      /* 列表按 sort_order 倒序：新建的 max+1 属于第一行，本地也插到头部，避免刷新前停在末尾 */
+      setRows((current) => [created, ...current]);
       setKeyword('');
       setFocusId(created.id);
-      await queryClient.invalidateQueries({ queryKey: ['projects'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['prompts'] }),
+      ]);
       toast.success(tr('已新增一行，双击单元格开始填写'));
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : tr('新增失败'));
@@ -155,12 +159,21 @@ export default function ProjectDetail() {
 
   return (
     <div className="space-y-3">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-[260px]">
           <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink-1">{project.name}</h1>
         </div>
 
         <div className="flex items-center gap-2">
+          <div className="relative w-[190px]">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder={tr('搜索模块、内容、工具或模型')}
+              className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
+            />
+          </div>
           <button
             type="button"
             data-action="add-prompt"
@@ -173,21 +186,6 @@ export default function ProjectDetail() {
           </button>
         </div>
       </header>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-[300px]">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-          <input
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder={tr('搜索模块、内容、工具或模型')}
-            className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
-          />
-        </div>
-        <div className="text-[11.5px] text-ink-3">
-          {tr('双击单元格打开编辑弹窗')}
-        </div>
-      </div>
 
       <NotebooksBar projectId={projectId} />
 
@@ -237,12 +235,11 @@ export default function ProjectDetail() {
           onFocusConsumed={() => setFocusId(null)}
           onReorder={reorder}
           reorderDisabled={keyword.trim().length > 0}
-          onAdd={add}
-          adding={adding}
         />
       )}
 
       <PromptDetailDialog
+        key={detail?.id ?? 'none'}
         prompt={detail}
         onClose={() => setDetail(null)}
         onEdit={(prompt) => {

@@ -789,25 +789,14 @@ try {
     Math.abs(editInfo.width - 880) <= 1 && editInfo.toolPlaceholder === null && editInfo.modelPlaceholder === null
   ), { morePos, promptMenuItems, standaloneDetail, detailHasStatus, detailHasCode, editInfo, editOptions });
 
-  /* ---------------------------------------------------------- T3.3 列表底部新增 */
-  const beforeIds3 = new Set((await listPrompts()).map((p) => p.id));
-  const bottomAdd = await evJson(`(() => {
+  /* ---------------------------------------------------------- T3.3 列表底部不再有新增按钮 */
+  const addButtons = await evJson(`(() => {
     const btns = [...document.querySelectorAll('button')].filter((b) => (b.textContent || '').trim() === '新增提示词');
-    const last = btns[btns.length - 1];
-    if (!last) return null;
-    last.scrollIntoView({ block: 'center' });
-    const r = last.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2, count: btns.length };
+    return { count: btns.length, allInHeader: btns.every((b) => Boolean(b.closest('header'))) };
   })()`);
-  await mouseClick(bottomAdd.x, bottomAdd.y);
-  const bottomDialog = await waitPopover(8000, true);
-  await click('[data-slot="dialog-content"][data-cell-editor] button[aria-label="关闭"]');
-  await waitPopoverClosed();
-  const added3 = (await listPrompts()).filter((p) => !beforeIds3.has(p.id)).map((p) => p.id);
-  cleanup.tempPromptIds.push(...added3);
-  assert('T3.3', '列表底部「新增提示词」同样默认打开「提示词内容」弹窗', (
-    bottomDialog.title === '提示词内容' && bottomDialog.hasEditor === true && bottomAdd.count >= 2
-  ), { title: bottomDialog.title, buttonCount: bottomAdd.count });
+  assert('T3.3', '列表下方不再有「新增提示词」按钮：页面上只剩右上角一个新增入口', (
+    addButtons.count === 1 && addButtons.allInHeader
+  ), addButtons);
 
   // 清理临时提示词并刷新
   for (const id of cleanup.tempPromptIds) await api(`/prompts/${id}`, { method: 'DELETE' });

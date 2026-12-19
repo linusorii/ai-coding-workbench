@@ -10,7 +10,6 @@ import {
   Loader2,
   MoreHorizontal,
   Pencil,
-  Plus,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -76,9 +75,6 @@ export interface WebsiteLinkTableProps {
   onReorder?: (fromId: number, toIndex: number) => void;
   /** 搜索过滤时顺序与全量不一致，禁用拖拽避免串位 */
   reorderDisabled?: boolean;
-  /** 列表底部的新增按钮（与页头右上角同一个动作） */
-  onAdd?: () => void;
-  adding?: boolean;
 }
 
 export function WebsiteLinkTable({
@@ -95,8 +91,6 @@ export function WebsiteLinkTable({
   rowNumber,
   onReorder,
   reorderDisabled = false,
-  onAdd,
-  adding = false,
 }: WebsiteLinkTableProps) {
   const [editing, setEditing] = useState<WebsiteEditingState | null>(null);
   const [dragId, setDragId] = useState<number | null>(null);
@@ -317,20 +311,6 @@ export function WebsiteLinkTable({
             <div data-drop-indicator className="h-0.5 rounded-full bg-brand" />
           ) : null}
 
-          {onAdd ? (
-            <div className="mt-3 flex items-center">
-              <button
-                type="button"
-                data-action="add-website-link-bottom"
-                onClick={onAdd}
-                disabled={adding}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
-              >
-                {adding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />}
-                {tr('新增网站链接')}
-              </button>
-            </div>
-          ) : null}
         </div>
       </div>
 
