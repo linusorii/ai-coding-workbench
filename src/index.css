@@ -1,0 +1,462 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * 设计令牌（唯一来源）—— 取自 OpenFilm 的色彩风格体系：
+ *   packages/openfilm/studio/ui/src/globals.css（:root / [data-theme]）
+ *
+ * 规则：
+ *   · 灰阶表面承载层级，颜色只表达含义；地面 → 侧栏(panel) → 内容/弹窗(raised) 三级表面；
+ *   · 主操作 = 墨色（浅色近黑 / 深色近白），强调色只有一支青绿，仅用于选中 / 当前 / 聚焦；
+ *   · 成功 / 警告 / 危险沿用 OpenFilm 的 ok / warn / err，信息色与画布选中蓝同源；
+ *   · 字段、悬停、按下用半透明层，叠在任何表面上都成立；
+ *   · 半透明浅底由 color-mix 在令牌层生成（Tailwind 3 对 var() 颜色加 /xx 透明度不生效，禁止在组件里写 bg-xxx/xx）。
+ */
+@layer base {
+  :root,
+  [data-theme='light'] {
+    /* ── 表面 ── */
+    --bg: #ededed;
+    --surface: #ffffff;
+    --surface-panel: #f8f8f8;
+    --surface-2: rgba(0, 0, 0, 0.055);
+    --surface-3: rgba(0, 0, 0, 0.095);
+    --bg-hover: rgba(0, 0, 0, 0.045);
+    --bg-pressed: rgba(0, 0, 0, 0.095);
+    --bg-selected: color-mix(in srgb, var(--accent) 11%, transparent);
+
+    /* ── 线 ── */
+    --border: rgba(0, 0, 0, 0.085);
+    --border-strong: rgba(0, 0, 0, 0.16);
+    --border-soft: rgba(0, 0, 0, 0.055);
+
+    /* ── 文字（三级） ── */
+    --text-1: #1c1c1c;
+    --text-2: #525252;
+    --text-3: #666666;
+
+    /* ── 主操作（墨色） ── */
+    --primary: #1c1c1c;
+    --primary-hover: #353535;
+    --on-primary: #ffffff;
+
+    /* ── 强调（青绿：选中 / 当前 / 聚焦） ── */
+    --accent: #006b73;
+    --accent-strong: #00545a;
+    --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+    --accent-2: #0e8a93;
+    --on-accent: #ffffff;
+
+    /* ── 状态 ── */
+    --success: #176a3b;
+    --success-soft: color-mix(in srgb, var(--success) 12%, transparent);
+    --warning: #914d05;
+    --warning-soft: color-mix(in srgb, var(--warning) 12%, transparent);
+    --danger: #b92d28;
+    --danger-soft: color-mix(in srgb, var(--danger) 10%, transparent);
+    --on-danger: #ffffff;
+    --info: #2160be;
+    --info-soft: color-mix(in srgb, var(--info) 12%, transparent);
+
+    /* ── 图表色板（同色相体系：青绿 / 蓝 / 绿 / 琥珀 / 红 / 灰紫） ── */
+    --chart-1: #006b73;
+    --chart-2: #2160be;
+    --chart-3: #176a3b;
+    --chart-4: #914d05;
+    --chart-5: #b92d28;
+    --chart-6: #6a5a9e;
+
+    /* ── 品牌风色（头像 / 品牌渐变） ── */
+    --brand-wind-from: #2f9e63;
+    --brand-wind-mid: #3cbc93;
+    --brand-wind-to: #55bfd0;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.05);
+    --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.055);
+    --radius: 0.5625rem;
+    color-scheme: light;
+  }
+
+  .dark,
+  [data-theme='dark'] {
+    /* ── 表面 ── */
+    --bg: #141414;
+    --surface: #202020;
+    --surface-panel: #191919;
+    --surface-2: rgba(255, 255, 255, 0.08);
+    --surface-3: rgba(255, 255, 255, 0.12);
+    --bg-hover: rgba(255, 255, 255, 0.06);
+    --bg-pressed: rgba(255, 255, 255, 0.12);
+    --bg-selected: color-mix(in srgb, var(--accent) 15%, transparent);
+
+    /* ── 线 ── */
+    --border: rgba(240, 240, 255, 0.075);
+    --border-strong: rgba(240, 240, 255, 0.15);
+    --border-soft: rgba(240, 240, 255, 0.055);
+
+    /* ── 文字（三级；三级由 OpenFilm 的 #717177 提亮至 #8c8c94 以满足 4.5:1） ── */
+    --text-1: #f0f0f0;
+    --text-2: #a3a3a3;
+    --text-3: #8c8c94;
+
+    /* ── 主操作（墨色反转） ── */
+    --primary: #ebebed;
+    --primary-hover: #ffffff;
+    --on-primary: #0a0a0c;
+
+    /* ── 强调（青绿） ── */
+    --accent: #00bec8;
+    --accent-strong: #4dd6de;
+    --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+    --accent-2: #5fd9e1;
+    --on-accent: #00262a;
+
+    /* ── 状态 ── */
+    --success: #4cc27a;
+    --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
+    --warning: #f0b03c;
+    --warning-soft: color-mix(in srgb, var(--warning) 14%, transparent);
+    --danger: #f2665f;
+    --danger-soft: color-mix(in srgb, var(--danger) 14%, transparent);
+    --on-danger: #240605;
+    --info: #6aa9f5;
+    --info-soft: color-mix(in srgb, var(--info) 14%, transparent);
+
+    /* ── 图表色板 ── */
+    --chart-1: #00bec8;
+    --chart-2: #6aa9f5;
+    --chart-3: #4cc27a;
+    --chart-4: #f0b03c;
+    --chart-5: #f2665f;
+    --chart-6: #a58fd6;
+
+    /* ── 品牌风色 ── */
+    --brand-wind-from: #5ecb92;
+    --brand-wind-mid: #66d8b8;
+    --brand-wind-to: #7fd3e4;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-canvas text-ink-1 font-sans text-[14px] leading-5;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    letter-spacing: -0.006em;
+  }
+
+  /* Theme crossfade — 180ms on themed properties */
+  body, .themed, .themed *, .themed *::before, .themed *::after {
+    transition-property: background-color, color, border-color, fill, stroke;
+    transition-duration: 180ms;
+    transition-timing-function: ease;
+  }
+
+  ::selection {
+    background: var(--bg-selected);
+    color: var(--text-1);
+  }
+
+  *:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    outline-offset: 2px;
+  }
+
+  /* Slim scrollbars for app surfaces */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  *::-webkit-scrollbar { width: 8px; height: 8px; }
+  *::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer components {
+  /* 卡片表面：raised + 细线 + 轻阴影（OpenFilm 只有浮层才用大阴影） */
+  .v-card {
+    @apply rounded-xl border border-line bg-surface shadow-card;
+  }
+
+  /* 面板（侧栏 / 分组容器 / 表头） */
+  .v-panel {
+    @apply rounded-xl border border-line bg-panel;
+  }
+
+  .v-label {
+    @apply text-[11px] font-medium uppercase tracking-[0.04em] text-ink-3;
+  }
+
+  .tnum {
+    font-feature-settings: "tnum";
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Skeleton shimmer (1.6s sweep) */
+  .v-skeleton {
+    @apply rounded-md;
+    background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+    background-size: 800px 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  /* Live emerald pulse dot */
+  .v-live-dot {
+    position: relative;
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--success);
+  }
+  .v-live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--success);
+    animation: live-pulse 2s ease-out infinite;
+  }
+
+  /* 状态浅底：令牌层已用 color-mix 生成（组件里不要写 bg-success/10，Tailwind 3 对 var() 颜色无效） */
+  .v-status-tint-info { background-color: var(--info-soft); }
+  .v-status-tint-success { background-color: var(--success-soft); }
+  .v-status-tint-warning { background-color: var(--warning-soft); }
+  .v-status-tint-danger { background-color: var(--danger-soft); }
+  .v-status-tint-accent { background-color: var(--accent-soft); }
+
+  /* 弹窗动效：从触发点（--pd-origin-dx/dy，见 lib/dialogOrigin.ts）展开到居中位置。
+     居中弹窗用 translate(-50%,-50%) 定位，关键帧必须把这段平移并入 transform，
+     否则首帧会落在视口中心 → 视觉上从右下角滑入。 */
+  .v-dialog-motion[data-state='open'] {
+    animation: v-dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .v-dialog-motion[data-state='closed'] {
+    animation: v-dialog-out 200ms ease-in both;
+  }
+  /* 用 flex / grid 居中的自建弹窗（未用 translate 定位） */
+  .v-dialog-motion-flow {
+    animation: v-dialog-flow-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  /* 用 top/left 50% + translate(-50%,-50%) 定位的自建浮窗（如记事本面板） */
+  .v-dialog-motion-center {
+    animation: v-dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Brand wind gradient（OpenFilm --brand-wind-*） */
+  .v-brand-gradient {
+    background-image: linear-gradient(135deg, var(--brand-wind-from), var(--brand-wind-mid) 55%, var(--brand-wind-to));
+  }
+
+  /* Aurora backdrop（认证页 / 深色主视觉） */
+  .v-aurora {
+    position: relative;
+    overflow: hidden;
+  }
+  .v-aurora::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    background:
+      radial-gradient(38% 42% at 24% 30%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 70%),
+      radial-gradient(34% 38% at 74% 24%, color-mix(in srgb, var(--brand-wind-to) 36%, transparent), transparent 70%),
+      radial-gradient(40% 44% at 58% 78%, color-mix(in srgb, var(--brand-wind-mid) 40%, transparent), transparent 70%);
+    filter: blur(80px);
+    animation: aurora-drift 24s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+}
+
+@keyframes aurora-drift {
+  0%   { transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1); }
+  50%  { transform: translate3d(3%, 2%, 0) rotate(4deg) scale(1.06); }
+  100% { transform: translate3d(-2%, 3%, 0) rotate(-3deg) scale(1.02); }
+}
+
+@keyframes v-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--pd-origin-dx, 0px), var(--pd-origin-dy, 0px)) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(0px, 0px) scale(1);
+  }
+}
+@keyframes v-dialog-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(0px, 0px) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--pd-origin-dx, 0px), var(--pd-origin-dy, 0px)) scale(0.94);
+  }
+}
+@keyframes v-dialog-flow-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--pd-origin-dx, 0px), var(--pd-origin-dy, 0px)) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-live-dot::after, .v-aurora::before { animation: none; }
+  .v-skeleton { animation: none; }
+}
+
+/* ---------------------------------------------------------------- 富文本 */
+.rt-content,
+.rt-view {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-1);
+}
+.rt-content {
+  min-height: inherit;
+  outline: none;
+}
+.rt-content > * + *,
+.rt-view > * + * {
+  margin-top: 6px;
+}
+.rt-content p,
+.rt-view p {
+  margin: 0;
+}
+.rt-content ul,
+.rt-view ul {
+  list-style: disc;
+  padding-left: 20px;
+}
+.rt-content ol,
+.rt-view ol {
+  list-style: decimal;
+  padding-left: 20px;
+}
+.rt-content li,
+.rt-view li {
+  margin: 2px 0;
+}
+.rt-content blockquote,
+.rt-view blockquote {
+  border-left: 3px solid var(--border-strong);
+  padding-left: 10px;
+  color: var(--text-2);
+}
+.rt-content code,
+.rt-view code {
+  background: var(--surface-3);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+}
+.rt-content pre,
+.rt-view pre {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.rt-content pre code,
+.rt-view pre code {
+  background: none;
+  padding: 0;
+}
+.rt-content h1 { font-size: 18px; font-weight: 600; }
+.rt-content h2 { font-size: 16px; font-weight: 600; }
+.rt-content h3 { font-size: 14px; font-weight: 600; }
+.rt-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--text-3);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+/* 内联图片（粘贴/拖入的截图）：撑满可用宽度但不超过容器，避免长图把弹窗顶爆 */
+.rt-content img,
+.rt-view img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 6px 0;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+.rt-content img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 输入类控件聚焦时只用边框变色提示，不出现外发光/阴影。
+   Tailwind 的 ring 走 box-shadow，这里用 !important 压住组件库自带的 ring。 */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[contenteditable='true']:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* 附件标签（粘贴的截图 / 文件）：正文里只存链接与元数据，文件本体在项目文件夹 */
+[data-attachment] {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 2px;
+  /* 四周内边距统一 2px：标签贴合文件名词条，不再显得肥大 */
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: 12px;
+  line-height: 18px;
+  /* 行内块带 overflow:hidden 时基线取盒底，baseline 会让标签整体偏上；text-bottom 让标签底边贴齐同行文字底部 */
+  vertical-align: text-bottom;
+  cursor: default;
+  user-select: none;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-attachment][data-kind="image"] {
+  cursor: zoom-in;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border-strong));
+  color: var(--accent-strong);
+}
+[data-attachment][data-kind="file"] {
+  cursor: pointer;
+}
+[data-attachment]:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.rt-content [data-attachment].ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Electron 自绘窗口顶栏：整条可拖动；内部的交互元素需要显式 no-drag。 */
+.app-drag-region {
+  -webkit-app-region: drag;
+}
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}

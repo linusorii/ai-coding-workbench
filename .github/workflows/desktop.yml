@@ -1,0 +1,101 @@
+# 桌面客户端安装包：Windows NSIS exe、macOS dmg/zip（arm64 + x64）。Linux 不发布。
+#
+# 触发：
+#   · 手动 workflow_dispatch
+#   · 推送 v* 标签（构建完成后自动创建 / 更新同名 GitHub Release，附上全部安装包）
+#
+# 说明：
+#   · 四个构建任务分别在目标系统上运行（Windows 安装包需在 Windows 或 macOS 上构建；
+#     macOS dmg 必须在 macOS 上构建；Linux AppImage 需在 Linux 上构建）。
+#   · 默认不签名（CSC_IDENTITY_AUTO_DISCOVERY=false）。要发布正式签名版时，在仓库 Secrets
+#     配置 CSC_LINK / CSC_KEY_PASSWORD（Windows 证书）或 macOS Developer ID 证书，并去掉该环境变量。
+#   · 产物统一输出到仓库根目录 release/，由 upload-artifact 收集；tag 构建会一并挂到 Release。
+name: desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            artifact: ai-creation-workstack-windows-x64
+            run: npm run desktop:dist -- --win --arch=x64
+          - name: macos-arm64
+            os: macos-15
+            artifact: ai-creation-workstack-macos-arm64
+            run: npm run desktop:dist -- --mac --arch=arm64
+          - name: macos-x64
+            os: macos-15
+            artifact: ai-creation-workstack-macos-x64
+            run: npm run desktop:dist -- --mac --arch=x64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Install desktop dependencies
+        run: npm --prefix desktop install --no-audit --no-fund
+
+      - name: Ensure Electron binary
+        # Electron 45 起 npm install 不再自动下载二进制，需要显式执行安装脚本（幂等）
+        run: node desktop/node_modules/electron/install.js
+
+      - name: Build installers
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: ${{ matrix.run }}
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/*.dmg
+            release/*.zip
+            release/latest*.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -lh dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
