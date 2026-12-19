@@ -141,10 +141,10 @@ export function WebsiteBrowserDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [link, onClose]);
 
-  if (!link) return null;
-
-  const bridge = embeddedWebsiteBridge();
-  if (!bridge) return null;
+  const desktop = desktopBridge();
+  if (!link || !desktop?.website) return null;
+  const bridge = desktop.website;
+  const isMac = desktop.platform === 'darwin';
 
   const reload = (): void => {
     setPhase('loading');
@@ -161,39 +161,36 @@ export function WebsiteBrowserDialog({
     });
   };
 
-  const desktop = desktopBridge();
-  const isMac = desktop?.platform === 'darwin';
   const displayName = websiteLinkDisplayName(link);
   const initial = websiteLoginStatusOption(link.login_status).label;
 
   return createPortal(
     <div data-website-browser="" className="fixed inset-0 z-[100] flex flex-col bg-canvas">
-      {/* 顶栏高度与系统页面顶栏一致（h-16 = 64px）；铺满窗口顶部并预留原生窗口按钮区域
-          （Windows/Linux 右 138px、macOS 左 72px），整条可拖动，按钮组 no-drag；左侧只留小号 Logo + 名称/状态，不显示网址。 */}
+      {/* 顶栏即窗口标题栏：高度取主进程 titleBarHeight，与原生最小化/最大化/关闭处在同一条带；
+          铺满窗口顶部并预留原生按钮区域（Windows/Linux 右 138px、macOS 左 72px），
+          整条可拖动，按钮组 no-drag；左侧只留小号 Logo + 名称/状态，不显示网址。 */}
       <header
+        data-website-browser-header=""
+        style={{ height: desktop.titleBarHeight }}
         className={cn(
-          'app-drag-region themed flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface',
-          desktop
-            ? isMac
-              ? 'pl-[72px] pr-3 sm:pr-4 lg:pr-6'
-              : 'pl-3 pr-[138px] sm:pl-4 lg:pl-6'
-            : 'px-3 sm:px-4 lg:px-6',
+          'app-drag-region themed flex shrink-0 items-center gap-2 border-b border-line bg-surface',
+          isMac ? 'pl-[72px] pr-3' : 'pl-3 pr-[138px]',
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <Globe size={15} className="shrink-0 text-ink-2" />
-          <span className="truncate text-[13.5px] font-medium text-ink-1" title={displayName}>
+          <Globe size={14} className="shrink-0 text-ink-2" />
+          <span className="truncate text-[12.5px] font-medium text-ink-1" title={displayName}>
             {displayName}
           </span>
           <span
             data-website-browser-status={phase}
             className={cn(
-              'inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium leading-none',
+              'inline-flex h-[18px] shrink-0 items-center gap-1 rounded-full px-1.5 text-[10.5px] font-medium leading-none',
               phaseClass(phase),
             )}
           >
             {phase === 'loading' || phase === 'opening' || phase === 'logging-in' ? (
-              <Loader2 size={10} className="animate-spin" />
+              <Loader2 size={9} className="animate-spin" />
             ) : null}
             {tr(PHASE_LABEL[phase])}
           </span>
@@ -214,7 +211,7 @@ export function WebsiteBrowserDialog({
             onClick={openExternal}
             aria-label={tr('在默认浏览器中打开')}
             title={tr('在默认浏览器中打开')}
-            className="grid h-8 w-8 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
+            className="grid h-7 w-7 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
           >
             <ExternalLink size={15} />
           </button>
@@ -224,7 +221,7 @@ export function WebsiteBrowserDialog({
             onClick={reload}
             aria-label={tr('刷新')}
             title={tr('刷新')}
-            className="grid h-8 w-8 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
+            className="grid h-7 w-7 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
           >
             <RefreshCw size={15} />
           </button>
@@ -234,7 +231,7 @@ export function WebsiteBrowserDialog({
             onClick={onClose}
             aria-label={tr('关闭内嵌浏览')}
             title={tr('关闭')}
-            className="grid h-8 w-8 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
+            className="grid h-7 w-7 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
           >
             <X size={16} />
           </button>

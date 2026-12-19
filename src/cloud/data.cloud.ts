@@ -375,8 +375,8 @@ export async function listPrompts(projectId: number): Promise<Prompt[]> {
     .select('*')
     .eq('project_id', projectId)
     .eq('owner_id', ownerId)
-    .order('sort_order', { ascending: true })
-    .order('id', { ascending: true });
+    .order('sort_order', { ascending: false })
+    .order('id', { ascending: false });
   return unwrap(result) as Prompt[];
 }
 
@@ -386,8 +386,8 @@ export async function listProjectPromptsAsAdmin(projectId: number): Promise<Prom
     .from('prompts')
     .select('*')
     .eq('project_id', projectId)
-    .order('sort_order', { ascending: true })
-    .order('id', { ascending: true });
+    .order('sort_order', { ascending: false })
+    .order('id', { ascending: false });
   return unwrap(result) as Prompt[];
 }
 
@@ -558,8 +558,8 @@ export async function listWebsiteLinks(collectionId: number): Promise<WebsiteLin
     .select('*')
     .eq('collection_id', collectionId)
     .eq('owner_id', ownerId)
-    .order('sort_order', { ascending: true })
-    .order('id', { ascending: true });
+    .order('sort_order', { ascending: false })
+    .order('id', { ascending: false });
   return unwrap(result) as unknown as WebsiteLink[];
 }
 

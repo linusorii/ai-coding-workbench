@@ -32,8 +32,8 @@ const COMPACT_PANEL_WIDTH = 293;
 
 /**
  * 网站链接单元格编辑弹窗（居中 Radix Dialog）：
- * 登录状态为 293px 紧凑选项列表（点选即保存并关闭）；
- * 名称 / 网站链接为 880px 编辑器，自动保存节拍与提示词单元格完全一致
+ * 登录状态 293px 紧凑选项列表（点选即保存并关闭）；名称同样 293px 单行输入（原为 880px）；
+ * 网站链接保留 880px 编辑器，自动保存节拍与提示词单元格完全一致
  * （900ms 防抖 + 10s 心跳 + 关闭前 flush；保存串行；失败留在弹窗显示原因）。
  * 编号由服务端生成且只读，不在界面与弹窗中出现。
  */
@@ -187,7 +187,8 @@ export function WebsiteCellEditor({
 
   const { field } = editing;
   const label = FIELD_LABELS[field];
-  const compact = field === 'login_status';
+  /** 登录状态与名称用 293px 紧凑面板（单字段、内容短）；网站链接仍 880px，地址可能很长 */
+  const compact = field === 'login_status' || field === 'name';
 
   const statusText =
     saveState === 'saving'

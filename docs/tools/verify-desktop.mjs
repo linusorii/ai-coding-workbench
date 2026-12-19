@@ -285,7 +285,9 @@ async function main() {
       /^http:\/\/127\.0\.0\.1:\d+$/.test(runtime.origin) &&
       runtime.home === HOME &&
       page.product === PRODUCT.name &&
-      page.titlebar?.height === 36 &&
+      page.windowInfo?.titleBarHeight > 0 &&
+      page.titlebar?.height === page.windowInfo?.titleBarHeight &&
+      page.windowInfo?.overlay?.height === page.windowInfo?.titleBarHeight &&
       page.titlebar?.top === 0 &&
       page.titlebar?.drag === 'drag' &&
       !page.titlebar?.text.includes(PRODUCT.tagline) &&

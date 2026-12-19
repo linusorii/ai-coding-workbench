@@ -901,7 +901,10 @@ export function PromptTable({
                   )}
                   style={{ paddingTop: CELL_PAD_Y + 1 }}
                 >
-                  <span className={canReorder ? 'group-hover/handle:hidden' : undefined}>
+                  <span
+                    data-row-number=""
+                    className={canReorder ? 'group-hover/handle:hidden' : undefined}
+                  >
                     {String(rowNumber ? rowNumber(prompt) : index + 1).padStart(2, '0')}
                   </span>
                   {canReorder ? (

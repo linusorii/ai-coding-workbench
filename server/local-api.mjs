@@ -715,6 +715,24 @@ const sortBy = (arr, ...keys) => {
   return list;
 };
 
+/**
+ * 倒序（键值大的在前）。提示词与网站链接两张表统一用「sort_order 越大越靠前」：
+ * 新建时取 max+1 即落在最上方，调序时把视觉顺序换算成 n-1 的递减编号，序号列自然从大到小。
+ */
+const sortByDesc = (arr, ...keys) => {
+  const list = [...arr];
+  list.sort((a, b) => {
+    for (const key of keys) {
+      const av = a[key] ?? 0;
+      const bv = b[key] ?? 0;
+      if (av === bv) continue;
+      return av > bv ? -1 : 1;
+    }
+    return 0;
+  });
+  return list;
+};
+
 /** 项目对象补齐聚合计数，形状与云端 `prompts(count)` 一致 */
 function withCounts(project) {
   const count = db.prompts.filter((p) => p.project_id === project.id).length;
@@ -1180,7 +1198,7 @@ route('GET', /^\/api\/projects\/(\d+)\/prompts$/, async (m, req) => {
   const projectId = Number(m[1]);
   const owned = db.projects.some((p) => p.id === projectId && p.owner_id === req.account.id);
   if (!owned) return [404, { error: '项目不存在' }];
-  return [200, sortBy(db.prompts.filter((p) => p.project_id === projectId), 'sort_order', 'id')];
+  return [200, sortByDesc(db.prompts.filter((p) => p.project_id === projectId), 'sort_order', 'id')];
 });
 
 route('POST', /^\/api\/projects\/(\d+)\/prompts$/, async (m, req) => {
@@ -1249,9 +1267,11 @@ route('POST', /^\/api\/prompts\/reorder$/, async (_m, req) => {
   const { project_id, ids } = await readBody(req);
   const owned = db.projects.some((p) => p.id === project_id && p.owner_id === req.account.id);
   if (!owned) return [404, { error: '项目不存在' }];
-  (ids ?? []).forEach((id, index) => {
+  const list = Array.isArray(ids) ? ids : [];
+  list.forEach((id, index) => {
     const prompt = db.prompts.find((p) => p.id === id && p.project_id === project_id);
-    if (prompt) prompt.sort_order = index + 1;
+    /* 视觉顺序从顶到底 → 递减编号（顶部最大），与列表的倒序渲染保持同一方向 */
+    if (prompt) prompt.sort_order = list.length - index;
   });
   await persist();
   return [200, {}];
@@ -1466,7 +1486,7 @@ route('GET', /^\/api\/website-collections\/(\d+)\/links$/, async (m, req) => {
   if (!collection) return [404, { error: '集合不存在' }];
   return [
     200,
-    sortBy(
+    sortByDesc(
       db.website_links.filter((link) => link.collection_id === collection.id),
       'sort_order',
       'id',
@@ -1573,9 +1593,11 @@ route('POST', /^\/api\/website-links\/reorder$/, async (_m, req) => {
   const { collection_id, ids } = await readBody(req);
   const collection = ownedWebsiteCollection(req, Number(collection_id));
   if (!collection) return [404, { error: '集合不存在' }];
-  (Array.isArray(ids) ? ids : []).forEach((id, index) => {
+  const list = Array.isArray(ids) ? ids : [];
+  list.forEach((id, index) => {
     const link = db.website_links.find((item) => item.id === Number(id) && item.collection_id === collection.id);
-    if (link) link.sort_order = index + 1;
+    /* 与提示词同一方向：视觉顶部编号最大 */
+    if (link) link.sort_order = list.length - index;
   });
   await persist();
   return [200, {}];

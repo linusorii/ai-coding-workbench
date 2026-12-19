@@ -14,6 +14,7 @@ import { useProject, usePrompts } from '@/cloud/hooks';
 import { createPrompt, deletePrompt, reorderPrompts, updatePrompt, type PromptPatch } from '@/cloud/data';
 import type { Prompt } from '@/cloud/types';
 import { promptStatusLabel } from '@/lib/promptStatus';
+import { descRowNumber, withDescSortOrder } from '@/lib/sortOrder';
 import { PromptTable, PromptDetailDialog } from '@/components/prompts/PromptTable';
 import { NotebooksBar } from '@/components/prompts/NotebooksBar';
 import { PromptEditDialog } from '@/components/prompts/PromptEditDialog';
@@ -61,7 +62,7 @@ export default function ProjectDetail() {
 
   const numberById = useMemo(() => {
     const map = new Map<number, number>();
-    rows.forEach((row, index) => map.set(row.id, index + 1));
+    rows.forEach((row, index) => map.set(row.id, descRowNumber(rows.length, index)));
     return map;
   }, [rows]);
 
@@ -88,7 +89,7 @@ export default function ProjectDetail() {
     if (next.every((row, index) => row.id === rows[index].id)) return;
 
     const before = rows;
-    const renumbered = next.map((row, index) => ({ ...row, sort_order: index + 1 }));
+    const renumbered = withDescSortOrder(next);
     setRows(renumbered);
     try {
       await reorderPrompts(projectId, renumbered.map((row) => row.id));

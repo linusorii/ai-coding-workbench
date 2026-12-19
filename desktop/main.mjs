@@ -96,11 +96,19 @@ ipcMain.on('desktop:set-overlay', (event, colors) => {
   }
 });
 
+/* 标题栏高度是窗口 chrome 的唯一真源：preload 在装载期同步取一次，
+   页面里的自绘顶栏（[data-app-titlebar]）与全屏内嵌浏览顶栏都按这个值渲染，
+   不再各自写死像素，避免三者出现高度差。 */
+ipcMain.on('desktop:titlebar-height', (event) => {
+  event.returnValue = TITLEBAR_HEIGHT;
+});
+
 ipcMain.handle('desktop:info', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   return {
     platform: process.platform,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
+    titleBarHeight: TITLEBAR_HEIGHT,
     overlay: currentOverlay,
     maximized: Boolean(win && !win.isDestroyed() && win.isMaximized()),
   };

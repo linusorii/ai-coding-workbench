@@ -48,7 +48,8 @@ import {
  */
 
 const GRID = '40px 108px minmax(0, 1.25fr) minmax(0, 2.4fr) minmax(0, 1.15fr) 152px';
-const CELL_PAD_Y = 10;
+/** 单元格上下内边距：与 32px 最小行高配合，单行内容紧凑不空旷 */
+const CELL_PAD_Y = 5;
 
 const HEADERS: Array<{ key: string; label: string; center?: boolean; right?: boolean }> = [
   { key: 'index', label: '#', center: true },
@@ -107,11 +108,11 @@ export function WebsiteLinkTable({
   const canReorder = Boolean(onReorder) && !reorderDisabled;
   const canEmbed = Boolean(embeddedWebsiteBridge());
 
-  /** 新增一行后自动打开「名称」编辑弹窗 */
+  /** 新增一行后自动打开「网站链接」编辑弹窗（网址是这一行最需要先录的内容，名称为非必填） */
   useEffect(() => {
     if (!focusId) return;
     const link = rows.find((row) => row.id === focusId);
-    if (link) setEditing({ link, field: 'name' });
+    if (link) setEditing({ link, field: 'url' });
     onFocusConsumed();
   }, [focusId, rows, onFocusConsumed]);
 
@@ -220,12 +221,12 @@ export function WebsiteLinkTable({
                     }
                     title={canReorder ? tr('拖动调整顺序') : undefined}
                     className={cn(
-                      'group/handle flex items-start justify-center px-2 font-mono text-[11.5px] leading-5 text-ink-3',
+                      'group/handle flex items-start justify-center px-2 font-mono text-[11.5px] leading-4 text-ink-3',
                       canReorder && 'cursor-grab select-none active:cursor-grabbing',
                     )}
                     style={{ paddingTop: CELL_PAD_Y + 1 }}
                   >
-                    <span className={canReorder ? 'group-hover/handle:hidden' : undefined}>
+                    <span data-row-number="" className={canReorder ? 'group-hover/handle:hidden' : undefined}>
                       {String(rowNumber ? rowNumber(link) : index + 1).padStart(2, '0')}
                     </span>
                     {canReorder ? (
@@ -250,9 +251,9 @@ export function WebsiteLinkTable({
                       titleText={link.name ? link.name : tr('未命名网站')}
                     >
                       {link.name?.trim() ? (
-                        <span className="block truncate text-[12.5px] leading-5 text-ink-1">{link.name}</span>
+                        <span className="block truncate text-[12.5px] leading-4 text-ink-1">{link.name}</span>
                       ) : (
-                        <span className="block truncate text-[12px] leading-5 text-ink-3">{tr('未命名网站')}</span>
+                        <span className="block truncate text-[12px] leading-4 text-ink-3">{tr('未命名网站')}</span>
                       )}
                     </EditableCell>
                   </div>
@@ -278,12 +279,12 @@ export function WebsiteLinkTable({
                             onOpenEmbedded(link);
                           }}
                           onDoubleClick={(event) => event.stopPropagation()}
-                          className="block truncate text-[12px] leading-5 text-ink-2 underline-offset-2 hover:text-ink-1 hover:underline"
+                          className="block truncate text-[12px] leading-4 text-ink-2 underline-offset-2 hover:text-ink-1 hover:underline"
                         >
                           {openUrl}
                         </a>
                       ) : (
-                        <span className="block truncate text-[12px] leading-5 text-ink-3">{tr('https://example.com')}</span>
+                        <span className="block truncate text-[12px] leading-4 text-ink-3">{tr('https://example.com')}</span>
                       )}
                     </EditableCell>
                   </div>
@@ -293,7 +294,7 @@ export function WebsiteLinkTable({
                   </div>
 
                   <div data-col-divider className="min-w-0 border-l border-line-soft">
-                    <div className="flex items-start justify-end gap-1 px-2 pb-2.5 pt-[6px]">
+                    <div className="flex items-start justify-end gap-1 px-2 py-[5px]">
                       <OpenWebsiteMenu
                         link={link}
                         canEmbed={canEmbed}
@@ -398,7 +399,7 @@ function EditableCell({
           onOpen();
         }
       }}
-      className="group/cell relative flex min-h-[48px] w-full min-w-0 cursor-text items-start px-3 outline-none transition-colors focus-visible:bg-selected"
+      className="group/cell relative flex min-h-[32px] w-full min-w-0 cursor-text items-start px-3 outline-none transition-colors focus-visible:bg-selected"
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
     >
       <div className="min-w-0 flex-1 overflow-hidden">{children}</div>
@@ -415,7 +416,7 @@ function LoginStatusBadge({ value }: { value: WebsiteLink['login_status'] }) {
     <span
       data-status-badge={option.value}
       className={cn(
-        'inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11.5px] font-medium leading-none',
+        'inline-flex h-[18px] items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-medium leading-none',
         option.badgeClassName,
       )}
     >
@@ -440,12 +441,12 @@ function CredentialsCell({ link, onOpen }: { link: WebsiteLink; onOpen: () => vo
           onOpen();
         }
       }}
-      className="group/cell relative flex min-h-[48px] w-full min-w-0 cursor-pointer items-start px-3 outline-none transition-colors focus-visible:bg-selected"
+      className="group/cell relative flex min-h-[32px] w-full min-w-0 cursor-pointer items-start px-3 outline-none transition-colors focus-visible:bg-selected"
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
     >
       {hasCredential ? (
         <div className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap">
-          <span className="min-w-0 truncate text-[12px] leading-5 text-ink-1" data-credential-account="">
+          <span className="min-w-0 truncate text-[12px] leading-4 text-ink-1" data-credential-account="">
             {link.username || <span className="text-ink-3">{tr('未填写账号')}</span>}
           </span>
           <span
@@ -461,7 +462,7 @@ function CredentialsCell({ link, onOpen }: { link: WebsiteLink; onOpen: () => vo
           </span>
         </div>
       ) : (
-        <span className="block truncate text-[12px] leading-5 text-ink-3">{tr('未设置，双击管理')}</span>
+        <span className="block truncate text-[12px] leading-4 text-ink-3">{tr('未设置，双击管理')}</span>
       )}
       <span className="pointer-events-none absolute right-2 top-2.5 opacity-0 transition-opacity group-hover/cell:opacity-100">
         <Pencil size={11} className="text-ink-3" />
@@ -492,9 +493,9 @@ function OpenWebsiteMenu({
           data-open-website={link.id}
           disabled={!hasUrl}
           title={hasUrl ? tr('打开网站') : tr('请先填写有效的网站链接')}
-          className="inline-flex h-7 items-center gap-1 rounded-sm border border-line-strong bg-surface px-2 text-[12px] font-medium text-ink-1 transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-6 items-center gap-1 rounded-sm border border-line-strong bg-surface px-1.5 text-[11.5px] font-medium text-ink-1 transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Globe size={12} /> {tr('打开网站')} <ChevronDown size={12} className="text-ink-3" />
+          <Globe size={11} /> {tr('打开网站')} <ChevronDown size={11} className="text-ink-3" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56" data-open-website-menu="">
@@ -540,9 +541,9 @@ function MoreActionsMenu({
           data-more-actions={link.id}
           aria-label={tr('更多操作')}
           title={tr('更多操作')}
-          className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
+          className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
         >
-          <MoreHorizontal size={15} />
+          <MoreHorizontal size={14} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-36">

@@ -468,6 +468,8 @@ try {
   }, 8000, 200, 'guest 目标');
   const guestCdp = openCdp(guestTarget.webSocketDebuggerUrl);
   await guestCdp.ready;
+  /* 视图 attach 到窗口后 guest 才拿得到屏幕坐标；先等它非 0，避免把时序毛刺误判成未对齐 */
+  await waitFor(() => evJsonIn(guestCdp, `window.screenX`).then((v) => v > 0), 5000, 120, 'guest 视图获得屏幕坐标');
   const guestInfo = await evJsonIn(guestCdp, `({ href: location.href, width: innerWidth, height: innerHeight, screenX, screenY, text: document.body.innerText, ua: navigator.userAgent })`);
   const mainPos = await evJsonIn(cdp, `({ screenX: window.screenX, screenY: window.screenY })`);
   guestCdp.close();
@@ -558,12 +560,15 @@ try {
   await clickSelector(`[data-link-url="${linkLogin.id}"]`, { sleepMs: 220 });
   await waitFor(() => evIn(cdp, `!!document.querySelector('[data-website-browser]')`), 6000, 120, '点击网站链接打开全屏内嵌浏览');
   const clickLinkState = await waitBrowserStatus(['ready', 'logged-in', 'login-required', 'autologin-failed', 'error'], 15000, '点击链接打开状态');
-  const linkModalInfo = await evJsonIn(cdp, `(() => {
+  const linkModalInfo = await evJsonIn(cdp, `(async () => {
+    const info = await window.promptdeskDesktop.info();
     const modal = document.querySelector('[data-website-browser]');
     const rect = modal.getBoundingClientRect();
-    const header = modal.querySelector('header');
+    const header = modal.querySelector('[data-website-browser-header]');
     const hr = header.getBoundingClientRect();
-    const topbar = document.querySelector('[data-app-topbar]');
+    const titlebarEl = document.querySelector('[data-app-titlebar]');
+    const viewport = modal.querySelector('[data-website-viewport]');
+    const vr = viewport.getBoundingClientRect();
     const closeBtn = header.querySelector('[data-browser-action="close"]');
     const divider = header.querySelector('[data-browser-caption-divider]');
     const closeIcon = closeBtn?.querySelector('svg');
@@ -572,17 +577,26 @@ try {
     return {
       fullscreen: Math.round(rect.width) === innerWidth && Math.round(rect.height) === innerHeight && rect.left === 0 && rect.top === 0,
       editorOpen: !!document.querySelector('[data-website-cell-editor]'),
+      nativeTitleBarHeight: info.titleBarHeight,
+      titlebarElHeight: titlebarEl ? Math.round(titlebarEl.getBoundingClientRect().height) : null,
       headerHeight: Math.round(hr.height),
-      topbarHeight: topbar ? Math.round(topbar.getBoundingClientRect().height) : null,
+      headerTop: Math.round(hr.top),
+      viewport: { top: Math.round(vr.top), height: Math.round(vr.height) },
+      innerHeight: Math.round(innerHeight),
       divider: divider ? { height: Math.round(dr.height * 10) / 10, width: Math.round(dr.width * 10) / 10, left: dr.left, right: dr.right, bg: ds.backgroundColor } : null,
       closeIcon: closeIcon ? { height: Math.round(closeIcon.getBoundingClientRect().height), right: Math.round(closeBtn.getBoundingClientRect().right * 10) / 10 } : null,
       headerPaddingRight: getComputedStyle(header).paddingRight,
       headerPadLeft: getComputedStyle(header).paddingLeft,
     };
   })()`);
-  assert('E-10', '点击列表中的网站链接：按「打开网站 → 直接打开」同一内嵌逻辑打开全屏弹窗（不打开编辑弹窗）；顶栏高度与系统页面顶栏一致（64px），右上三个按钮右侧有与图标等高（16px）的浅色竖分割线', (
+  assert('E-10', '点击列表中的网站链接：按「打开网站 → 直接打开」同一内嵌逻辑打开全屏弹窗（不打开编辑弹窗）；顶栏高度等于原生标题栏（主进程 titleBarHeight，与 [data-app-titlebar] 同高），网页区域紧贴顶栏；右上三个按钮右侧有与图标等高（16px）的浅色竖分割线', (
     clickLinkState && linkModalInfo.fullscreen && linkModalInfo.editorOpen === false &&
-    linkModalInfo.headerHeight === 64 && linkModalInfo.topbarHeight === 64 &&
+    typeof linkModalInfo.nativeTitleBarHeight === 'number' &&
+    linkModalInfo.headerHeight === linkModalInfo.nativeTitleBarHeight &&
+    linkModalInfo.titlebarElHeight === linkModalInfo.nativeTitleBarHeight &&
+    linkModalInfo.headerTop === 0 &&
+    linkModalInfo.viewport.top === linkModalInfo.headerHeight &&
+    linkModalInfo.viewport.height === linkModalInfo.innerHeight - linkModalInfo.headerHeight &&
     linkModalInfo.divider && linkModalInfo.divider.height === 16 && linkModalInfo.divider.width === 1 &&
     linkModalInfo.closeIcon && linkModalInfo.divider.height === linkModalInfo.closeIcon.height &&
     linkModalInfo.divider.left >= linkModalInfo.closeIcon.right &&

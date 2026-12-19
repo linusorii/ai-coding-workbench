@@ -579,6 +579,21 @@ try {
   await waitForPage(`/projects/${PROJECT_ID}`);
   const newPrompt = (await listPrompts()).find((p) => p.id === newId);
   assert('T3.1b', '第二个新增弹窗同样默认「提示词内容」', secondDialog.title === '提示词内容' && secondDialog.hasEditor, secondDialog);
+  /* 倒序展示：两次新增都在最上方，序号列从总数递减 */
+  const descPromptRows = await evJson(`(() => {
+    const rows = [...document.querySelectorAll('[data-prompt-row]')];
+    return {
+      ids: rows.map((r) => Number(r.getAttribute('data-prompt-row'))),
+      numbers: rows.map((r) => (r.querySelector('[data-row-number]')?.textContent || '').trim()),
+      total: rows.length,
+    };
+  })()`);
+  assert('T3.6', '列表倒序展示：最新新增在最上方、序号列从总数递减（顶部为最大号）', (
+    descPromptRows.total === beforeIds.size + 2 &&
+    added1.includes(descPromptRows.ids[0]) && added1.includes(descPromptRows.ids[1]) &&
+    descPromptRows.numbers[0] === String(descPromptRows.total).padStart(2, '0') &&
+    descPromptRows.numbers[1] === String(descPromptRows.total - 1).padStart(2, '0')
+  ), descPromptRows);
   assert('T8.2', '新建提示词默认状态为 pending（待处理）', (
     newPrompt?.status === 'pending' &&
     (await evJson(`document.querySelector('[data-cell="${newId}-status"] [data-status-badge]')?.getAttribute('data-status-badge')`)) === 'pending' &&

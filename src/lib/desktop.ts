@@ -46,6 +46,8 @@ export interface DesktopWebsiteBridge {
 
 export interface DesktopWindowInfo {
   titleBarStyle: 'hidden' | 'hiddenInset' | 'default';
+  /** 窗口 chrome 的标题栏高度，与主进程 titleBarOverlay 高度同源 */
+  titleBarHeight: number;
   overlay: { color: string; symbolColor: string; height: number } | null;
   maximized: boolean;
   platform: string;
@@ -53,6 +55,11 @@ export interface DesktopWindowInfo {
 
 export interface DesktopBridge {
   platform: string;
+  /**
+   * 标题栏高度（CSS px）：由主进程 `TITLEBAR_HEIGHT` 经 preload 注入，
+   * 自绘顶栏与全屏内嵌浏览顶栏都按它渲染，不在前端重复定义像素值。
+   */
+  titleBarHeight: number;
   setTheme: (theme: DesktopTheme) => void;
   /** 只同步窗口按钮的符号色；底色恒为透明，跟随页面背景 */
   setOverlay?: (colors: { color?: string; symbolColor: string }) => void;

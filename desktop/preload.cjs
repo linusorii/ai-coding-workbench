@@ -7,8 +7,13 @@
  */
 const { contextBridge, ipcRenderer } = require('electron');
 
+/* 标题栏高度：唯一真源在 desktop/main.mjs 的 TITLEBAR_HEIGHT（同时决定 titleBarOverlay 高度）。
+   装载期同步取一次，页面里的自绘顶栏与全屏内嵌浏览顶栏都用它渲染，窗口 chrome 只有一处定义。 */
+const titleBarHeight = ipcRenderer.sendSync('desktop:titlebar-height');
+
 contextBridge.exposeInMainWorld('promptdeskDesktop', {
   platform: process.platform,
+  titleBarHeight,
   setTheme(theme) {
     ipcRenderer.send('desktop:set-theme', theme === 'dark' ? 'dark' : 'light');
   },

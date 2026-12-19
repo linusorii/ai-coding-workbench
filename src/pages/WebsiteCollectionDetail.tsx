@@ -14,6 +14,7 @@ import { WebsiteLinkDetailDialog } from '@/components/websites/WebsiteLinkDetail
 import { WebsiteCredentialDialog } from '@/components/websites/WebsiteCredentialDialog';
 import { WebsiteBrowserDialog } from '@/components/websites/WebsiteBrowserDialog';
 import { embeddedWebsiteBridge } from '@/lib/desktop';
+import { descRowNumber, withDescSortOrder } from '@/lib/sortOrder';
 import { errorText } from '@/lib/native';
 import { openWebsiteInDefaultBrowser } from '@/lib/websiteBrowser';
 import { tr } from '@/lib/i18n';
@@ -62,7 +63,7 @@ export default function WebsiteCollectionDetail() {
 
   const numberById = useMemo(() => {
     const map = new Map<number, number>();
-    rows.forEach((row, index) => map.set(row.id, index + 1));
+    rows.forEach((row, index) => map.set(row.id, descRowNumber(rows.length, index)));
     return map;
   }, [rows]);
 
@@ -86,7 +87,7 @@ export default function WebsiteCollectionDetail() {
     if (next.every((row, index) => row.id === rows[index].id)) return;
 
     const before = rows;
-    const renumbered = next.map((row, index) => ({ ...row, sort_order: index + 1 }));
+    const renumbered = withDescSortOrder(next);
     setRows(renumbered);
     try {
       await reorderWebsiteLinks(collectionId, renumbered.map((row) => row.id));

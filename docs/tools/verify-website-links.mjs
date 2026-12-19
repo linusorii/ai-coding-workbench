@@ -473,9 +473,9 @@ try {
 
   const reorderLinks = await api('/website-links/reorder', { method: 'POST', body: { collection_id: apiCollection.id, ids: [l2.body.id, l1.body.id] } });
   const ordered = await listLinks(apiCollection.id);
-  assert('W-10', '链接拖拽排序 RPC 一次重写 sort_order（顺序与读取一致）', (
+  assert('W-10', '链接拖拽排序 RPC 一次重写 sort_order（倒序：顶部编号最大，与读取顺序一致）', (
     reorderLinks.status === 200 && ordered[0].id === l2.body.id && ordered[1].id === l1.body.id &&
-    ordered[0].sort_order === 1 && ordered[1].sort_order === 2
+    ordered[0].sort_order === 2 && ordered[1].sort_order === 1
   ), { order: ordered.map((x) => `${x.code}:${x.sort_order}`) });
 
   const c2Link = await api(`/website-collections/${c2.body.id}/links`, { method: 'POST', body: {} });
@@ -744,19 +744,31 @@ try {
 
   /* ================================================================ T 表格 */
   await click('button', { text: '新增第一条网站链接' });
-  const nameEditor = await waitCellEditor();
-  const nameEditorInfo = await evJson(`(() => { const el = document.querySelector('[data-website-cell-editor]'); return { title: el?.querySelector('span')?.textContent?.trim(), hasInput: !!el?.querySelector('input'), inputFocused: document.activeElement === el?.querySelector('input') }; })()`);
+  const newUrlEditor = await waitCellEditor();
+  const newUrlEditorInfo = await evJson(`(() => { const el = document.querySelector('[data-website-cell-editor]'); return { title: el?.querySelector('span')?.textContent?.trim(), hasInput: !!el?.querySelector('input'), inputFocused: document.activeElement === el?.querySelector('input') }; })()`);
+  await clearAndType('[data-website-cell-editor] input', 'admin.example.com');
+  await waitFor(async () => (await listLinks(uiCollection.id))[0]?.url === 'https://admin.example.com/', 8000, 200, '网址自动保存');
+  await pressKey('Escape');
+  await waitCellEditorClosed();
+  /* 名称：双击名称单元格进入 293px 紧凑弹窗（新建默认弹的是网址，不再是名称） */
+  const nameCellPos = await locate('[data-cell$="-name"]');
+  await mouseDblClick(nameCellPos.x, nameCellPos.y);
+  const newNameEditor = await waitCellEditor();
+  const newNameEditorInfo = await evJson(`(() => { const el = document.querySelector('[data-website-cell-editor]'); return { title: el?.querySelector('span')?.textContent?.trim(), hasInput: !!el?.querySelector('input'), inputFocused: document.activeElement === el?.querySelector('input') }; })()`);
   await clearAndType('[data-website-cell-editor] input', 'Admin Portal');
   await waitFor(async () => (await listLinks(uiCollection.id))[0]?.name === 'Admin Portal', 8000, 200, '名称自动保存');
   await pressKey('Escape');
   await waitCellEditorClosed();
   const rows1 = await listLinks(uiCollection.id);
   firstLink = rows1[0];
-  assert('T-02', '新增第一条：服务端生成 WL-0001，自动打开「名称」弹窗（880 居中）并落库', (
-    nameEditor.label === '编辑名称' && Math.abs(nameEditor.width - 880) <= 1 && centeredOk(nameEditor) &&
-    nameEditorInfo.hasInput && nameEditorInfo.inputFocused &&
-    firstLink.code === 'WL-0001' && firstLink.name === 'Admin Portal' && firstLink.login_status === 'not_logged_in'
-  ), { nameEditor, firstLink: { code: firstLink.code, name: firstLink.name } });
+  assert('T-02', '新增第一条默认打开「网站链接」弹窗（880 居中）；名称弹窗缩为 293 紧凑居中；WL-0001 与网址、名称均落库', (
+    newUrlEditor.label === '编辑网站链接' && Math.abs(newUrlEditor.width - 880) <= 1 && centeredOk(newUrlEditor) &&
+    newUrlEditorInfo.hasInput && newUrlEditorInfo.inputFocused &&
+    newNameEditor.label === '编辑名称' && Math.abs(newNameEditor.width - 293) <= 1 && centeredOk(newNameEditor) &&
+    newNameEditorInfo.hasInput && newNameEditorInfo.inputFocused &&
+    firstLink.code === 'WL-0001' && firstLink.name === 'Admin Portal' &&
+    firstLink.url === 'https://admin.example.com/' && firstLink.login_status === 'not_logged_in'
+  ), { newUrlEditor, newNameEditor, firstLink: { code: firstLink.code, name: firstLink.name, url: firstLink.url } });
 
   // 表头顺序
   const headers = await evJson(`[...document.querySelectorAll('[data-website-table-header] > div')].map((d) => d.textContent.trim())`);
@@ -803,15 +815,19 @@ try {
       rootScroll: root.scrollWidth, rootClient: root.clientWidth,
       mainScroll: main.scrollWidth, mainClient: main.clientWidth,
       rowHeight: Math.round(row.getBoundingClientRect().height),
+      openButtonHeight: row.querySelector('[data-open-website]') ? Math.round(row.querySelector('[data-open-website]').getBoundingClientRect().height) : null,
+      moreButtonHeight: row.querySelector('[data-more-actions]') ? Math.round(row.querySelector('[data-more-actions]').getBoundingClientRect().height) : null,
       nameWhiteSpace: ns?.whiteSpace || '',
       nameOverflow: ns?.overflow || '',
       nameEllipsis: ns?.textOverflow || '',
     };
   })()`);
-  assert('T-06', '表格不出现横向滚动条；数据卡片内容单行显示（行高 ≤ 56、名称 nowrap + 省略号截断）', (
+  assert('T-06', '表格不出现横向滚动条；数据卡片紧凑单行（行高 ≤ 40px，实测 36px、改前 48px）、名称 nowrap + 省略号截断；「打开网站」与「更多」按钮均为 24px 高', (
     singleLine.overflowX !== 'auto' && singleLine.overflowX !== 'scroll' &&
     singleLine.rootScroll <= singleLine.rootClient + 1 && singleLine.mainScroll <= singleLine.mainClient + 1 &&
-    singleLine.rowHeight <= 56 && singleLine.nameWhiteSpace === 'nowrap' &&
+    singleLine.rowHeight >= 34 && singleLine.rowHeight <= 40 &&
+    singleLine.openButtonHeight === 24 && singleLine.moreButtonHeight === 24 &&
+    singleLine.nameWhiteSpace === 'nowrap' &&
     singleLine.nameEllipsis === 'ellipsis' && singleLine.nameOverflow === 'hidden'
   ), singleLine);
 
@@ -826,7 +842,8 @@ try {
   const urlCellPad = await evJson(`(() => { const r = document.querySelector('[data-cell="${firstLink.id}-url"]').getBoundingClientRect(); return { x: r.left + 4, y: r.top + 4 }; })()`);
   await mouseDblClick(urlCellPad.x, urlCellPad.y);
   const urlEditor = await waitCellEditor();
-  await click('[data-website-cell-editor] input');
+  const urlFocus = await evJson(`(() => { const el = document.querySelector('[data-website-cell-editor] input'); if (!el) return null; el.focus(); el.select(); return { focused: document.activeElement === el, value: el.value, selected: el.selectionStart === 0 && el.selectionEnd === el.value.length }; })()`);
+  if (!urlFocus?.focused || !urlFocus.selected) throw new Error('网址弹窗输入框未获得焦点或未全选');
   await insertText('ftp://bad');
   await sleep(1300);
   const urlErr = await evJson(`document.querySelector('[data-cell-error]')?.textContent?.trim() || ''`);
@@ -1023,29 +1040,43 @@ try {
   /* ---------------------------------------------------------------- 第二行 / 拖拽排序 / 建议标签 / 删除 */
   await click('[data-app-main] header button', { text: '新增网站链接' });
   const secondEditor = await waitCellEditor();
-  await insertText('Docs Site');
+  await insertText('docs.example.com');
   await pressKey('Enter');
   await waitCellEditorClosed();
   await waitFor(async () => (await listLinks(uiCollection.id)).length === 2, 7000, 150, '第二行落库');
   const rows2 = await listLinks(uiCollection.id);
-  secondLink = rows2.find((l) => l.name === 'Docs Site');
+  secondLink = rows2.find((l) => l.url === 'https://docs.example.com/');
   const patchSecond = await api(`/website-links/${secondLink.id}`, {
     method: 'PATCH',
-    body: { url: 'docs.example.com', login_status: 'not_logged_in' },
+    body: { name: 'Docs Site', login_status: 'not_logged_in' },
   });
   await reloadAndWait(`!!document.querySelector('[data-cell="${secondLink.id}-name"]')`);
   const orderBeforeDrag = await evJson(`[...document.querySelectorAll('[data-website-link-row]')].map((r) => Number(r.getAttribute('data-website-link-row')))`);
-  const dragRow = await dragWithSelector(`[data-website-link-row="${secondLink.id}"] [data-drag-handle]`, `[data-website-link-row="${firstLink.id}"]`, 8);
+  const dragRow = await dragWithSelector(`[data-website-link-row="${firstLink.id}"] [data-drag-handle]`, `[data-website-link-row="${secondLink.id}"]`, 6);
   await waitFor(async () => {
     const rows = await listLinks(uiCollection.id);
-    return rows[0].id === secondLink.id && rows[1].id === firstLink.id;
+    return rows[0].id === firstLink.id && rows[1].id === secondLink.id;
   }, 6000, 150, '行拖拽排序落库');
   const orderAfterDrag = (await listLinks(uiCollection.id)).map((l) => `${l.code}:${l.sort_order}`);
-  assert('T-12', '新增第二行（WL-0002）；拖动序号列调整顺序并落库', (
-    secondEditor.label === '编辑名称' && secondLink.code === 'WL-0002' && patchSecond.status === 200 &&
-    orderBeforeDrag[0] === firstLink.id && orderBeforeDrag[1] === secondLink.id &&
-    dragRow.ok && orderAfterDrag[0] === 'WL-0002:1' && orderAfterDrag[1] === 'WL-0001:2'
+  assert('T-12', '新增第二行默认打开网址弹窗（WL-0002）；倒序下列表为「后建在上」；拖动序号列调整顺序并落库（顶部编号最大）', (
+    secondEditor.label === '编辑网站链接' && secondLink.code === 'WL-0002' && patchSecond.status === 200 &&
+    orderBeforeDrag[0] === secondLink.id && orderBeforeDrag[1] === firstLink.id &&
+    dragRow.ok && orderAfterDrag[0] === 'WL-0001:2' && orderAfterDrag[1] === 'WL-0002:1'
   ), { secondEditor: secondEditor.label, orderBeforeDrag, orderAfterDrag, dragRow });
+
+  /* 倒序展示与序号列方向：顶部为总数、向下递减 */
+  const descRowsUi = await evJson(`(() => {
+    const rows = [...document.querySelectorAll('[data-website-link-row]')];
+    return {
+      ids: rows.map((r) => Number(r.getAttribute('data-website-link-row'))),
+      numbers: rows.map((r) => (r.querySelector('[data-row-number]')?.textContent || '').trim()),
+      total: rows.length,
+    };
+  })()`);
+  assert('T-12b', '列表倒序展示、序号列同步倒序：拖拽后顶行为 WL-0001，序号顶部 02、下一行 01', (
+    descRowsUi.ids[0] === firstLink.id && descRowsUi.ids[1] === secondLink.id &&
+    descRowsUi.total === 2 && descRowsUi.numbers[0] === '02' && descRowsUi.numbers[1] === '01'
+  ), descRowsUi);
 
   // 多行数据下的卡片单行与无横向滚动条复核
   const cardsAfter = await evJson(`(() => {
@@ -1063,8 +1094,8 @@ try {
       secondUrlSingle: link ? link.getBoundingClientRect().height <= 22 && getComputedStyle(link).whiteSpace === 'nowrap' : false,
     };
   })()`);
-  assert('T-13', '多行数据下所有卡片仍单行显示（行高 ≤ 56）、链接单行且无横向滚动条', (
-    cardsAfter.count === 2 && cardsAfter.maxRowHeight <= 56 && cardsAfter.secondUrlSingle &&
+  assert('T-13', '多行数据下所有卡片仍紧凑单行（行高 ≤ 40px）、链接单行且无横向滚动条', (
+    cardsAfter.count === 2 && cardsAfter.maxRowHeight >= 34 && cardsAfter.maxRowHeight <= 40 && cardsAfter.secondUrlSingle &&
     cardsAfter.overflowX !== 'auto' && cardsAfter.overflowX !== 'scroll' &&
     cardsAfter.rootScroll <= cardsAfter.rootClient + 1 && cardsAfter.mainScroll <= cardsAfter.mainClient + 1
   ), cardsAfter);
