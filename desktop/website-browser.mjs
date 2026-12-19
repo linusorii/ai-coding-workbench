@@ -15,6 +15,7 @@
 import { WebContentsView, shell, app, session } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attachContextMenu } from './context-menu.mjs';
 
 const PARTITION = 'persist:website-links';
 /** 内嵌浏览与登录态保活共用同一持久化分区（Cookie 的落盘位置） */
@@ -393,6 +394,8 @@ export function createWebsiteBrowser({ getWindow, emit }) {
     }
     const wc = next.webContents;
     wc.setUserAgent(buildUserAgent());
+    /* 内嵌网页同样需要右键菜单：编辑项 + 复制链接 + 重新加载（主进程统一注册） */
+    attachContextMenu(wc, { window: win, reload: true });
 
     win.contentView.addChildView(next);
     applyBounds();

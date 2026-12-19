@@ -96,8 +96,94 @@ export async function uploadAttachment(
   return payload;
 }
 
-/** 同一附件只取一次原始字节：缩略图、原图弹窗共用同一个 Blob URL */
-const objectUrlCache = new Map<number, Promise<string>>();
+/** 剪贴板截图常见无意义名（image.png / blob）→ 换成带时间戳的可读存储名 */
+const GENERIC_CLIPBOARD_NAME = /^(image|blob|untitled)(\.\w+)?$/i;
+
+const MIME_EXTENSION: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/bmp': 'bmp',
+  'image/avif': 'avif',
+  'application/pdf': 'pdf',
+};
+
+function stampName(prefix: string, mime: string, fallbackName = ''): string {
+  const ext = MIME_EXTENSION[mime.toLowerCase()] || fileExtension(fallbackName) || 'bin';
+  const now = new Date();
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${prefix}-${stamp}.${ext}`;
+}
+
+/**
+ * 剪贴板里的文件常常只有 image.png / blob 这类无意义名：换成带时间戳的可读名。
+ * 有意义的名字返回 undefined（沿用原文件名）。
+ */
+export function fallbackPastedName(file: File): string | undefined {
+  if (file.name && !GENERIC_CLIPBOARD_NAME.test(file.name)) return undefined;
+  const mime = (file.type || '').toLowerCase();
+  return stampName(mime.startsWith('image/') ? '截图' : '粘贴文件', mime, file.name || '');
+}
+
+/** data URL（图片内联形态）→ Blob；粘贴回编辑器时据此把内联图重新物化为附件 */
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const comma = dataUrl.indexOf(',');
+  if (comma < 0) throw new Error('图片数据无效');
+  const meta = dataUrl.slice(0, comma);
+  const body = dataUrl.slice(comma + 1);
+  const mime = /^data:([^;,]+)/i.exec(meta)?.[1] ?? 'application/octet-stream';
+  if (!/;base64/i.test(meta)) {
+    return new Blob([decodeURIComponent(body)], { type: mime });
+  }
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type: mime });
+}
+
+/** 无文件名的内联图片按 mime 生成可读名（与剪贴板截图同一命名规则） */
+export function inlineImageName(blob: Blob): string {
+  return stampName(blob.type.startsWith('image/') ? '截图' : '粘贴文件', blob.type);
+}
+
+/**
+ * 同一附件只取一次原始字节：缩略图、原图弹窗、复制到剪贴板共用同一份 Blob。
+ * `getAttachmentObjectUrl` 从这份 Blob 派生并在进程内复用同一个 Blob URL。
+ */
+const blobCache = new Map<number, Promise<Blob>>();
+const objectUrlCache = new Map<number, string>();
+
+export function loadAttachmentBlob(id: number): Promise<Blob> {
+  if (!Number.isFinite(id) || id <= 0) return Promise.reject(new Error('附件标识无效'));
+  const cached = blobCache.get(id);
+  if (cached) return cached;
+  const task = (async (): Promise<Blob> => {
+    let res: Response;
+    try {
+      res = await fetch(`/api/files/${id}/raw`, { headers: authHeaders() });
+    } catch {
+      throw new Error('本地数据服务未连接，无法读取附件');
+    }
+    if (!res.ok) {
+      let message = '附件读取失败';
+      try {
+        const payload = (await res.json()) as { error?: string } | null;
+        if (payload?.error) message = payload.error;
+      } catch {
+        /* 保持默认文案 */
+      }
+      throw new Error(message);
+    }
+    return res.blob();
+  })();
+  blobCache.set(id, task);
+  task.catch(() => {
+    if (blobCache.get(id) === task) blobCache.delete(id);
+  });
+  return task;
+}
 
 /**
  * 在系统文件管理器中打开附件所在目录并选中文件。
@@ -124,32 +210,13 @@ export async function revealAttachment(id: number): Promise<void> {
 }
 
 export function getAttachmentObjectUrl(id: number): Promise<string> {
-  if (!Number.isFinite(id) || id <= 0) return Promise.reject(new Error('附件标识无效'));
   const cached = objectUrlCache.get(id);
-  if (cached) return cached;
-  const task = (async (): Promise<string> => {
-    let res: Response;
-    try {
-      res = await fetch(`/api/files/${id}/raw`, { headers: authHeaders() });
-    } catch {
-      throw new Error('本地数据服务未连接，无法读取附件');
-    }
-    if (!res.ok) {
-      let message = '附件读取失败';
-      try {
-        const payload = (await res.json()) as { error?: string } | null;
-        if (payload?.error) message = payload.error;
-      } catch {
-        /* 保持默认文案 */
-      }
-      throw new Error(message);
-    }
-    const blob = await res.blob();
-    return URL.createObjectURL(blob);
-  })();
-  objectUrlCache.set(id, task);
-  task.catch(() => {
-    if (objectUrlCache.get(id) === task) objectUrlCache.delete(id);
+  if (cached) return Promise.resolve(cached);
+  return loadAttachmentBlob(id).then((blob) => {
+    const existing = objectUrlCache.get(id);
+    if (existing) return existing;
+    const url = URL.createObjectURL(blob);
+    objectUrlCache.set(id, url);
+    return url;
   });
-  return task;
 }

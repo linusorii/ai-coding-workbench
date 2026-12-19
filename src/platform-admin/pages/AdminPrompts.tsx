@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { useAttachmentPreview } from '@/components/editor/useAttachmentPreview';
+import { RichContentView } from '@/components/editor/RichContentView';
 import { fetchTenantNameMap, listAllPrompts, type AdminPromptRow } from '@/cloud/data';
 import { formatDateTime } from '@/lib/datetime';
-import { richToText, sanitizeRich, toEditorHtml } from '@/lib/richtext';
+import { richToText } from '@/lib/richtext';
 import { Empty, Loading, Modal, PageHead } from '../ui';
 import { tr } from '@/lib/i18n';
 
@@ -14,16 +14,11 @@ import { tr } from '@/lib/i18n';
  * 放在独立组件里，弹窗关闭即卸载，悬停浮层不会残留。
  */
 function AdminPromptRichView({ value }: { value: string | null }) {
-  const { containerProps, overlay } = useAttachmentPreview();
   return (
-    <>
-      <div
-        className="rt-view max-h-[40vh] overflow-auto rounded-lg border border-gray-200 bg-gray-50/60 px-4 py-3 text-[12.5px] leading-6 text-ink"
-        {...containerProps}
-        dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(value)) }}
-      />
-      {overlay}
-    </>
+    <RichContentView
+      value={value}
+      className="max-h-[40vh] overflow-auto rounded-lg border border-gray-200 bg-gray-50/60 px-4 py-3 text-[12.5px] leading-6 text-ink"
+    />
   );
 }
 

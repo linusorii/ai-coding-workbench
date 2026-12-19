@@ -102,6 +102,13 @@ export const EN_PHRASES: Record<string, string> = {
   '复制原文': 'Copy original',
   '复制失败，请手动选中文本复制': 'Copy failed. Select the text and copy manually.',
   '复制失败，请手动选中路径复制': 'Copy failed. Select the path and copy manually.',
+  '复制失败': 'Copy failed.',
+  '复制失败：{reason}': 'Copy failed: {reason}',
+  '当前环境不支持写入剪贴板': 'Clipboard write is not supported in this environment.',
+  '{count} 个附件读取失败，已跳过': '{count} attachment(s) could not be read and were skipped.',
+  '非图片附件只复制文件名，文件本体仍在项目附件中':
+    'Non-image attachments are copied as file names only; the files stay in the project attachments.',
+  '图片保存失败': 'Failed to save the image',
   '复制总结': 'Copy summary',
   '复制数据文件路径': 'Copy data file path',
   '复制错误信息': 'Copy error details',

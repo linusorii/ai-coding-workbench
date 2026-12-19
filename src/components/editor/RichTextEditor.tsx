@@ -28,7 +28,20 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { fileExtension, uploadAttachment } from '@/cloud/attachments';
+import {
+  dataUrlToBlob,
+  fallbackPastedName,
+  inlineImageName,
+  uploadAttachment,
+  type AttachmentMeta,
+} from '@/cloud/attachments';
+import {
+  clipboardErrorText,
+  materializeRichClipboard,
+  reportClipboardCopy,
+  snapshotRichSelection,
+  writeRichClipboard,
+} from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
@@ -96,26 +109,40 @@ function filesFrom(data: DataTransfer | null): File[] {
   return files;
 }
 
-const MIME_EXTENSION: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/bmp': 'bmp',
-  'image/avif': 'avif',
-  'application/pdf': 'pdf',
-};
-/** 剪贴板截图常见无意义名（image.png / blob）→ 换成带时间戳的可读存储名 */
-const GENERIC_CLIPBOARD_NAME = /^(image|blob|untitled)(\.\w+)?$/i;
+/** 剪贴板 HTML 里是否含内联 base64 图片（本应用复制出的图片、或其它网页的内联图） */
+function hasInlineImages(html: string): boolean {
+  return /<img\b[^>]*\bsrc\s*=\s*["']?data:image\//i.test(html);
+}
 
-function fallbackPastedName(file: File): string | undefined {
-  if (file.name && !GENERIC_CLIPBOARD_NAME.test(file.name)) return undefined;
-  const mime = (file.type || '').toLowerCase();
-  const ext = MIME_EXTENSION[mime] || fileExtension(file.name || '') || 'bin';
-  const now = new Date();
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `${mime.startsWith('image/') ? '截图' : '粘贴文件'}-${stamp}.${ext}`;
+/** 附件节点属性：正文只存引用，元数据全部来自 prompt_files */
+function attachmentAttrs(meta: AttachmentMeta): Record<string, unknown> {
+  return {
+    file: meta.id,
+    name: meta.name,
+    size: meta.size,
+    mime: meta.mime,
+    kind: meta.kind,
+    url: meta.url,
+    path: meta.storage_path,
+    code: meta.code,
+  };
+}
+
+/** 与 Attachment.renderHTML 同构的标签 DOM（插入正文时由 schema 解析回附件节点） */
+function attachmentAnchor(meta: AttachmentMeta): HTMLAnchorElement {
+  const anchor = document.createElement('a');
+  anchor.setAttribute('data-attachment', '');
+  anchor.setAttribute('data-file', String(meta.id));
+  anchor.setAttribute('data-name', meta.name);
+  anchor.setAttribute('data-size', String(meta.size));
+  anchor.setAttribute('data-mime', meta.mime);
+  anchor.setAttribute('data-kind', meta.kind);
+  anchor.setAttribute('data-url', meta.url);
+  anchor.setAttribute('data-path', meta.storage_path);
+  anchor.setAttribute('data-code', meta.code);
+  anchor.setAttribute('href', meta.url);
+  anchor.textContent = meta.name;
+  return anchor;
 }
 
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor(
@@ -150,15 +177,43 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         style: `min-height: ${minHeight}px`,
       },
       /**
-       * 粘贴截图或文件（快捷键与右键粘贴都走 paste 事件）：拦下默认行为，
-       * 上传到项目文件夹后按当前位置插入标签。纯文本粘贴返回 false，交回 Tiptap 默认处理。
+       * 粘贴：三种来源按「信息完整度」排序，先完整后部分。
+       *
+       * 1. 剪贴板 HTML 含内联 base64 图片（本应用复制出的内容、或其它网页的内联图）：
+       *    先物化为附件再插入。这类剪贴板往往同时带一张位图 Files（系统位图通道），
+       *    若先走 Files 会只剩一张图、丢掉文字与其余图片——所以 HTML 优先。
+       * 2. 纯文件（系统截图 / 资源管理器复制的文件）：上传为附件。
+       * 3. 其余交回 Tiptap 默认解析。
        */
       handlePaste: (_view, event) => {
+        const html = event.clipboardData?.getData('text/html') ?? '';
+        if (hasInlineImages(html)) {
+          event.preventDefault();
+          void insertInlineImages(html);
+          return true;
+        }
         const files = filesFrom(event.clipboardData);
-        if (!files.length) return false;
-        event.preventDefault();
-        void insertFiles(files);
-        return true;
+        if (files.length) {
+          event.preventDefault();
+          void insertFiles(files);
+          return true;
+        }
+        return false;
+      },
+      /**
+       * 复制/剪切 = 物化后的完整剪贴板。
+       * 返回 false 让 ProseMirror 先完成默认处理（复制文字基线 / 剪切删除与可撤销历史），
+       * 本模块随后异步覆盖为含图片的载荷；物化仍在进行时粘贴也至少有文字。
+       */
+      handleDOMEvents: {
+        copy: (view) => {
+          copySelection(view.dom as HTMLElement);
+          return false;
+        },
+        cut: (view) => {
+          copySelection(view.dom as HTMLElement);
+          return false;
+        },
       },
       handleDrop: (view, event, _slice, moved) => {
         if (moved) return false;
@@ -203,19 +258,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
           .chain()
           .focus()
           .insertContentAt(cursor, [
-            {
-              type: 'attachment',
-              attrs: {
-                file: meta.id,
-                name: meta.name,
-                size: meta.size,
-                mime: meta.mime,
-                kind: meta.kind,
-                url: meta.url,
-                path: meta.storage_path,
-                code: meta.code,
-              },
-            },
+            { type: 'attachment', attrs: attachmentAttrs(meta) },
             { type: 'text', text: ' ' },
           ])
           .run();
@@ -230,6 +273,69 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         });
       }
     }
+  }
+
+  /**
+   * 剪贴板 HTML 里的内联 base64 图片 → 附件。
+   *
+   * 复制出口把图片物化成 data URL；粘回本应用时必须反向物化，否则默认解析会把 base64
+   * 写进正文（db.json 膨胀，且绕过附件落盘）。上传失败只移除该图并报错，不把 base64 留在正文。
+   */
+  async function insertInlineImages(html: string): Promise<void> {
+    const instance = editorRef.current;
+    if (!instance || instance.isDestroyed) return;
+    const holder = document.createElement('div');
+    holder.innerHTML = html;
+    const inline = Array.from(holder.querySelectorAll<HTMLImageElement>('img[src]')).filter((image) =>
+      (image.getAttribute('src') ?? '').startsWith('data:image/'),
+    );
+    if (!inline.length) return;
+
+    const { promptId: scopePromptId, notebookId: scopeNotebookId, projectId: scopeProjectId } = scopeRef.current;
+    const at = instance.state.selection.from;
+    setUploading((value) => value + inline.length);
+    busyRef.current?.(true);
+    try {
+      for (const image of inline) {
+        try {
+          const blob = dataUrlToBlob(image.getAttribute('src') ?? '');
+          const file = new File([blob], inlineImageName(blob), { type: blob.type || 'image/png' });
+          const meta = await uploadAttachment(file, {
+            promptId: scopePromptId,
+            notebookId: scopeNotebookId,
+            projectId: scopeProjectId,
+          });
+          if (instance.isDestroyed) return;
+          image.replaceWith(attachmentAnchor(meta));
+        } catch (cause) {
+          image.remove();
+          toast.error(cause instanceof Error ? cause.message : tr('图片保存失败'));
+        }
+      }
+      if (instance.isDestroyed) return;
+      instance.chain().focus().insertContentAt(at, holder.innerHTML).run();
+    } finally {
+      setUploading((value) => {
+        const next = value - inline.length;
+        if (next <= 0) busyRef.current?.(false);
+        return Math.max(0, next);
+      });
+    }
+  }
+
+  /**
+   * 复制/剪切共用：同步快照后异步物化并覆盖剪贴板。
+   * 快照必须先于剪切的删除发生，因此调用点在默认处理之前；写入失败显式提示，不静默丢图。
+   */
+  function copySelection(root: HTMLElement | null): void {
+    const snapshot = snapshotRichSelection(root);
+    if (!snapshot) return;
+    void materializeRichClipboard(snapshot)
+      .then(async (payload) => {
+        await writeRichClipboard(payload);
+        reportClipboardCopy(payload);
+      })
+      .catch((cause) => toast.error(clipboardErrorText(cause)));
   }
 
   /**

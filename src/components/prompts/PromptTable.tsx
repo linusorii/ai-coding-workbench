@@ -24,7 +24,7 @@ import {
 import { toast } from 'sonner';
 import type { Prompt, PromptStatus } from '@/cloud/types';
 import type { PromptPatch } from '@/cloud/data';
-import { useAttachmentPreview } from '@/components/editor/useAttachmentPreview';
+import { RichContentView } from '@/components/editor/RichContentView';
 import { formatDateTime } from '@/lib/datetime';
 import {
   PROMPT_STATUS_OPTIONS,
@@ -37,7 +37,6 @@ import {
   isRichEmpty,
   normalizeRich,
   richToText,
-  sanitizeRich,
   toEditorHtml,
 } from '@/lib/richtext';
 import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/autosave';
@@ -1065,7 +1064,6 @@ export function PromptDetailDialog({
 }
 
 function RichView({ value, empty, className }: { value: string | null; empty: string; className?: string }) {
-  const { containerProps, overlay } = useAttachmentPreview();
   if (isRichEmpty(value)) {
     return (
       <div
@@ -1079,17 +1077,13 @@ function RichView({ value, empty, className }: { value: string | null; empty: st
     );
   }
   return (
-    <>
-      <div
-        className={cn(
-          'rt-view overflow-auto rounded-md border border-line-soft bg-panel px-4 py-3 text-[12.5px] text-ink-1',
-          className,
-        )}
-        {...containerProps}
-        dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(value)) }}
-      />
-      {overlay}
-    </>
+    <RichContentView
+      value={value}
+      className={cn(
+        'overflow-auto rounded-md border border-line-soft bg-panel px-4 py-3 text-[12.5px] text-ink-1',
+        className,
+      )}
+    />
   );
 }
 

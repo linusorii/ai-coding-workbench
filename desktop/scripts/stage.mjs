@@ -4,6 +4,7 @@
  *   package.json            electron-builder 读取的元数据（main = main.mjs，version 跟随根 package.json）
  *   main.mjs                Electron 主进程
  *   website-browser.mjs     内嵌浏览器模块（主进程直接 import，必须随包分发）
+ *   context-menu.mjs        窗口右键菜单（主进程直接 import，必须随包分发）
  *   preload.cjs             预加载脚本
  *   server/*.mjs            本地宿主（paths / local-api / host-api / local-server）
  *   dist/**                 前端构建产物（Vite 输出，含 native-web.js）
@@ -62,6 +63,7 @@ export function stageApp() {
 
   copyFileSync(path.join(DESKTOP_DIR, 'main.mjs'), path.join(STAGE_DIR, 'main.mjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'website-browser.mjs'), path.join(STAGE_DIR, 'website-browser.mjs'));
+  copyFileSync(path.join(DESKTOP_DIR, 'context-menu.mjs'), path.join(STAGE_DIR, 'context-menu.mjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'keepalive.mjs'), path.join(STAGE_DIR, 'keepalive.mjs'));
   bundleUpdater();
   copyFileSync(path.join(DESKTOP_DIR, 'embedded-preload.cjs'), path.join(STAGE_DIR, 'embedded-preload.cjs'));

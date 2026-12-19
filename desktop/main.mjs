@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startLocalHost } from './server/local-server.mjs';
 import { createWebsiteBrowser } from './website-browser.mjs';
+import { attachContextMenu } from './context-menu.mjs';
 import { createUpdater } from './updater.mjs';
 import { createKeepalive } from './keepalive.mjs';
 /* 保活引擎读写同一个 db 实例：同进程导出函数，不走 HTTP 鉴权往返 */
@@ -367,6 +368,8 @@ function createWindow(entryUrl) {
   });
 
   if (state.maximized) mainWindow.maximize();
+  /* 右键菜单：Electron 没有默认菜单，不注册就没有复制/剪切入口（复制走页面的物化链路） */
+  attachContextMenu(mainWindow.webContents, { window: mainWindow });
   mainWindow.once('ready-to-show', () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
   });
