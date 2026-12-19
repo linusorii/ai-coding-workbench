@@ -174,6 +174,11 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-19 内嵌浏览 OAuth 修复：Google 登录可用、关闭按钮不再误触系统最小化（v0.12.2）**：
+  - Google 登录：内嵌视图此前 UA-CH 只有 `Not:A-Brand + Chromium`、缺 `window.chrome.loadTimes/csi/app`，Google 判定「This browser or app may not be secure」并重定向 `accounts.google.com/v3/signin/rejected`，且探测到平台认证器时弹 Windows Security「Insert your security key」挡路。新增 `desktop/embedded-preload.cjs`（视图专用 preload，`contextIsolation: true`、不暴露任何能力）：补齐 `Google Chrome` brand、`chrome.loadTimes/csi/app`，并让平台认证器探测返回不可用；`website-browser.mjs` 另对 Google 域名补齐 `sec-ch-ua` 请求头。真机验证：邮箱 → 密码 → 二次验证（账号自身两步验证页）全程可走通。
+  - 新窗口：`setWindowOpenHandler` 由「把弹窗 URL 导航到当前视图并 deny」改为「允许独立子窗口 + 保留 window.opener」，第三方 OAuth 回调不再替换原页面。
+  - 关闭按钮：内嵌浏览顶栏右侧预留由 138px 增至 `pr-[160px]`，关闭图标右侧距系统窗口按钮 ≥150px（实测 173px），避免点「关闭内嵌浏览」被系统最小化吞掉。
+  - 验收：verify-desktop-website **11/11**（新增 E-11：UA-CH 含 Google Chrome、`window.chrome` 三件套、平台认证器不可用、关闭按钮右侧 ≥150px）、verify-website-links 58/58、verify-modal-files 60/60、verify-desktop 29/29、verify-client 19/19、verify-theme-client 45/45、安装包 33/33。
 - **2026-12-19 UI 精修三：内嵌浏览顶栏与原生标题栏同高、表格再收紧、列表倒序（v0.12.1）**：
   - 内嵌浏览顶栏高度不再写死：主进程 `TITLEBAR_HEIGHT`（36px，与原生最小化/最大化/关闭同一条带）经 `desktop:titlebar-height` 同步注入 preload（`promptdeskDesktop.titleBarHeight`），`DesktopTitleBar` 与 `WebsiteBrowserDialog` 都按它渲染，`desktop:info` 同时返回 `titleBarHeight`；弹窗顶栏 64 → 36px，名称 12.5px、图标按钮 28px、状态胶囊 18px，网页区域紧贴顶栏。
   - 网站链接表格再收紧：单元格上下内边距 7 → 5、行内 `leading-5 → leading-4`、最小行高 40 → 32、状态胶囊 20 → 18px；行高实测 36px（改前 48px）；「打开网站」与「更多」按钮 28 → 24px。
@@ -285,7 +290,7 @@ ON CONFLICT (user_id) DO NOTHING;
   - 所有数据卡片内容单行显示，列宽全部可收缩（`minmax(0, …)`），表格不出现横向滚动条。
   - 账号密码：操作列左侧；双击打开管理弹窗，保存 / 取消 / 清除；列表永远遮罩 `••••••••`，不参与搜索。
   - 操作：`打开网站 ▾`（直接打开 / 在默认浏览器中打开）+ `⋯`（详情 / 编辑 / 删除）。
-- **桌面内嵌浏览**：`desktop/website-browser.mjs` 用 Electron `WebContentsView` 在弹窗占位区域承载真实 Chromium 页面（`persist:website-links` 持久化分区）；同源登录页自动填写并提交，最多 3 次；跨源登录页不注入；状态回写到行登录状态。浏览器宿主中「直接打开」禁用并提示需桌面客户端。全屏弹窗顶栏 36px（与原生标题栏同一高度，取主进程 `titleBarHeight`）：左侧小号地球图标 + 名称 + 状态（不显示网址），右侧外链 / 刷新 / 关闭均为纯图标按钮（无背景与边框、关闭无文案）；顶栏铺满窗口顶部并预留原生窗口按钮区域（Windows/Linux 右 138px、macOS 左 72px），整条可拖动；原生最小化/最大化/关闭按钮无法移到弹窗下方（系统 overlay 恒在最上层），因此在三个图标按钮右侧加一条浅色竖分割线 `w-px h-4 bg-line`（高 16px 与图标等高，仅 Windows/Linux 桌面显示），与系统窗口按钮区分隔。
+- **桌面内嵌浏览**：`desktop/website-browser.mjs` 用 Electron `WebContentsView`（视图挂 `desktop/embedded-preload.cjs`：补 Google Chrome brand / `chrome.loadTimes|csi|app`、关闭平台认证器探测，Google 登录可用） 在弹窗占位区域承载真实 Chromium 页面（`persist:website-links` 持久化分区）；同源登录页自动填写并提交，最多 3 次；跨源登录页不注入；状态回写到行登录状态。浏览器宿主中「直接打开」禁用并提示需桌面客户端。全屏弹窗顶栏 36px（与原生标题栏同一高度，取主进程 `titleBarHeight`）：左侧小号地球图标 + 名称 + 状态（不显示网址），右侧外链 / 刷新 / 关闭均为纯图标按钮（无背景与边框、关闭无文案）；顶栏铺满窗口顶部并预留原生窗口按钮区域（Windows/Linux 右 160px，含 22px 安全间隙避免误点系统最小化；macOS 左 72px），整条可拖动；原生最小化/最大化/关闭按钮无法移到弹窗下方（系统 overlay 恒在最上层），因此在三个图标按钮右侧加一条浅色竖分割线 `w-px h-4 bg-line`（高 16px 与图标等高，仅 Windows/Linux 桌面显示），与系统窗口按钮区分隔。
 - **数据**：`website_groups` / `website_collections` / `website_links`，均带 `did`、`code`、`created_at`、`updated_at`；写入时生成并查重。云表迁移见 `scripts/migrations/2026-12-18-website-links.sql`。
 
 ## 部署

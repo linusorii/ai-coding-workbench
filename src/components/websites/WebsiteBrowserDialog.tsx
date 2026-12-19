@@ -174,7 +174,8 @@ export function WebsiteBrowserDialog({
         style={{ height: desktop.titleBarHeight }}
         className={cn(
           'app-drag-region themed flex shrink-0 items-center gap-2 border-b border-line bg-surface',
-          isMac ? 'pl-[72px] pr-3' : 'pl-3 pr-[138px]',
+          /* Windows/Linux：原生窗口按钮占最右 138px；再留 22px 空档，避免「关闭内嵌浏览」被误点成系统最小化 */
+          isMac ? 'pl-[72px] pr-3' : 'pl-3 pr-[160px]',
         )}
       >
         <div className="flex min-w-0 items-center gap-2">

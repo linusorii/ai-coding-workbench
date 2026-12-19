@@ -12,9 +12,12 @@
  *
  * 安全：凭据只经 IPC 从渲染进程传入主进程再注入当前视图，不进入 URL、日志或控制台。
  */
-import { WebContentsView, shell, app } from 'electron';
+import { WebContentsView, shell, app, session } from 'electron';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PARTITION = 'persist:website-links';
+const EMBEDDED_PRELOAD = path.join(path.dirname(fileURLToPath(import.meta.url)), 'embedded-preload.cjs');
 const MAX_ATTEMPTS = 3;
 const RECHECK_MS = 2500;
 
@@ -27,6 +30,28 @@ function buildUserAgent() {
         ? 'X11; Linux x86_64'
         : 'Windows NT 10.0; Win64; x64';
   return `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Safari/537.36`;
+}
+
+/**
+ * 保留请求头兜底：即使调试器通道被占用，Google 域名请求的 sec-ch-ua 仍与真实 Chrome 一致。
+ */
+let googleHintsReady = false;
+function alignGoogleClientHints() {
+  if (googleHintsReady) return;
+  googleHintsReady = true;
+  const chrome = process.versions.chrome || '130.0.0.0';
+  const major = chrome.split('.')[0];
+  const secChUa = `"Not:A-Brand";v="8", "Chromium";v="${major}", "Google Chrome";v="${major}"`;
+  const secChUaFull = `"Not:A-Brand";v="8.0.0.0", "Chromium";v="${chrome}", "Google Chrome";v="${chrome}"`;
+  session.fromPartition(PARTITION).webRequest.onBeforeSendHeaders(
+    { urls: ['https://accounts.google.com/*', 'https://*.google.com/*'] },
+    (details, callback) => {
+      const headers = { ...details.requestHeaders };
+      headers['sec-ch-ua'] = secChUa;
+      headers['sec-ch-ua-full-version-list'] = secChUaFull;
+      callback({ requestHeaders: headers });
+    },
+  );
 }
 
 function validHttpUrl(raw) {
@@ -345,10 +370,12 @@ export function createWebsiteBrowser({ getWindow, emit }) {
     submitted = false;
     autoLoginSucceeded = false;
     lastSubmittedKey = '';
+    alignGoogleClientHints();
 
     const next = new WebContentsView({
       webPreferences: {
         partition: PARTITION,
+        preload: EMBEDDED_PRELOAD,
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -395,10 +422,32 @@ export function createWebsiteBrowser({ getWindow, emit }) {
       if (validatedUrl && !/^https?:/i.test(validatedUrl)) return;
       sendStatus('error', `${errorDescription || '加载失败'}（${errorCode}）`);
     });
-    next.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
+    /**
+     * 新窗口一律开成独立子窗口并保留 window.opener：
+     * 第三方登录（OAuth）依赖 opener 接收回调与 postMessage，把弹窗 URL 直接导航到当前视图
+     * 会替换掉原页面、丢掉它的 state，登录必然失败。子窗口与内嵌视图同属持久化分区，Cookie 共享。
+     */
+    const popupHandler = (parentWindow) => ({ url: popupUrl }) => {
       const safe = validHttpUrl(popupUrl);
-      if (safe && view && !view.webContents.isDestroyed()) void view.webContents.loadURL(safe).catch(() => undefined);
-      return { action: 'deny' };
+      if (!safe) return { action: 'deny' };
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 560,
+          height: 760,
+          minWidth: 420,
+          minHeight: 520,
+          autoHideMenuBar: true,
+          show: true,
+          backgroundColor: '#ffffff',
+          ...(parentWindow && !parentWindow.isDestroyed() ? { parent: parentWindow } : {}),
+        },
+      };
+    };
+    next.webContents.setWindowOpenHandler(popupHandler(win));
+    next.webContents.on('did-create-window', (child) => {
+      child.webContents.setUserAgent(buildUserAgent());
+      child.webContents.setWindowOpenHandler(popupHandler(child));
     });
 
     sendStatus('opening');

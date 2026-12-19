@@ -600,8 +600,55 @@ try {
     linkModalInfo.divider && linkModalInfo.divider.height === 16 && linkModalInfo.divider.width === 1 &&
     linkModalInfo.closeIcon && linkModalInfo.divider.height === linkModalInfo.closeIcon.height &&
     linkModalInfo.divider.left >= linkModalInfo.closeIcon.right &&
-    linkModalInfo.headerPaddingRight === '138px'
+    linkModalInfo.headerPaddingRight === '160px'
   ), { clickLinkState, ...linkModalInfo });
+
+  /* E-11 内嵌视图的浏览器指纹与 Google 登录前提：
+     · UA-CH brands 必须含 Google Chrome（否则 Google 直接 /signin/rejected「not be secure」）；
+     · window.chrome.loadTimes / csi / app 必须存在（真实 Chrome 有，Electron 默认没有）；
+     · 平台认证器探测返回不可用（否则 Google 弹 passkey，拉起 Windows Security 对话框）；
+     · 右上「关闭内嵌浏览」左缘与系统窗口按钮保持安全间距，不会被误点成系统最小化。 */
+  const clientHints = await evJsonIn(cdp, `(async () => {
+    const header = document.querySelector('[data-website-browser-header]');
+    const closeBtn = header.querySelector('[data-browser-action="close"]');
+    const cr = closeBtn.getBoundingClientRect();
+    return {
+      closeRight: Math.round(cr.right),
+      viewportWidth: innerWidth,
+      reserved: Math.round(innerWidth - cr.right),
+    };
+  })()`);
+  const guestTargets = (await listTargets()).filter((t) => t.type === 'page' && !t.url.startsWith(`http://127.0.0.1:${new URL(runtime.origin).port}`) && !t.url.startsWith('devtools') && !t.url.startsWith('chrome-extension'));
+  let guestFingerprint = { ok: false, reason: 'no guest target' };
+  if (guestTargets.length > 0) {
+    const target = guestTargets[0];
+      const gc = openCdp(target.webSocketDebuggerUrl);
+      await gc.ready;
+      await gc.send('Runtime.enable');
+      guestFingerprint = await evJsonIn(gc, `(async () => {
+        const brands = navigator.userAgentData?.brands ?? [];
+        const chromeObj = window.chrome || {};
+        return {
+          ok: true,
+          brands: brands.map((b) => b.brand),
+          hasGoogleChrome: brands.some((b) => b.brand === 'Google Chrome'),
+          hasLoadTimes: typeof chromeObj.loadTimes === 'function',
+          hasCsi: typeof chromeObj.csi === 'function',
+          hasApp: typeof chromeObj.app === 'object',
+          platformAuth: navigator.credentials && window.PublicKeyCredential
+            ? await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+            : null,
+        };
+      })()`);
+      gc.close();
+  }
+  await closeBrowser();
+  assert('E-11', '内嵌视图具备 Google 登录前提：UA-CH 含 Google Chrome、window.chrome 三件套存在、平台认证器不可用；关闭按钮距右侧 ≥150px 不会被误点成系统最小化', (
+    guestFingerprint.ok && guestFingerprint.hasGoogleChrome &&
+    guestFingerprint.hasLoadTimes && guestFingerprint.hasCsi && guestFingerprint.hasApp &&
+    guestFingerprint.platformAuth === false &&
+    clientHints.reserved >= 150
+  ), { guestFingerprint, clientHints });
   await closeBrowser();
 
   /* 运行期错误 */
