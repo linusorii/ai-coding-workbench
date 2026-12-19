@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T11:00:15.233Z",
+  "startedAt": "2026-12-19T18:52:28.842Z",
   "mode": "installer",
   "assertions": [
     {
@@ -7,10 +7,10 @@
       "name": "安装包存在且 PE 版本信息正确（ProductName=AI创作工作栈，版本跟随 package.json）",
       "pass": true,
       "detail": {
-        "sizeMb": 116.5,
+        "sizeMb": 116.6,
         "meta": {
           "ProductName": "AI创作工作栈",
-          "ProductVersion": "0.12.3"
+          "ProductVersion": "0.14.1"
         }
       }
     },
@@ -73,7 +73,7 @@
       "name": "获取邮箱验证码后直接回显并自动填入验证码输入框",
       "pass": true,
       "detail": {
-        "code": "028478",
+        "code": "518386",
         "hint": "验证码已发送，并已回显到下方输入框（演示模式）。"
       }
     },
@@ -108,7 +108,9 @@
             "symbolColor": "#1c1c1c",
             "height": 36
           },
-          "maximized": false
+          "maximized": false,
+          "visible": true,
+          "tray": true
         },
         "desktopBridge": "object",
         "runtimeOrigin": "http://127.0.0.1:42435",
@@ -122,7 +124,7 @@
       "pass": true,
       "detail": {
         "flavor": "desktop",
-        "version": "0.12.3",
+        "version": "0.14.1",
         "port": 42435,
         "homeMatches": true
       }
@@ -256,7 +258,9 @@
           "symbolColor": "#f0f0f0",
           "height": 36
         },
-        "maximized": false
+        "maximized": false,
+        "visible": true,
+        "tray": true
       }
     },
     {
@@ -311,7 +315,7 @@
           "页面模版"
         ],
         "topbarButtons": [
-          "全局记事本"
+          "全局记事本2"
         ]
       }
     },
@@ -492,7 +496,7 @@
           "创建时间",
           "操作"
         ],
-        "row": "owner u1 owner@example.com 正常 14 17 2026-12-19 03:00 查看 停用",
+        "row": "owner u1 owner@example.com 正常 14 17 2026-12-19 10:52 查看 停用",
         "search": {
           "paddingLeft": 34,
           "iconRight": 1126.3333740234375,
@@ -542,12 +546,12 @@
       "name": "「立即备份」通过宿主写入当日快照并在页面提示",
       "pass": true,
       "detail": {
-        "beforeMtime": 1797678023336.7212,
-        "afterMtime": 1797678033652.892,
+        "beforeMtime": 1797706356620.6897,
+        "afterMtime": 1797706367012.974,
         "backups": [
           "db-2026-12-19.json"
         ],
-        "size": 1825235
+        "size": 1825349
       }
     },
     {
@@ -568,8 +572,8 @@
       "detail": {
         "picked": true,
         "name": "export-test.json",
-        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-IJAO9z\\home\\export-test.json",
-        "size": 1825235,
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-dKPS9R\\home\\export-test.json",
+        "size": 1825349,
         "counts": {
           "projects": 14,
           "prompts": 17,
@@ -590,7 +594,101 @@
           "notebooks": 11,
           "groups": 3
         },
-        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-IJAO9z\\home\\export-test.json"
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-dKPS9R\\home\\export-test.json"
+      }
+    },
+    {
+      "id": "D-13",
+      "name": "点原生关闭按钮不退出：窗口收进通知区域（托盘）、进程与页面存活，托盘恢复后再次可见",
+      "pass": true,
+      "detail": {
+        "trayInfo": {
+          "platform": "win32",
+          "titleBarStyle": "hidden",
+          "titleBarHeight": 36,
+          "overlay": {
+            "color": "rgba(0,0,0,0)",
+            "symbolColor": "#1c1c1c",
+            "height": 36
+          },
+          "maximized": false,
+          "visible": true,
+          "tray": true
+        },
+        "closeResult": {
+          "ok": true,
+          "visible": false
+        },
+        "hiddenInfo": {
+          "platform": "win32",
+          "titleBarStyle": "hidden",
+          "titleBarHeight": 36,
+          "overlay": {
+            "color": "rgba(0,0,0,0)",
+            "symbolColor": "#1c1c1c",
+            "height": 36
+          },
+          "maximized": false,
+          "visible": false,
+          "tray": true
+        },
+        "pageAlive": true,
+        "showResult": {
+          "ok": true,
+          "visible": true
+        },
+        "shownInfo": {
+          "platform": "win32",
+          "titleBarStyle": "hidden",
+          "titleBarHeight": 36,
+          "overlay": {
+            "color": "rgba(0,0,0,0)",
+            "symbolColor": "#1c1c1c",
+            "height": 36
+          },
+          "maximized": false,
+          "visible": true,
+          "tray": true
+        }
+      }
+    },
+    {
+      "id": "D-14",
+      "name": "安装版「检查更新」能真实联网并给出明确结果（已是最新 / 下载中 / 已下载），失败时提供「重试检查」+ 原因",
+      "pass": true,
+      "detail": {
+        "mode": "installer",
+        "updateBridgeReady": true,
+        "updateEntryText": "检查更新",
+        "updateState": {
+          "status": "none",
+          "version": "",
+          "percent": 0,
+          "message": "",
+          "currentVersion": "0.14.1",
+          "checkedAt": 1797706371490
+        },
+        "retryEntry": {
+          "text": "检查更新\n已是最新",
+          "title": ""
+        },
+        "retryResult": {
+          "status": "none",
+          "version": "",
+          "percent": 0,
+          "message": "",
+          "currentVersion": "0.14.1",
+          "checkedAt": 1797706373005
+        },
+        "retryState": {
+          "status": "none",
+          "version": "",
+          "percent": 0,
+          "message": "",
+          "currentVersion": "0.14.1",
+          "checkedAt": 1797706373005
+        },
+        "updateDialogExists": false
       }
     },
     {
@@ -626,10 +724,10 @@
   ],
   "fatal": null,
   "consoleErrors": [],
-  "finishedAt": "2026-12-19T11:00:37.959Z",
+  "finishedAt": "2026-12-19T18:52:56.840Z",
   "summary": {
-    "total": 33,
-    "passed": 33,
+    "total": 35,
+    "passed": 35,
     "failed": []
   }
 }

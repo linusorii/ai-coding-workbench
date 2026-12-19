@@ -37,14 +37,11 @@ jobs:
             os: windows-latest
             artifact: ai-creation-workstack-windows-x64
             run: npm run desktop:dist -- --win --arch=x64
-          - name: macos-arm64
+          # mac 必须一次构建双架构：两个独立构建会互相覆盖 latest-mac.yml（只剩后一个架构）
+          - name: macos-universal
             os: macos-15
-            artifact: ai-creation-workstack-macos-arm64
-            run: npm run desktop:dist -- --mac --arch=arm64
-          - name: macos-x64
-            os: macos-15
-            artifact: ai-creation-workstack-macos-x64
-            run: npm run desktop:dist -- --mac --arch=x64
+            artifact: ai-coding-workbench-macos
+            run: npm run desktop:dist -- --mac --arch=arm64 --arch=x64
     steps:
       - uses: actions/checkout@v4
 

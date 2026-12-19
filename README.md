@@ -8,10 +8,10 @@
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.14.0） | 当前状态 |
+| 系统 | 安装包（v0.14.1，产物统一命名 `ai-coding-workbench`） | 当前状态 |
 |---|---|---|
-| Windows x64 | `promptdesk-setup-0.14.0-x64.exe`（NSIS，122,256,737 字节） | **CI 与本地同源产出，已实测安装 / 启动 / 卸载**（安装包验收 35/35）；安装后为 `AI创作工作栈.exe` |
-| macOS（Apple 芯片 / Intel） | `promptdesk-0.14.0-arm64.dmg` / `promptdesk-0.14.0-x64.dmg`（另附 `promptdesk-0.14.0-arm64-mac.zip` / `-x64-mac.zip`） | **由 GitHub Actions 的 macOS runner 产出并挂到 Release**（未签名：首次右键打开）；Windows 机器不能构建 macOS 包 |
+| Windows x64 | `ai-coding-workbench-setup-0.14.1-x64.exe`（NSIS，122,256,599 字节，CI 产物） | **CI 与本地同源产出，已实测安装 / 启动 / 卸载**（安装包验收 35/35）；安装后为 `AI创作工作栈.exe` |
+| macOS（Apple 芯片 / Intel） | `ai-coding-workbench-0.14.1-arm64.dmg` / `ai-coding-workbench-0.14.1-x64.dmg`（另附 `-arm64-mac.zip` / `-x64-mac.zip`） | **由 GitHub Actions 的 macOS runner 一次构建双架构**并挂到 Release；`latest-mac.yml` 同时含两个架构（x64 与 arm64 各自可更新）；未签名：首次右键打开 |
 | Linux x64 | 不再发布 | 已从 CI 与发布流程移除 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
@@ -34,7 +34,7 @@ npm --prefix desktop install                        # 安装 Electron 45 与 ele
 node desktop/node_modules/electron/install.js       # 下载 Electron 二进制（Electron 45 起不再自动下载）
 npm run desktop:dev                                 # 以桌面窗口运行源码版（调试）
 npm run desktop:dist -- --win --arch=x64            # 产出 Windows 安装包 → release/
-npm run desktop:dist -- --mac --arch=arm64          # 仅在 macOS 上产出 dmg + zip（Windows 上无法构建，需推 tag 由 CI 产出）
+npm run desktop:dist -- --mac --arch=arm64 --arch=x64   # 仅在 macOS 上产出 dmg + zip（双架构必须一次构建；Windows 上无法构建，需推 tag 由 CI 产出）
 ```
 
 > 网络受限时在命令前加 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`
@@ -174,7 +174,13 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
-- **2026-12-19 登录态保活、全局记事本计数/可调尺寸、单链路 CI 发布（v0.14.0）**：
+- **2026-12-19 产物统一命名 ai-coding-workbench、mac 双架构单次构建（v0.14.1）**：
+  - 全部安装包命名统一为 `ai-coding-workbench-*`：Windows `ai-coding-workbench-setup-<version>-<arch>.exe`（`win` 与 `nsis` 两处 artifactName 都改，NSIS 覆盖 win）、mac `ai-coding-workbench-<version>-<arch>.dmg` / `-<arch>-mac.zip`；`latest.yml` / `latest-mac.yml` 的 url 自动跟随，与资产同批一致（实测 exe size 122,256,599 与清单一致）。
+  - **mac 双架构改为一次构建**：`release.mjs` 支持重复 `--arch`（`archs` 集合 + `archLabel` 输出目录），CI 的 mac 合并为单 job `--mac --arch=arm64 --arch=x64`。此前 arm64 与 x64 是两个独立 job，后构建者会把 `latest-mac.yml` 覆盖成单一架构，Intel Mac 的自动更新会拿到 arm64 包。修复后 `latest-mac.yml` 同时列出 `x64-mac.zip`、`arm64-mac.zip`、`x64.dmg`、`arm64.dmg`。
+  - 本地 Mac 包核对：`ai-coding-workbench-0.14.0` 时代的旧命名 dmg 与 GitHub 资产 sha256 逐字节一致；v0.14.1 新命名 dmg 同样从 Release 取回并校验。
+  - 验收：安装包 **35/35**（`--installer=release/ai-coding-workbench-setup-0.14.1-x64.exe`，真实安装/启动/卸载）。
+  - Release `v0.14.1`（源码快照 `54243cb`）共 12 个资产：Win exe + blockmap + `latest.yml`；mac 4 个包 + 4 个 blockmap + `latest-mac.yml`。
+- **2026-12-19 登录态保活、全局记事本计数/可调尺寸、单链路 CI 发布（v0.14.0）**：- **2026-12-19 登录态保活、全局记事本计数/可调尺寸、单链路 CI 发布（v0.14.0）**：
   - **网站登录态保活（按站点）**：`website_links` 增 `keepalive_enabled / keepalive_interval_minutes / keepalive_last_at / keepalive_last_result`；全局设置 `settings.keepalive { default_interval_minutes, tray_background }`（`/api/app-settings` GET/PATCH 白名单）；设置页 › 通用新增「网站登录态保活」区（默认间隔 5–1440、托盘常驻开关）；站点编辑弹窗新增保活开关 + 间隔，保存时自动探测（Cookie 有效期的一半，夹 5–1440；检测不到跟随默认）并写入。
   - **主进程保活引擎** `desktop/keepalive.mjs`（30s tick，启动 5s 后首跑）：同分区 `session.fetch` 访问站点，判定 `ok / login_required / unreachable`，保守回写 `login_status`（`active→expired` 仅在 `login_required`，成功后 `expired→active`）；**会话级 Cookie 自动重写为 30 天持久 Cookie**；托盘常驻开关控制窗口隐藏时是否继续；数据访问走 `local-api` 同进程导出的 `keepaliveStore()`（同一 db 实例，不走 HTTP 鉴权）。
   - **全局记事本**：顶栏按钮右侧显示当前全局记事本数量（与列表同一 queryKey 共享缓存）；全局记事本弹窗可拖左边缘 / 下边缘 / 左下角 / 右下角调整尺寸并记住（`localStorage: promptdesk.global-notes-size`）。

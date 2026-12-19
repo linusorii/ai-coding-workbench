@@ -4,7 +4,7 @@
  * 用法：
  *   npm run desktop:dist                       # 当前系统（Windows → NSIS exe；macOS → dmg + zip；Linux → AppImage + deb）
  *   npm run desktop:dist -- --win --arch=x64   # 指定目标（在对应系统上构建；Windows 安装包也可在 macOS 上构建）
- *   npm run desktop:dist -- --mac --arch=arm64
+ *   npm run desktop:dist -- --mac --arch=arm64 --arch=x64   # 一次构建双架构（mac 更新清单才含两个架构）
  *   npm run desktop:dist -- --linux --arch=x64
  *
  * 产物复制到仓库根目录 `release/`，暂存与中间文件留在 `desktop/.release/`（已忽略）。
@@ -21,8 +21,14 @@ import { buildDeb } from './deb.mjs';
 const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
 const has = (flag) => args.includes(flag);
-const archArg = args.find((a) => a.startsWith('--arch='))?.slice('--arch='.length);
-const arch = archArg === 'arm64' || archArg === 'x64' ? archArg : process.arch === 'arm64' ? 'arm64' : 'x64';
+/* 允许重复 --arch（mac 双架构必须一次构建：两个独立构建会互相覆盖 latest-mac.yml，只剩后一个架构） */
+const archArgs = args
+  .filter((a) => a.startsWith('--arch='))
+  .map((a) => a.slice('--arch='.length))
+  .filter((a) => a === 'arm64' || a === 'x64');
+const archs = [...new Set(archArgs)];
+if (archs.length === 0) archs.push(process.arch === 'arm64' ? 'arm64' : 'x64');
+const archLabel = archs.join('-');
 const platform = has('--win') ? 'win' : has('--mac') ? 'mac' : has('--linux') ? 'linux' : process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux';
 const buildDir = path.join(DESKTOP_DIR, 'build');
 const outRoot = path.join(DESKTOP_DIR, '.release', 'build');
@@ -43,7 +49,7 @@ ensureElectron();
 
 /* 3. 选一个可写的输出目录（Windows 上上一次构建的 asar 可能仍被杀软 / 索引占用，
       删除失败时换一个带时间戳的目录，绝不让构建因清理失败而中止） */
-let outDir = path.join(outRoot, `${platform}-${arch}`);
+let outDir = path.join(outRoot, `${platform}-${archLabel}`);
 try {
   rmSync(outDir, { recursive: true, force: true });
 } catch {
@@ -88,7 +94,7 @@ const config = {
     target: ['nsis'],
     icon: path.join(buildDir, 'icon.ico'),
     /* 与 electron-updater 的 latest.yml 保持同一命名（自动更新的下载地址由此拼出，中文名会导致 404） */
-    artifactName: '\${name}-setup-\${version}-\${arch}.\${ext}',
+    artifactName: 'ai-coding-workbench-setup-\${version}-\${arch}.\${ext}',
   },
   nsis: {
     oneClick: false,
@@ -108,14 +114,14 @@ const config = {
     installerHeaderIcon: path.join(buildDir, 'icon.ico'),
     deleteAppDataOnUninstall: false,
     /* 与 electron-updater 的 latest.yml 保持同一命名（自动更新的下载地址由此拼出，中文名会导致 404） */
-    artifactName: '\${name}-setup-\${version}-\${arch}.\${ext}',
+    artifactName: 'ai-coding-workbench-setup-\${version}-\${arch}.\${ext}',
   },
   mac: {
     target: ['dmg', 'zip'],
     category: 'public.app-category.productivity',
     icon: path.join(buildDir, 'icon.png'),
     /* ASCII 命名：中文 productName 会被 GitHub 资产名规则截断（旧版变成 AI.-0.13.5-arm64-mac.zip） */
-    artifactName: 'promptdesk-\${version}-\${arch}-mac.\${ext}',
+    artifactName: 'ai-coding-workbench-\${version}-\${arch}-mac.\${ext}',
     minimumSystemVersion: '12.0',
     hardenedRuntime: true,
     gatekeeperAssess: false,
@@ -124,7 +130,7 @@ const config = {
   },
   dmg: {
     title: NAME,
-    artifactName: 'promptdesk-\${version}-\${arch}.\${ext}',
+    artifactName: 'ai-coding-workbench-\${version}-\${arch}.\${ext}',
   },
   linux: {
     target: linuxTargets,
@@ -157,16 +163,16 @@ const config = {
   },
 };
 
-console.log(`[desktop] 打包 ${platform}-${arch}（v${version}）…`);
+console.log(`[desktop] 打包 ${platform}-${archLabel}（v${version}）…`);
 await builder.build({
   projectDir: stageDir,
   publish: 'never',
   ...(platform === 'win' ? { win: ['nsis'] } : platform === 'mac' ? { mac: ['dmg', 'zip'] } : { linux: linuxTargets }),
-  [arch]: true,
+  ...Object.fromEntries(archs.map((item) => [item, true])),
   config,
 });
 
-if (crossLinux && arch === 'x64') {
+if (crossLinux && archs.includes('x64')) {
   console.log('[desktop] 生成 Linux .deb（内置 deb.mjs，无 fpm 依赖）…');
   const result = buildDeb({
     appDir: path.join(outDir, 'linux-unpacked'),
