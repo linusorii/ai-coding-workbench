@@ -16,10 +16,35 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildSync } from 'esbuild';
 
 export const DESKTOP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ROOT_DIR = path.resolve(DESKTOP_DIR, '..');
 export const STAGE_DIR = path.join(DESKTOP_DIR, '.release', 'stage');
+
+/**
+ * 自动更新模块内联：electron-updater 及其依赖用 esbuild 打进 stage/updater.mjs。
+ *
+ * 不把 node_modules 放进包，是因为 asar 内的 ESM 解析器读不到 node_modules
+ * （ERR_MODULE_NOT_FOUND / Cannot find module），任何运行期依赖都会让主进程启动即崩。
+ * 打包后 updater.mjs 自包含，只保留 external 的 electron。
+ */
+function bundleUpdater() {
+  const outfile = path.join(STAGE_DIR, 'updater.mjs');
+  buildSync({
+    entryPoints: [path.join(DESKTOP_DIR, 'updater.mjs')],
+    outfile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node20',
+    external: ['electron'],
+    legalComments: 'none',
+    banner: {
+      js: "import { createRequire as __pdCreateRequire } from 'node:module'; const require = __pdCreateRequire(import.meta.url);",
+    },
+  });
+}
 
 export function stageApp() {
   const rootPkg = JSON.parse(readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
@@ -37,6 +62,7 @@ export function stageApp() {
 
   copyFileSync(path.join(DESKTOP_DIR, 'main.mjs'), path.join(STAGE_DIR, 'main.mjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'website-browser.mjs'), path.join(STAGE_DIR, 'website-browser.mjs'));
+  bundleUpdater();
   copyFileSync(path.join(DESKTOP_DIR, 'embedded-preload.cjs'), path.join(STAGE_DIR, 'embedded-preload.cjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'preload.cjs'), path.join(STAGE_DIR, 'preload.cjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'build', 'icon.png'), path.join(STAGE_DIR, 'icon.png'));

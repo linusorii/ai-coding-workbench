@@ -676,6 +676,39 @@ async function main() {
     confirmed,
   );
 
+  /* D-13 点原生关闭按钮（同一条 close 事件）→ 收进通知区域：窗口隐藏、进程与页面存活、托盘可恢复 */
+  const trayInfo = await evJson(`window.promptdeskDesktop.info()`);
+  const closeResult = await evJson(`window.promptdeskDesktop.window.close()`);
+  await sleep(700);
+  const hiddenInfo = await evJson(`window.promptdeskDesktop.info()`);
+  const pageAlive = await ev(`document.readyState === 'complete' || document.readyState === 'interactive'`);
+  const showResult = await evJson(`window.promptdeskDesktop.window.show()`);
+  await sleep(500);
+  const shownInfo = await evJson(`window.promptdeskDesktop.info()`);
+  assert('D-13', '点原生关闭按钮不退出：窗口收进通知区域（托盘）、进程与页面存活，托盘恢复后再次可见',
+    trayInfo.tray === true &&
+    closeResult.ok === true && hiddenInfo.visible === false &&
+    pageAlive === true &&
+    showResult.ok === true && shownInfo.visible === true,
+    { trayInfo, closeResult, hiddenInfo, pageAlive, showResult, shownInfo },
+  );
+
+  /* D-14 自动更新入口：桌面端账号菜单出现「检查更新」，点击进入检查流程（开发模式无更新源时明确失败） */
+  const updateBridgeReady = await ev(`typeof window.promptdeskDesktop?.update?.check === 'function'`);
+  await ev(`(() => { const el = document.querySelector('[data-account-menu]'); if (!el) return false; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' })); return true; })()`);
+  await waitFor(() => ev(`!!document.querySelector('[data-update-check]')`), 6000, 120, '检查更新入口');
+  const updateEntryText = await ev(`(document.querySelector('[data-update-check]')?.innerText || '').replace(/\s+/g, ' ')`);
+  await ev(`window.promptdeskDesktop.update.check()`);
+  await sleep(1200);
+  const updateState = await evJson(`window.promptdeskDesktop.update.state()`);
+  const updateDialogExists = await ev(`!!document.querySelector('[data-update-dialog]')`);
+  assert('D-14', '账号菜单出现「检查更新」并能进入检查流程；开发模式无更新源时明确失败，不伪造「已是最新」',
+    updateBridgeReady === true && updateEntryText.includes('检查更新') &&
+    ['error', 'checking', 'downloading', 'none', 'downloaded'].includes(updateState.status) &&
+    updateDialogExists === false,
+    { updateBridgeReady, updateEntryText, updateState, updateDialogExists },
+  );
+
   /* D-11 关闭客户端（client:quit → Electron 退出）：进程退出、端口释放、runtime.json 清理 */
   await ev(`window.promptdeskNative.quit()`);
   await waitFor(() => exited, 10000, 150, '桌面进程退出');

@@ -12,12 +12,13 @@
  *   · 外链用系统浏览器打开、阻止窗口内跳转到宿主以外的地址；
  *   · 记忆窗口位置与大小；退出时关闭宿主并清理 runtime.json。
  */
-import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, screen, shell } from 'electron';
+import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeTheme, screen, shell } from 'electron';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startLocalHost } from './server/local-server.mjs';
 import { createWebsiteBrowser } from './website-browser.mjs';
+import { createUpdater } from './updater.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const isMac = process.platform === 'darwin';
@@ -46,7 +47,11 @@ app.setPath(
 let host = null;
 let mainWindow = null;
 let websiteBrowser = null;
+let updater = null;
+let tray = null;
 let cleanupStarted = false;
+/** 只有托盘「退出」或系统注销才真正关闭窗口；点窗口关闭按钮只是收进通知区域 */
+let quitting = false;
 
 /* -------------------------------------------------------- 自绘窗口顶栏配色 */
 
@@ -111,7 +116,39 @@ ipcMain.handle('desktop:info', (event) => {
     titleBarHeight: TITLEBAR_HEIGHT,
     overlay: currentOverlay,
     maximized: Boolean(win && !win.isDestroyed() && win.isMaximized()),
+    visible: Boolean(win && !win.isDestroyed() && win.isVisible()),
+    tray: Boolean(tray),
   };
+});
+
+/**
+ * 窗口控制通道：渲染层与自动验收共用同一条路径。
+ * `close` 走 BrowserWindow.close()，与点原生关闭按钮触发的是同一个 close 事件（因此同样收进通知区域）。
+ */
+/* 自动更新：状态机在主进程（updater.mjs），渲染层只读状态与触发动作 */
+ipcMain.handle('update:check', () => (updater ? updater.check() : { status: 'error', message: '更新器未就绪' }));
+ipcMain.handle('update:install', () => {
+  if (!updater) throw new Error('更新器未就绪');
+  return updater.install();
+});
+ipcMain.handle('update:state', () => (updater ? updater.getState() : { status: 'idle' }));
+
+ipcMain.handle('desktop:window-control', (_event, action) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, reason: 'no-window' };
+  if (action === 'close') {
+    mainWindow.close();
+    return { ok: true, visible: mainWindow.isVisible() };
+  }
+  if (action === 'show') {
+    focusMainWindow();
+    return { ok: true, visible: mainWindow.isVisible() };
+  }
+  if (action === 'quit') {
+    quitting = true;
+    app.quit();
+    return { ok: true };
+  }
+  return { ok: false, reason: 'unknown-action' };
 });
 
 /* -------------------------------------------------------- 资源 › 网站链接内嵌浏览 */
@@ -346,13 +383,42 @@ function createWindow(entryUrl) {
     console.error(`[promptdesk] 页面加载失败 ${code} ${description} ${validatedUrl}`);
   });
 
-  mainWindow.on('close', () => saveWindowState(mainWindow));
+  mainWindow.on('close', (event) => {
+    saveWindowState(mainWindow);
+    if (quitting) return;
+    /* 关闭 = 收进 Windows 通知区域（macOS/Linux 为菜单栏/托盘）：保留窗口与会话，点托盘图标原样回来 */
+    event.preventDefault();
+    mainWindow.hide();
+  });
   mainWindow.on('closed', () => {
     websiteBrowser?.close();
     mainWindow = null;
   });
 
   void mainWindow.loadURL(entryUrl);
+}
+
+/** 通知区域图标与菜单：单击恢复主窗口，「退出」才真正结束进程 */
+function createTray() {
+  if (tray) return;
+  const iconPath = path.join(here, 'icon.png');
+  if (!existsSync(iconPath)) return;
+  tray = new Tray(iconPath);
+  tray.setToolTip(APP_NAME);
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: `打开 ${APP_NAME}`, click: () => focusMainWindow() },
+      { type: 'separator' },
+      {
+        label: '退出',
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+  tray.on('click', () => focusMainWindow());
 }
 
 function focusMainWindow() {
@@ -409,6 +475,8 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     createWindow(host.entryUrl);
+    createTray();
+    updater = createUpdater({ getWindow: () => mainWindow });
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0 && host) createWindow(host.entryUrl);
       else focusMainWindow();
@@ -422,7 +490,17 @@ if (!app.requestSingleInstanceLock()) {
     if (!isMac) app.quit();
   });
 
+  app.on('will-quit', () => {
+    try {
+      tray?.destroy();
+    } catch {
+      /* 已销毁 */
+    }
+    tray = null;
+  });
+
   app.on('before-quit', (event) => {
+    quitting = true;
     if (!host || cleanupStarted) return;
     event.preventDefault();
     void cleanupHost().finally(() => app.quit());

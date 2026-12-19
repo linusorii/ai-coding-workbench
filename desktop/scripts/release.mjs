@@ -76,7 +76,8 @@ const config = {
   electronVersion: electronVersion(),
   asar: true,
   npmRebuild: false,
-  publish: null,
+  /* 自动更新的发布源：electron-builder 据此生成 latest.yml（--publish never 时只落盘不上传） */
+  publish: [{ provider: 'github', owner: 'lwaaron', repo: 'ai-coding-workbench' }],
   /* 打包内容完全以 stageApp() 的暂存目录为准：新增主进程模块无需再维护第二份文件清单 */
   files: ['**/*'],
   ...(electronMirror
@@ -86,7 +87,8 @@ const config = {
   win: {
     target: ['nsis'],
     icon: path.join(buildDir, 'icon.ico'),
-    artifactName: `${NAME}-Setup-\${version}-\${arch}.\${ext}`,
+    /* 与 electron-updater 的 latest.yml 保持同一命名（自动更新的下载地址由此拼出，中文名会导致 404） */
+    artifactName: '\${name}-setup-\${version}-\${arch}.\${ext}',
   },
   nsis: {
     oneClick: false,
@@ -105,7 +107,8 @@ const config = {
     uninstallerIcon: path.join(buildDir, 'icon.ico'),
     installerHeaderIcon: path.join(buildDir, 'icon.ico'),
     deleteAppDataOnUninstall: false,
-    artifactName: `${NAME}-Setup-\${version}-\${arch}.\${ext}`,
+    /* 与 electron-updater 的 latest.yml 保持同一命名（自动更新的下载地址由此拼出，中文名会导致 404） */
+    artifactName: '\${name}-setup-\${version}-\${arch}.\${ext}',
   },
   mac: {
     target: ['dmg', 'zip'],
@@ -176,14 +179,22 @@ if (crossLinux && arch === 'x64') {
   console.log(`[desktop] .deb 生成完成：${result.size} 字节，Installed-Size ${result.installedKb} KB`);
 }
 
-/* 4. 把安装包复制到 release/（只挑最终安装包，跳过 unpacked 目录、blockmap 与中间文件） */
-const keep = /\.(exe|dmg|zip|AppImage|deb)$/i;
+/* 4. 把安装包、差分包与自动更新清单复制到 release/（unpacked 目录与中间文件不复制） */
+const keep = /\.(exe|dmg|zip|AppImage|deb|blockmap)$/i;
 const copied = [];
 for (const name of readdirSync(outDir)) {
   const full = path.join(outDir, name);
   if (!keep.test(name) || !statSync(full).isFile()) continue;
   const target = path.join(releaseDir, name);
   cpSync(full, target);
+  copied.push({ name, size: statSync(target).size });
+}
+
+/* latest.yml / latest-linux.yml 是 electron-updater 的版本清单，必须与安装包一起上传到 Release */
+for (const name of readdirSync(outDir)) {
+  if (!/^latest(-linux)?\.yml$/i.test(name)) continue;
+  const target = path.join(releaseDir, name);
+  cpSync(path.join(outDir, name), target);
   copied.push({ name, size: statSync(target).size });
 }
 

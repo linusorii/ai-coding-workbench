@@ -215,10 +215,9 @@ export function WebsiteLinkTable({
                     }
                     title={canReorder ? tr('拖动调整顺序') : undefined}
                     className={cn(
-                      'group/handle flex items-start justify-center px-2 font-mono text-[11.5px] leading-4 text-ink-3',
+                      'group/handle flex items-center justify-center px-2 font-mono text-[11.5px] leading-4 text-ink-3',
                       canReorder && 'cursor-grab select-none active:cursor-grabbing',
                     )}
-                    style={{ paddingTop: CELL_PAD_Y + 1 }}
                   >
                     <span data-row-number="" className={canReorder ? 'group-hover/handle:hidden' : undefined}>
                       {String(rowNumber ? rowNumber(link) : index + 1).padStart(2, '0')}
@@ -288,7 +287,7 @@ export function WebsiteLinkTable({
                   </div>
 
                   <div data-col-divider className="min-w-0 border-l border-line-soft">
-                    <div className="flex items-start justify-end gap-1 px-2 py-[5px]">
+                    <div className="flex items-center justify-end gap-1 px-2 py-[5px]">
                       <OpenWebsiteMenu
                         link={link}
                         canEmbed={canEmbed}
@@ -379,7 +378,7 @@ function EditableCell({
           onOpen();
         }
       }}
-      className="group/cell relative flex min-h-[32px] w-full min-w-0 cursor-text items-start px-3 outline-none transition-colors focus-visible:bg-selected"
+      className="group/cell relative flex min-h-[32px] w-full min-w-0 cursor-text items-center px-3 outline-none transition-colors focus-visible:bg-selected"
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
     >
       <div className="min-w-0 flex-1 overflow-hidden">{children}</div>
@@ -421,7 +420,7 @@ function CredentialsCell({ link, onOpen }: { link: WebsiteLink; onOpen: () => vo
           onOpen();
         }
       }}
-      className="group/cell relative flex min-h-[32px] w-full min-w-0 cursor-pointer items-start px-3 outline-none transition-colors focus-visible:bg-selected"
+      className="group/cell relative flex min-h-[32px] w-full min-w-0 cursor-pointer items-center px-3 outline-none transition-colors focus-visible:bg-selected"
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
     >
       {hasCredential ? (

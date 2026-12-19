@@ -27,6 +27,30 @@ contextBridge.exposeInMainWorld('promptdeskDesktop', {
   info() {
     return ipcRenderer.invoke('desktop:info');
   },
+  /** 自动更新：check 会检查并自动下载；install 只在 downloaded 状态可用（静默安装并重启） */
+  update: {
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    state: () => ipcRenderer.invoke('update:state'),
+    onEvent(listener) {
+      if (typeof listener !== 'function') return () => undefined;
+      const wrapped = (_event, payload) => {
+        try {
+          listener(payload);
+        } catch {
+          /* 渲染层回调异常不影响主进程事件派发 */
+        }
+      };
+      ipcRenderer.on('update:event', wrapped);
+      return () => ipcRenderer.removeListener('update:event', wrapped);
+    },
+  },
+  /** 窗口控制：close 与点原生关闭按钮同一条 close 事件（关闭即收进通知区域），quit 才真正退出 */
+  window: {
+    close: () => ipcRenderer.invoke('desktop:window-control', 'close'),
+    show: () => ipcRenderer.invoke('desktop:window-control', 'show'),
+    quit: () => ipcRenderer.invoke('desktop:window-control', 'quit'),
+  },
   website: {
     open(input) {
       return ipcRenderer.invoke('website:open', {

@@ -9,7 +9,9 @@ import {
   FolderKanban,
   Globe,
   LayoutDashboard,
+  Loader2,
   LogOut,
+  RotateCw,
   Settings,
   ShieldCheck,
   Users,
@@ -27,7 +29,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/cloud/auth';
 import { errorText, getClientBridge } from '@/lib/native';
-import { fmt, useI18n } from '@/lib/i18n';
+import { fmt, tr, useI18n } from '@/lib/i18n';
+import { UpdateReadyDialog } from '@/components/update/UpdateReadyDialog';
+import { useDesktopUpdate } from '@/components/update/useDesktopUpdate';
 import type { Messages } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -115,6 +119,8 @@ function SidebarBody({
   const location = useLocation();
   const navigate = useNavigate();
   const { profile, session, isAdmin, signOut } = useAuth();
+  /* 自动更新入口只在桌面客户端出现；浏览器宿主没有 update 通道 */
+  const update = useDesktopUpdate();
   const { t } = useI18n();
   const a = t.account;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => readOpen());
@@ -140,6 +146,7 @@ function SidebarBody({
   const email = profile?.email || session?.user.email || '';
 
   return (
+    <>
     <div className="flex h-full flex-col">
       <div className={cn('flex h-16 shrink-0 items-center gap-2.5 border-b border-line px-4', collapsed && 'justify-center px-0')}>
         <img src="/logo.svg" alt="" className="h-8 w-8 shrink-0" />
@@ -276,6 +283,7 @@ function SidebarBody({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
+              data-account-menu=""
               className={cn(
                 'flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-hover',
                 collapsed && 'justify-center px-0',
@@ -320,6 +328,49 @@ function SidebarBody({
                 >
                   <Download size={15} className="mr-2" /> {a.exportBackup}
                 </DropdownMenuItem>
+                {update.available ? (
+                  <DropdownMenuItem
+                    data-update-check=""
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      if (update.state?.status === 'downloaded') {
+                        update.setOpen(true);
+                        return;
+                      }
+                      update.check();
+                    }}
+                  >
+                    {update.state?.status === 'checking' || update.state?.status === 'downloading' ? (
+                      <Loader2 size={15} className="mr-2 animate-spin" />
+                    ) : (
+                      <RotateCw size={15} className="mr-2" />
+                    )}
+                    <span className="flex-1">{tr('检查更新')}</span>
+                    <span data-update-status="" className="text-[11px] text-ink-3">
+                      {update.state?.status === 'downloading'
+                        ? `${update.state.percent}%`
+                        : update.state?.status === 'none'
+                          ? tr('已是最新')
+                          : update.state?.status === 'error'
+                            ? tr('失败')
+                            : ''}
+                    </span>
+                    {update.state?.status === 'downloaded' ? (
+                      <button
+                        type="button"
+                        data-update-install=""
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          update.setOpen(true);
+                        }}
+                        className="ml-1 h-6 rounded bg-primary px-2 text-[11px] font-medium text-on-primary transition-opacity hover:opacity-90"
+                      >
+                        {tr('安装')}
+                      </button>
+                    ) : null}
+                  </DropdownMenuItem>
+                ) : null}
               </>
             ) : (
               <>
@@ -342,6 +393,16 @@ function SidebarBody({
         </DropdownMenu>
       </div>
     </div>
+    <UpdateReadyDialog
+      open={update.open}
+      version={update.state?.version || ''}
+      onClose={() => update.setOpen(false)}
+      onInstall={() => {
+        update.setOpen(false);
+        update.install();
+      }}
+    />
+    </>
   );
 }
 

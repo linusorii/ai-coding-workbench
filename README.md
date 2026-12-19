@@ -175,6 +175,14 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-19 表格居中、关闭进托盘、公开仓库与自动更新（v0.13.1）**：
+  - 两表单元格垂直居中：网站链接保持单行；提示词内容统一 `line-clamp-2`（最多两行），序号/操作列随行居中。
+  - 原生关闭按钮改为收进系统通知区域：`desktop/main.mjs` 创建 `Tray`（打开 / 退出），`close` 事件 `preventDefault + hide`，只有 `quitting`（托盘退出、注销、`app.quit`）才真正销毁；新增 `desktop:window-control`（close/show/quit）供页面与验收共用同一条 close 事件。
+  - 账号菜单新增「检查更新」：`electron-updater` + GitHub Releases。检查即自动下载，下载完成弹「软件更新」（新版本 vX 已就绪 → 立即重启）；关闭后菜单右侧保留「安装」；安装走 `quitAndInstall(false, true)`。状态机在主进程 `desktop/updater.mjs`，渲染层只读。
+  - 更新模块用 esbuild 内联进 `stage/updater.mjs`：asar 内的 ESM 解析器读不到 `node_modules`（先报 `ERR_MODULE_NOT_FOUND`，改 CJS 后又报 `Cannot find module`），因此主进程不再携带运行期依赖；`latest.yml` / `blockmap` 随 Release 上传，产物名与清单统一为 `promptdesk-setup-<version>-<arch>.exe`。
+  - 公开仓库 `https://github.com/lwaaron/ai-coding-workbench`（单提交快照，无历史；排除 `node_modules`/`dist`/`release`/`data`/`.workbuddy`/`docs/验收`/本地工具配置）；Release `v0.13.0`（功能版）与 `v0.13.1`（更新验证目标）。
+  - 验收：verify-desktop **31/31**（新增 D-13 托盘关闭/恢复、D-14 更新入口与状态）、安装包 **35/35**、website-links **59/59**、project-detail **55/55**、modal-files **60/60**、desktop-website **11/11**、client **19/19**、theme **45/45**。
+
 - **2026-12-19 详情页工具栏收口：底部新增按钮移除、新增落到最上、搜索框并入页头（v0.12.3）**：
   - 两个详情页（项目详情 / 网站链接集合详情）删除列表下方的「新增提示词」「新增网站链接」按钮：`PromptTable` / `WebsiteLinkTable` 的 `onAdd` / `adding` 入参一并移除，页面上只剩右上角一个新增入口。
   - 新增落在最上方：`add()` 本地插入由 `[...current, created]` 改为 `[created, ...current]`，并补 invalidate `['prompts']` / `['website-links']`，刷新前后都不会先停到列表末尾。

@@ -137,13 +137,11 @@ function stop(event: SyntheticEvent): void {
 function CellValue({
   value,
   column,
-  clamp,
   cellKey,
   onOpen,
 }: {
   value: string;
   column: ColumnDef;
-  clamp?: boolean;
   cellKey: string;
   onOpen?: () => void;
 }) {
@@ -171,7 +169,7 @@ function CellValue({
           : undefined
       }
       className={cn(
-        'group/cell relative flex min-h-[48px] w-full min-w-0 items-start px-3 outline-none transition-colors',
+        'group/cell relative flex min-h-[48px] w-full min-w-0 items-center px-3 outline-none transition-colors',
         editable ? 'cursor-text focus-visible:bg-selected' : 'cursor-default select-text',
         column.align === 'center' && 'justify-center',
       )}
@@ -186,10 +184,9 @@ function CellValue({
       ) : (
         <span
           className={cn(
-            'min-w-0 whitespace-pre-wrap break-words text-[12.5px] leading-5',
+            'line-clamp-2 min-w-0 whitespace-pre-wrap break-words text-[12.5px] leading-5',
             primaryColumn ? 'text-ink-1' : 'text-ink-2',
             column.mono && 'font-mono text-[11.5px]',
-            clamp && 'line-clamp-2',
           )}
         >
           {isBlank(text) ? (
@@ -262,7 +259,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
 
   return (
     <>
-      <div className="flex items-start justify-end px-2 pb-2.5 pt-[6px]">
+      <div className="flex items-center justify-end px-2 pb-2.5 pt-[6px]">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -892,10 +889,9 @@ export function PromptTable({
                   }
                   title={canReorder ? tr('拖动调整顺序') : undefined}
                   className={cn(
-                    'group/handle flex items-start justify-center px-2 font-mono text-[11.5px] leading-5 text-ink-3',
+                    'group/handle flex items-center justify-center px-2 font-mono text-[11.5px] leading-5 text-ink-3',
                     canReorder && 'cursor-grab select-none active:cursor-grabbing',
                   )}
-                  style={{ paddingTop: CELL_PAD_Y + 1 }}
                 >
                   <span
                     data-row-number=""
@@ -913,7 +909,6 @@ export function PromptTable({
                     <CellValue
                       value={(prompt[column.key] as string | null) ?? ''}
                       column={column}
-                      clamp={column.rich}
                       cellKey={`${prompt.id}-${column.key}`}
                       onOpen={() => setEditing({ prompt, field: column.key })}
                     />
