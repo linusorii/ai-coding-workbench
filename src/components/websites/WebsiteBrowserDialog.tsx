@@ -4,10 +4,10 @@ import { ExternalLink, Globe, Loader2, RefreshCw, TriangleAlert, X } from 'lucid
 import { toast } from 'sonner';
 import type { WebsiteLink } from '@/cloud/types';
 import type { WebsiteBrowserEvent, WebsiteBrowserPhase } from '@/lib/desktop';
-import { embeddedWebsiteBridge } from '@/lib/desktop';
+import { desktopBridge, embeddedWebsiteBridge } from '@/lib/desktop';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { websiteHost, websiteLinkDisplayName, websiteLoginStatusOption } from '@/lib/websiteMeta';
+import { websiteLinkDisplayName, websiteLoginStatusOption } from '@/lib/websiteMeta';
 import { openWebsiteInDefaultBrowser } from '@/lib/websiteBrowser';
 
 const PHASE_LABEL: Record<WebsiteBrowserPhase, string> = {
@@ -49,7 +49,6 @@ export function WebsiteBrowserDialog({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<WebsiteBrowserPhase>('opening');
   const [message, setMessage] = useState('');
-  const [currentUrl, setCurrentUrl] = useState('');
   const [pageTitle, setPageTitle] = useState('');
   const onSessionStatusRef = useRef(onSessionStatus);
   onSessionStatusRef.current = onSessionStatus;
@@ -62,7 +61,6 @@ export function WebsiteBrowserDialog({
     syncedRef.current = null;
     setPhase('opening');
     setMessage('');
-    setCurrentUrl(original.url ?? '');
     setPageTitle('');
 
     const syncBounds = (): void => {
@@ -89,8 +87,6 @@ export function WebsiteBrowserDialog({
           syncedRef.current = 'expired';
           onSessionStatusRef.current(original, 'expired');
         }
-      } else if (event.type === 'url' && event.url) {
-        setCurrentUrl(event.url);
       } else if (event.type === 'title' && event.title) {
         setPageTitle(event.title);
       }
@@ -165,46 +161,38 @@ export function WebsiteBrowserDialog({
     });
   };
 
+  const desktop = desktopBridge();
+  const isMac = desktop?.platform === 'darwin';
   const displayName = websiteLinkDisplayName(link);
-  const host = websiteHost(link.url);
-  let pathLabel = currentUrl;
-  try {
-    const parsed = new URL(currentUrl);
-    pathLabel = `${parsed.hostname.replace(/^www\./i, '')}${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}`;
-  } catch {
-    pathLabel = currentUrl;
-  }
   const initial = websiteLoginStatusOption(link.login_status).label;
 
   return createPortal(
     <div data-website-browser="" className="fixed inset-0 z-[100] flex flex-col bg-canvas">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-surface-2 text-ink-2">
-            <Globe size={16} />
+      {/* 顶栏铺满窗口顶部（覆盖原生窗口按钮所在区域）：Windows/Linux 右侧、macOS 左侧预留系统按钮宽度，
+          整条可拖动，按钮组 no-drag；左侧只留小号 Logo + 名称/状态，不显示网址。 */}
+      <header
+        className={cn(
+          'app-drag-region themed flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3',
+          desktop && (isMac ? 'pl-[72px]' : 'pr-[138px]'),
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <Globe size={15} className="shrink-0 text-ink-2" />
+          <span className="truncate text-[13.5px] font-medium text-ink-1" title={displayName}>
+            {displayName}
           </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-[13.5px] font-medium text-ink-1" title={displayName}>
-                {displayName}
-              </span>
-              <span
-                data-website-browser-status={phase}
-                className={cn(
-                  'inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium leading-none',
-                  phaseClass(phase),
-                )}
-              >
-                {phase === 'loading' || phase === 'opening' || phase === 'logging-in' ? (
-                  <Loader2 size={10} className="animate-spin" />
-                ) : null}
-                {tr(PHASE_LABEL[phase])}
-              </span>
-            </div>
-            <div className="truncate font-mono text-[11px] text-ink-3" title={currentUrl}>
-              {pathLabel || host || link.url}
-            </div>
-          </div>
+          <span
+            data-website-browser-status={phase}
+            className={cn(
+              'inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium leading-none',
+              phaseClass(phase),
+            )}
+          >
+            {phase === 'loading' || phase === 'opening' || phase === 'logging-in' ? (
+              <Loader2 size={10} className="animate-spin" />
+            ) : null}
+            {tr(PHASE_LABEL[phase])}
+          </span>
         </div>
 
         {pageTitle ? (
@@ -215,14 +203,16 @@ export function WebsiteBrowserDialog({
           <div className="flex-1" />
         )}
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="app-no-drag flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             data-browser-action="external"
             onClick={openExternal}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-[12px] text-ink-1 transition-colors hover:bg-hover"
+            aria-label={tr('在默认浏览器中打开')}
+            title={tr('在默认浏览器中打开')}
+            className="grid h-8 w-8 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
           >
-            <ExternalLink size={13} /> <span className="hidden sm:inline">{tr('在默认浏览器中打开')}</span>
+            <ExternalLink size={15} />
           </button>
           <button
             type="button"
@@ -230,9 +220,9 @@ export function WebsiteBrowserDialog({
             onClick={reload}
             aria-label={tr('刷新')}
             title={tr('刷新')}
-            className="grid h-8 w-8 place-items-center rounded-md border border-line-strong bg-surface text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
+            className="grid h-8 w-8 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
           >
-            <RefreshCw size={13} />
+            <RefreshCw size={15} />
           </button>
           <button
             type="button"
@@ -240,9 +230,9 @@ export function WebsiteBrowserDialog({
             onClick={onClose}
             aria-label={tr('关闭内嵌浏览')}
             title={tr('关闭')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-2.5 text-[12px] font-medium text-on-primary transition-colors hover:bg-primary-hover"
+            className="grid h-8 w-8 place-items-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
           >
-            <X size={14} /> <span className="hidden sm:inline">{tr('关闭')}</span>
+            <X size={16} />
           </button>
         </div>
       </header>

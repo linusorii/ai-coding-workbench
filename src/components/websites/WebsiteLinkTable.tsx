@@ -31,7 +31,6 @@ import { embeddedWebsiteBridge } from '@/lib/desktop';
 import {
   PASSWORD_MASK,
   validWebsiteUrl,
-  websiteCategoryLabel,
   websiteLinkDisplayName,
   websiteLoginStatusOption,
 } from '@/lib/websiteMeta';
@@ -39,25 +38,22 @@ import {
 /**
  * 网站链接表格。
  *
- * 表头：`# | 编号 | 登录状态 | 名称 | 分类 | 标签 | 网站链接 | 账号密码 | 操作`
- *  · 编号只读（无双击、无编辑弹窗、无铅笔）；
- *  · 登录状态 / 名称 / 分类 / 标签 / 网站链接：双击或 Enter/F2 打开居中编辑弹窗，自动保存；
+ * 表头：`# | 登录状态 | 名称 | 网站链接 | 账号密码 | 操作`
+ *  · 登录状态 / 名称 / 网站链接：双击或 Enter/F2 打开居中编辑弹窗，自动保存；
+ *  · 网站链接：单行显示，悬停出现下划线，点击直接在默认浏览器打开；
  *  · 账号密码：双击打开独立的凭据管理弹窗（单元格永不显示明文密码）；
- *  · 操作：打开网站（弹出 直接打开 / 在默认浏览器中打开）+ 更多（详情 / 编辑 / 删除）；
+ *  · 操作：打开网站（直接打开 / 在默认浏览器中打开）+ 更多（详情 / 编辑 / 删除）；
+ *  · 所有数据卡片内容单行显示；列宽全部可收缩（minmax(0, …)），不出现横向滚动条；
  *  · 拖动行首序号调整顺序，搜索过滤时禁用；行删除使用居中二次确认弹窗。
  */
 
-const GRID = '40px 84px 112px minmax(160px, 2fr) 112px minmax(130px, 1.2fr) minmax(200px, 2.2fr) 156px 176px';
-const MIN_WIDTH = 1180;
+const GRID = '40px 108px minmax(0, 1.25fr) minmax(0, 2.4fr) minmax(0, 1.15fr) 152px';
 const CELL_PAD_Y = 10;
 
 const HEADERS: Array<{ key: string; label: string; center?: boolean; right?: boolean }> = [
   { key: 'index', label: '#', center: true },
-  { key: 'code', label: '编号' },
   { key: 'login_status', label: '登录状态' },
   { key: 'name', label: '名称' },
-  { key: 'category', label: '分类' },
-  { key: 'tags', label: '标签' },
   { key: 'url', label: '网站链接' },
   { key: 'credentials', label: '账号密码' },
   { key: 'actions', label: '操作', right: true },
@@ -65,7 +61,6 @@ const HEADERS: Array<{ key: string; label: string; center?: boolean; right?: boo
 
 export interface WebsiteLinkTableProps {
   rows: WebsiteLink[];
-  suggestions: string[];
   rowNumber?: (link: WebsiteLink) => number;
   onPatch: (id: number, patch: WebsiteLinkPatch) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
@@ -87,7 +82,6 @@ export interface WebsiteLinkTableProps {
 
 export function WebsiteLinkTable({
   rows,
-  suggestions,
   onPatch,
   onDelete,
   onDetail,
@@ -139,8 +133,8 @@ export function WebsiteLinkTable({
   };
 
   return (
-    <div className="overflow-x-auto pb-1">
-      <div style={{ minWidth: MIN_WIDTH }}>
+    <div className="min-w-0 pb-1">
+      <div>
         <div
           data-website-table-header=""
           className="grid items-center rounded-md border border-line bg-panel py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-ink-3"
@@ -149,7 +143,7 @@ export function WebsiteLinkTable({
           {HEADERS.map((header) => (
             <div
               key={header.key}
-              className={cn('px-2', header.center && 'text-center', header.right && 'text-right')}
+              className={cn('min-w-0 px-2', header.center && 'text-center', header.right && 'text-right')}
             >
               {tr(header.label)}
             </div>
@@ -157,204 +151,167 @@ export function WebsiteLinkTable({
         </div>
 
         <div className="mt-1 flex flex-col gap-1">
-          {rows.map((link, index) => (
-            <Fragment key={link.id}>
-              {dragId !== null && dropAt === index ? (
-                <div data-drop-indicator className="h-0.5 rounded-full bg-brand" />
-              ) : null}
-              <div
-                data-website-link-row={link.id}
-                className={cn(
-                  'group grid items-stretch rounded-md border border-line bg-surface transition-colors hover:border-line-strong hover:bg-hover',
-                  dragId === link.id && 'opacity-60',
-                )}
-                style={{ gridTemplateColumns: GRID }}
-                onDragOver={
-                  canReorder
-                    ? (event) => {
-                        if (dragIdRef.current === null) return;
-                        event.preventDefault();
-                        event.dataTransfer.dropEffect = 'move';
-                        const rect = event.currentTarget.getBoundingClientRect();
-                        const after = event.clientY > rect.top + rect.height / 2;
-                        setDropAt(index + (after ? 1 : 0));
-                      }
-                    : undefined
-                }
-                onDrop={
-                  canReorder
-                    ? (event) => {
-                        if (dragIdRef.current === null) return;
-                        event.preventDefault();
-                        const rect = event.currentTarget.getBoundingClientRect();
-                        const after = event.clientY > rect.top + rect.height / 2;
-                        const target = index + (after ? 1 : 0);
-                        const from = dragIdRef.current;
-                        dragIdRef.current = null;
-                        setDragId(null);
-                        setDropAt(null);
-                        onReorder?.(from, target);
-                      }
-                    : undefined
-                }
-              >
-                {/* 序号列同时是拖拽手柄 */}
+          {rows.map((link, index) => {
+            const openUrl = validWebsiteUrl(link.url);
+            return (
+              <Fragment key={link.id}>
+                {dragId !== null && dropAt === index ? (
+                  <div data-drop-indicator className="h-0.5 rounded-full bg-brand" />
+                ) : null}
                 <div
-                  data-drag-handle
-                  draggable={canReorder}
-                  onDragStart={
+                  data-website-link-row={link.id}
+                  className={cn(
+                    'group grid items-stretch rounded-md border border-line bg-surface transition-colors hover:border-line-strong hover:bg-hover',
+                    dragId === link.id && 'opacity-60',
+                  )}
+                  style={{ gridTemplateColumns: GRID }}
+                  onDragOver={
                     canReorder
                       ? (event) => {
-                          dragIdRef.current = link.id;
-                          setDragId(link.id);
-                          setDropAt(null);
-                          event.dataTransfer.effectAllowed = 'move';
-                          event.dataTransfer.setData('text/plain', String(link.id));
+                          if (dragIdRef.current === null) return;
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = 'move';
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          const after = event.clientY > rect.top + rect.height / 2;
+                          setDropAt(index + (after ? 1 : 0));
                         }
                       : undefined
                   }
-                  onDragEnd={
+                  onDrop={
                     canReorder
-                      ? () => {
+                      ? (event) => {
+                          if (dragIdRef.current === null) return;
+                          event.preventDefault();
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          const after = event.clientY > rect.top + rect.height / 2;
+                          const target = index + (after ? 1 : 0);
+                          const from = dragIdRef.current;
                           dragIdRef.current = null;
                           setDragId(null);
                           setDropAt(null);
+                          onReorder?.(from, target);
                         }
                       : undefined
                   }
-                  title={canReorder ? tr('拖动调整顺序') : undefined}
-                  className={cn(
-                    'group/handle flex items-start justify-center px-2 font-mono text-[11.5px] leading-5 text-ink-3',
-                    canReorder && 'cursor-grab select-none active:cursor-grabbing',
-                  )}
-                  style={{ paddingTop: CELL_PAD_Y + 1 }}
                 >
-                  <span className={canReorder ? 'group-hover/handle:hidden' : undefined}>
-                    {String(rowNumber ? rowNumber(link) : index + 1).padStart(2, '0')}
-                  </span>
-                  {canReorder ? (
-                    <GripVertical size={13} className="hidden text-ink-3 group-hover/handle:block" />
-                  ) : null}
-                </div>
-
-                {/* 编号：只读，不响应双击 / Enter / F2 */}
-                <div data-col-divider className="min-w-0 border-l border-line-soft">
+                  {/* 序号列同时是拖拽手柄 */}
                   <div
-                    data-cell={`${link.id}-code`}
-                    data-cell-readonly="true"
-                    className="flex min-h-[48px] w-full select-text items-start px-3 font-mono text-[11.5px] leading-5 text-ink-2"
-                    style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
+                    data-drag-handle
+                    draggable={canReorder}
+                    onDragStart={
+                      canReorder
+                        ? (event) => {
+                            dragIdRef.current = link.id;
+                            setDragId(link.id);
+                            setDropAt(null);
+                            event.dataTransfer.effectAllowed = 'move';
+                            event.dataTransfer.setData('text/plain', String(link.id));
+                          }
+                        : undefined
+                    }
+                    onDragEnd={
+                      canReorder
+                        ? () => {
+                            dragIdRef.current = null;
+                            setDragId(null);
+                            setDropAt(null);
+                          }
+                        : undefined
+                    }
+                    title={canReorder ? tr('拖动调整顺序') : undefined}
+                    className={cn(
+                      'group/handle flex items-start justify-center px-2 font-mono text-[11.5px] leading-5 text-ink-3',
+                      canReorder && 'cursor-grab select-none active:cursor-grabbing',
+                    )}
+                    style={{ paddingTop: CELL_PAD_Y + 1 }}
                   >
-                    <span data-link-code={link.code} className="min-w-0 truncate">
-                      {link.code}
+                    <span className={canReorder ? 'group-hover/handle:hidden' : undefined}>
+                      {String(rowNumber ? rowNumber(link) : index + 1).padStart(2, '0')}
                     </span>
+                    {canReorder ? (
+                      <GripVertical size={13} className="hidden text-ink-3 group-hover/handle:block" />
+                    ) : null}
+                  </div>
+
+                  <div data-col-divider className="min-w-0 border-l border-line-soft">
+                    <EditableCell
+                      cellKey={`${link.id}-login_status`}
+                      onOpen={() => openEditor(link, 'login_status')}
+                      titleText={tr('双击编辑')}
+                    >
+                      <LoginStatusBadge value={link.login_status} />
+                    </EditableCell>
+                  </div>
+
+                  <div data-col-divider className="min-w-0 border-l border-line-soft">
+                    <EditableCell
+                      cellKey={`${link.id}-name`}
+                      onOpen={() => openEditor(link, 'name')}
+                      titleText={link.name ? link.name : tr('未命名网站')}
+                    >
+                      {link.name?.trim() ? (
+                        <span className="block truncate text-[12.5px] leading-5 text-ink-1">{link.name}</span>
+                      ) : (
+                        <span className="block truncate text-[12px] leading-5 text-ink-3">{tr('未命名网站')}</span>
+                      )}
+                    </EditableCell>
+                  </div>
+
+                  <div data-col-divider className="min-w-0 border-l border-line-soft">
+                    <EditableCell
+                      cellKey={`${link.id}-url`}
+                      onOpen={() => openEditor(link, 'url')}
+                      titleText={openUrl ?? tr('双击填写网站链接')}
+                    >
+                      {openUrl ? (
+                        <a
+                          data-link-url={link.id}
+                          href={openUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={openUrl}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            // 双击时第二次 click 不再重复打开外部浏览器
+                            if (event.detail > 1) return;
+                            onOpenExternal(link);
+                          }}
+                          onDoubleClick={(event) => event.stopPropagation()}
+                          className="block truncate text-[12px] leading-5 text-ink-2 underline-offset-2 hover:text-ink-1 hover:underline"
+                        >
+                          {openUrl}
+                        </a>
+                      ) : (
+                        <span className="block truncate text-[12px] leading-5 text-ink-3">{tr('https://example.com')}</span>
+                      )}
+                    </EditableCell>
+                  </div>
+
+                  <div data-col-divider className="min-w-0 border-l border-line-soft">
+                    <CredentialsCell link={link} onOpen={() => onCredentials(link)} />
+                  </div>
+
+                  <div data-col-divider className="min-w-0 border-l border-line-soft">
+                    <div className="flex items-start justify-end gap-1 px-2 pb-2.5 pt-[6px]">
+                      <OpenWebsiteMenu
+                        link={link}
+                        canEmbed={canEmbed}
+                        onOpenEmbedded={() => onOpenEmbedded(link)}
+                        onOpenExternal={() => onOpenExternal(link)}
+                      />
+                      <MoreActionsMenu
+                        link={link}
+                        onDetail={() => onDetail(link)}
+                        onEdit={() => onEdit(link)}
+                        onDelete={() => setConfirm(link)}
+                      />
+                    </div>
                   </div>
                 </div>
-
-                <div data-col-divider className="min-w-0 border-l border-line-soft">
-                  <EditableCell
-                    cellKey={`${link.id}-login_status`}
-                    onOpen={() => openEditor(link, 'login_status')}
-                    titleText={tr('双击编辑')}
-                  >
-                    <LoginStatusBadge value={link.login_status} />
-                  </EditableCell>
-                </div>
-
-                <div data-col-divider className="min-w-0 border-l border-line-soft">
-                  <EditableCell
-                    cellKey={`${link.id}-name`}
-                    onOpen={() => openEditor(link, 'name')}
-                    titleText={link.name ? link.name : tr('未命名网站')}
-                  >
-                    {link.name?.trim() ? (
-                      <span className="line-clamp-2 break-words text-[12.5px] leading-5 text-ink-1">{link.name}</span>
-                    ) : (
-                      <span className="text-[12px] text-ink-3">{tr('未命名网站')}</span>
-                    )}
-                  </EditableCell>
-                </div>
-
-                <div data-col-divider className="min-w-0 border-l border-line-soft">
-                  <EditableCell
-                    cellKey={`${link.id}-category`}
-                    onOpen={() => openEditor(link, 'category')}
-                    titleText={tr('双击编辑')}
-                  >
-                    {link.category ? (
-                      <span className="truncate text-[12.5px] text-ink-1">{websiteCategoryLabel(link.category)}</span>
-                    ) : (
-                      <span className="text-[12px] text-ink-3">{tr('未分类')}</span>
-                    )}
-                  </EditableCell>
-                </div>
-
-                <div data-col-divider className="min-w-0 border-l border-line-soft">
-                  <EditableCell
-                    cellKey={`${link.id}-tags`}
-                    onOpen={() => openEditor(link, 'tags')}
-                    titleText={link.tags.length ? link.tags.join('、') : tr('双击添加标签')}
-                  >
-                    {link.tags.length === 0 ? (
-                      <span className="text-[12px] text-ink-3">{tr('添加标签')}</span>
-                    ) : (
-                      <span className="flex flex-wrap gap-1">
-                        {link.tags.slice(0, 2).map((tag) => (
-                          <span
-                            key={tag}
-                            data-link-tag={tag}
-                            className="inline-flex h-5 max-w-full items-center truncate rounded-pill bg-surface-2 px-1.5 text-[11px] text-ink-2"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                        {link.tags.length > 2 ? (
-                          <span className="inline-flex h-5 items-center rounded-pill bg-surface-2 px-1.5 text-[11px] text-ink-3">
-                            +{link.tags.length - 2}
-                          </span>
-                        ) : null}
-                      </span>
-                    )}
-                  </EditableCell>
-                </div>
-
-                <div data-col-divider className="min-w-0 border-l border-line-soft">
-                  <EditableCell
-                    cellKey={`${link.id}-url`}
-                    onOpen={() => openEditor(link, 'url')}
-                    titleText={link.url ?? tr('双击填写网站链接')}
-                  >
-                    {link.url ? (
-                      <span className="line-clamp-2 break-all text-[12px] leading-5 text-ink-2">{link.url}</span>
-                    ) : (
-                      <span className="text-[12px] text-ink-3">{tr('https://example.com')}</span>
-                    )}
-                  </EditableCell>
-                </div>
-
-                <div data-col-divider className="min-w-0 border-l border-line-soft">
-                  <CredentialsCell link={link} onOpen={() => onCredentials(link)} />
-                </div>
-
-                <div data-col-divider className="min-w-0 border-l border-line-soft">
-                  <div className="flex items-start justify-end gap-1 px-2 pb-2.5 pt-[6px]">
-                    <OpenWebsiteMenu
-                      link={link}
-                      canEmbed={canEmbed}
-                      onOpenEmbedded={() => onOpenEmbedded(link)}
-                      onOpenExternal={() => onOpenExternal(link)}
-                    />
-                    <MoreActionsMenu
-                      link={link}
-                      onDetail={() => onDetail(link)}
-                      onEdit={() => onEdit(link)}
-                      onDelete={() => setConfirm(link)}
-                    />
-                  </div>
-                </div>
-              </div>
-            </Fragment>
-          ))}
+              </Fragment>
+            );
+          })}
           {dragId !== null && dropAt === rows.length ? (
             <div data-drop-indicator className="h-0.5 rounded-full bg-brand" />
           ) : null}
@@ -376,12 +333,7 @@ export function WebsiteLinkTable({
         </div>
       </div>
 
-      <WebsiteCellEditor
-        editing={editing}
-        suggestions={suggestions}
-        onClose={() => setEditing(null)}
-        onSave={onPatch}
-      />
+      <WebsiteCellEditor editing={editing} onClose={() => setEditing(null)} onSave={onPatch} />
 
       <Dialog open={confirm !== null} onOpenChange={(open) => (!open && !deleting ? setConfirm(null) : undefined)}>
         <DialogContent className="max-w-[380px] sm:max-w-[380px]" showCloseButton={false} data-website-delete-dialog="">
@@ -390,7 +342,7 @@ export function WebsiteLinkTable({
               <Trash2 size={15} className="text-danger" /> {tr('删除这个网站链接？')}
             </DialogTitle>
             <DialogDescription className="text-[12.5px] leading-5 text-ink-2">
-              {confirm ? `${websiteLinkDisplayName(confirm)} · ${confirm.code}` : ''}
+              {confirm ? websiteLinkDisplayName(confirm) : ''}
               <span className="mt-1 block text-ink-3">{tr('删除后无法恢复，账号密码也会一并移除。')}</span>
             </DialogDescription>
           </DialogHeader>
@@ -446,10 +398,10 @@ function EditableCell({
           onOpen();
         }
       }}
-      className="group/cell relative flex min-h-[48px] w-full cursor-text items-start px-3 outline-none transition-colors focus-visible:bg-selected"
+      className="group/cell relative flex min-h-[48px] w-full min-w-0 cursor-text items-start px-3 outline-none transition-colors focus-visible:bg-selected"
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
     >
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 overflow-hidden">{children}</div>
       <span className="pointer-events-none absolute right-2 top-2.5 opacity-0 transition-opacity group-hover/cell:opacity-100">
         <Pencil size={11} className="text-ink-3" />
       </span>
@@ -488,21 +440,28 @@ function CredentialsCell({ link, onOpen }: { link: WebsiteLink; onOpen: () => vo
           onOpen();
         }
       }}
-      className="group/cell relative flex min-h-[48px] w-full cursor-pointer items-start px-3 outline-none transition-colors focus-visible:bg-selected"
+      className="group/cell relative flex min-h-[48px] w-full min-w-0 cursor-pointer items-start px-3 outline-none transition-colors focus-visible:bg-selected"
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
     >
       {hasCredential ? (
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="truncate text-[12px] leading-5 text-ink-1" data-credential-account="">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap">
+          <span className="min-w-0 truncate text-[12px] leading-5 text-ink-1" data-credential-account="">
             {link.username || <span className="text-ink-3">{tr('未填写账号')}</span>}
-          </div>
-          <div className="flex items-center gap-1 text-[11px] leading-4 text-ink-3" data-credential-secret="">
+          </span>
+          <span
+            className="inline-flex shrink-0 items-center gap-1 text-[11px] leading-4 text-ink-3"
+            data-credential-secret=""
+          >
             <KeyRound size={11} className="shrink-0" />
-            {link.password ? <span className="truncate font-mono">{PASSWORD_MASK}</span> : <span>{tr('未设置密码')}</span>}
-          </div>
+            {link.password ? (
+              <span className="font-mono">{PASSWORD_MASK}</span>
+            ) : (
+              <span>{tr('未设置密码')}</span>
+            )}
+          </span>
         </div>
       ) : (
-        <span className="text-[12px] text-ink-3">{tr('未设置，双击管理')}</span>
+        <span className="block truncate text-[12px] leading-5 text-ink-3">{tr('未设置，双击管理')}</span>
       )}
       <span className="pointer-events-none absolute right-2 top-2.5 opacity-0 transition-opacity group-hover/cell:opacity-100">
         <Pencil size={11} className="text-ink-3" />

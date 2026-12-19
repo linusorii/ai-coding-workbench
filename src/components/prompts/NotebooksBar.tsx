@@ -354,7 +354,7 @@ export function NotebooksBar({
             role="dialog"
             aria-modal="true"
             aria-label={tr('重命名记事本')}
-            className="w-full max-w-[360px] rounded-xl border border-line bg-surface p-4 shadow-pop"
+            className="v-dialog-motion-flow w-full max-w-[360px] rounded-xl border border-line bg-surface p-4 shadow-pop"
             onSubmit={(event) => {
               event.preventDefault();
               void submitRename();
@@ -394,7 +394,7 @@ export function NotebooksBar({
             role="alertdialog"
             aria-modal="true"
             aria-label={tr('删除记事本：第 {step} 次确认', { step: deleteStep })}
-            className="w-full max-w-[400px] rounded-xl border border-line bg-surface p-4 shadow-pop"
+            className="v-dialog-motion-flow w-full max-w-[400px] rounded-xl border border-line bg-surface p-4 shadow-pop"
           >
             <div className="flex items-center gap-2 text-[13.5px] font-medium text-ink-1">
               <TriangleAlert
@@ -1010,7 +1010,7 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
       role="dialog"
       aria-modal="false"
       aria-label={tr('编辑{name}', { name: notebook.name })}
-      className="fixed z-[85] flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
+      className="v-dialog-motion-center fixed z-[85] flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
       style={panelStyle}
       onPointerMove={moveResize}
       onPointerUp={finishResize}

@@ -17,7 +17,7 @@ import { embeddedWebsiteBridge } from '@/lib/desktop';
 import { errorText } from '@/lib/native';
 import { openWebsiteInDefaultBrowser } from '@/lib/websiteBrowser';
 import { tr } from '@/lib/i18n';
-import { websiteCategoryLabel, websiteLoginStatusLabel } from '@/lib/websiteMeta';
+import { websiteLoginStatusLabel } from '@/lib/websiteMeta';
 
 /**
  * 网站链接集合详情 —— 网站链接工作台（与项目详情同构）。
@@ -53,15 +53,7 @@ export default function WebsiteCollectionDetail() {
     const key = keyword.trim().toLowerCase();
     if (!key) return rows;
     return rows.filter((row) =>
-      [
-        row.code,
-        websiteLoginStatusLabel(row.login_status),
-        row.name ?? '',
-        websiteCategoryLabel(row.category),
-        row.tags.join(' '),
-        row.url ?? '',
-        row.username ?? '',
-      ]
+      [websiteLoginStatusLabel(row.login_status), row.name ?? '', row.url ?? '', row.username ?? '']
         .join('\n')
         .toLowerCase()
         .includes(key),
@@ -72,21 +64,6 @@ export default function WebsiteCollectionDetail() {
     const map = new Map<number, number>();
     rows.forEach((row, index) => map.set(row.id, index + 1));
     return map;
-  }, [rows]);
-
-  const tagSuggestions = useMemo(() => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    rows.forEach((row) => {
-      row.tags.forEach((tag) => {
-        const key = tag.toLowerCase();
-        if (!seen.has(key)) {
-          seen.add(key);
-          out.push(tag);
-        }
-      });
-    });
-    return out;
   }, [rows]);
 
   const patch = async (id: number, next: WebsiteLinkPatch): Promise<void> => {
@@ -233,7 +210,7 @@ export default function WebsiteCollectionDetail() {
           <input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder={tr('搜索编号、名称、分类、标签或网址')}
+            placeholder={tr('搜索名称或网址')}
             className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
           />
         </div>
@@ -259,7 +236,7 @@ export default function WebsiteCollectionDetail() {
           </span>
           <div className="text-[14px] font-medium text-ink-1">{tr('这个集合还没有网站链接')}</div>
           <p className="max-w-[400px] text-[12.5px] leading-5 text-ink-3">
-            {tr('新增一行之后，双击「名称」「分类」「标签」「网站链接」任意单元格就能直接录入，账号密码单独管理。')}
+            {tr('新增一行之后，双击「名称」「网站链接」任意单元格就能直接录入，账号密码单独管理。')}
           </p>
           <button
             type="button"
@@ -277,7 +254,6 @@ export default function WebsiteCollectionDetail() {
       ) : (
         <WebsiteLinkTable
           rows={filtered}
-          suggestions={tagSuggestions}
           rowNumber={(link) => numberById.get(link.id) ?? 0}
           onPatch={patch}
           onDelete={remove}
@@ -306,7 +282,6 @@ export default function WebsiteCollectionDetail() {
 
       <WebsiteLinkEditDialog
         link={editing}
-        suggestions={tagSuggestions}
         onClose={() => setEditing(null)}
         onSaved={(next) => setRows((current) => current.map((row) => (row.id === next.id ? next : row)))}
       />

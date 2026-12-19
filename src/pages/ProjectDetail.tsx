@@ -179,7 +179,7 @@ export default function ProjectDetail() {
           <input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder={tr('搜索编号、模块、内容、工具或模型')}
+            placeholder={tr('搜索模块、内容、工具或模型')}
             className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-3 text-[13px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand"
           />
         </div>

@@ -1,4 +1,4 @@
-import type { WebsiteCategory, WebsiteLink, WebsiteLoginStatus } from '@/cloud/types';
+import type { WebsiteLink, WebsiteLoginStatus } from '@/cloud/types';
 import { tr } from '@/lib/i18n';
 
 /**
@@ -39,73 +39,6 @@ export function websiteLoginStatusOption(value: unknown): WebsiteLoginStatusOpti
 
 export function websiteLoginStatusLabel(value: unknown): string {
   return tr(websiteLoginStatusOption(value).label);
-}
-
-export interface WebsiteCategoryOption {
-  value: WebsiteCategory;
-  label: string;
-}
-
-export const WEBSITE_CATEGORY_OPTIONS: readonly WebsiteCategoryOption[] = [
-  { value: 'dev', label: '开发工具' },
-  { value: 'ai', label: 'AI 平台' },
-  { value: 'design', label: '设计素材' },
-  { value: 'productivity', label: '协作办公' },
-  { value: 'cloud', label: '云服务' },
-  { value: 'media', label: '内容与社媒' },
-  { value: 'learning', label: '学习资源' },
-  { value: 'other', label: '其他' },
-];
-
-const CATEGORY_VALUES = new Set<string>(WEBSITE_CATEGORY_OPTIONS.map((option) => option.value));
-
-/** 合法分类原样返回；缺省 / 空 / 非法按「未分类」处理 */
-export function normalizeWebsiteCategory(value: unknown): WebsiteCategory | null {
-  return typeof value === 'string' && CATEGORY_VALUES.has(value) ? (value as WebsiteCategory) : null;
-}
-
-export function websiteCategoryLabel(value: unknown): string {
-  const category = normalizeWebsiteCategory(value);
-  if (!category) return tr('未分类');
-  const option = WEBSITE_CATEGORY_OPTIONS.find((item) => item.value === category);
-  return option ? tr(option.label) : tr('未分类');
-}
-
-/* ------------------------------------------------------------------ 标签 */
-
-export const MAX_WEBSITE_TAGS = 12;
-export const MAX_WEBSITE_TAG_LENGTH = 24;
-
-/** 生成一个合法标签：去首尾空白并折叠内部空白；空串返回 '' */
-export function sanitizeWebsiteTag(raw: string): string {
-  return raw.replace(/\s+/g, ' ').trim().slice(0, MAX_WEBSITE_TAG_LENGTH);
-}
-
-/** 归一化标签数组：去空、忽略大小写去重、截断数量与长度 */
-export function normalizeWebsiteTags(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const item of value) {
-    if (typeof item !== 'string') continue;
-    const tag = sanitizeWebsiteTag(item);
-    const key = tag.toLowerCase();
-    if (!tag || seen.has(key)) continue;
-    seen.add(key);
-    out.push(tag);
-    if (out.length >= MAX_WEBSITE_TAGS) break;
-  }
-  return out;
-}
-
-/** 给标签输入框追加一个标签；返回新数组，空 / 重复 / 满额时返回原数组引用表示无变化 */
-export function appendWebsiteTag(tags: string[], raw: string): string[] {
-  const tag = sanitizeWebsiteTag(raw);
-  if (!tag) return tags;
-  if (tags.length >= MAX_WEBSITE_TAGS) return tags;
-  const key = tag.toLowerCase();
-  if (tags.some((item) => item.toLowerCase() === key)) return tags;
-  return [...tags, tag];
 }
 
 /* ------------------------------------------------------------------ 网址 */

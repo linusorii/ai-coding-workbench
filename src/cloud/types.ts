@@ -82,17 +82,6 @@ export interface Prompt {
 /** 网站链接登录状态：稳定英文枚举码，中文展示见 src/lib/websiteMeta.ts */
 export type WebsiteLoginStatus = 'not_logged_in' | 'active' | 'expired';
 
-/** 网站链接分类：稳定英文枚举码；null 表示未分类 */
-export type WebsiteCategory =
-  | 'dev'
-  | 'ai'
-  | 'design'
-  | 'productivity'
-  | 'cloud'
-  | 'media'
-  | 'learning'
-  | 'other';
-
 /** 网站链接集合的分组（与项目分组同构） */
 export interface WebsiteGroup {
   id: number;
@@ -133,8 +122,6 @@ export interface WebsiteLink {
   collection_id: number;
   login_status: WebsiteLoginStatus;
   name: string | null;
-  category: WebsiteCategory | null;
-  tags: string[];
   url: string | null;
   username: string | null;
   password: string | null;

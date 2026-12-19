@@ -119,9 +119,7 @@ function readPanelSize(value, limit) {
 /* ------------------------------------------------------------ 网站链接（资源）领域规则 */
 
 const WEBSITE_LOGIN_STATUSES = ['not_logged_in', 'active', 'expired'];
-const WEBSITE_CATEGORIES = ['dev', 'ai', 'design', 'productivity', 'cloud', 'media', 'learning', 'other'];
-const WEBSITE_TAGS_MAX = 12;
-const WEBSITE_TAG_LENGTH_MAX = 24;
+const REMOVED_WEBSITE_FIELDS = ['category', 'tags'];
 const WEBSITE_URL_LENGTH_MAX = 2048;
 const WEBSITE_URL_ERROR = '请输入以 http:// 或 https:// 开头的有效网址';
 
@@ -148,21 +146,6 @@ function allocatePrefixedDid(taken, prefix) {
     const did = `${prefix}_${randomBytes(12).toString('hex')}`;
     if (!taken.has(did)) return did;
   }
-}
-
-function normalizeWebsiteTagList(list) {
-  const seen = new Set();
-  const out = [];
-  for (const raw of Array.isArray(list) ? list : []) {
-    if (typeof raw !== 'string') continue;
-    const tag = raw.replace(/\s+/g, ' ').trim().slice(0, WEBSITE_TAG_LENGTH_MAX);
-    const key = tag.toLowerCase();
-    if (!tag || seen.has(key)) continue;
-    seen.add(key);
-    out.push(tag);
-    if (out.length >= WEBSITE_TAGS_MAX) break;
-  }
-  return out;
 }
 
 function normalizeWebsiteUrlServer(raw) {
@@ -255,11 +238,8 @@ function normalizeWebsiteData() {
     seenLinkCodes.add(`${link.collection_id}|${link.code}`);
     if (!WEBSITE_LOGIN_STATUSES.includes(link.login_status)) link.login_status = 'not_logged_in';
     if (!('name' in link)) link.name = null;
-    if (link.category !== null && link.category !== undefined && !WEBSITE_CATEGORIES.includes(link.category)) {
-      link.category = null;
-    }
-    if (link.category === undefined) link.category = null;
-    link.tags = normalizeWebsiteTagList(link.tags);
+    // 分类 / 标签字段已彻底移除：历史数据（db.json / 导入包）加载时清理残留键
+    for (const field of REMOVED_WEBSITE_FIELDS) delete link[field];
     if (link.url !== null && link.url !== undefined) {
       const parsed = normalizeWebsiteUrlServer(link.url);
       link.url = parsed.error ? null : parsed.url;
@@ -1512,8 +1492,6 @@ route('POST', /^\/api\/website-collections\/(\d+)\/links$/, async (m, req) => {
     collection_id: collection.id,
     login_status: 'not_logged_in',
     name: null,
-    category: null,
-    tags: [],
     url: null,
     username: null,
     password: null,
@@ -1532,6 +1510,8 @@ route('PATCH', /^\/api\/website-links\/(\d+)$/, async (m, req) => {
   if (!link) return [404, { error: '网站链接不存在或无权修改' }];
   const body = await readBody(req);
   if ('code' in body) return [400, { error: '编号由系统生成，不可修改' }];
+  const removed = REMOVED_WEBSITE_FIELDS.filter((field) => field in body);
+  if (removed.length > 0) return [400, { error: '分类、标签字段已移除，不再支持写入' }];
 
   // 先完整校验再写入：任何字段非法都返回 400，内存里不留下半截修改
   const patch = {};
@@ -1545,29 +1525,6 @@ route('PATCH', /^\/api\/website-links\/(\d+)$/, async (m, req) => {
     const name = readWebsiteText(body.name, '名称', 120);
     if (name.error) return [400, { error: name.error }];
     patch.name = name.value;
-  }
-  if ('category' in body) {
-    if (body.category === null || body.category === '' || body.category === undefined) {
-      patch.category = null;
-    } else if (typeof body.category === 'string' && WEBSITE_CATEGORIES.includes(body.category)) {
-      patch.category = body.category;
-    } else {
-      return [400, { error: `分类不合法，可选值：${WEBSITE_CATEGORIES.join(' / ')} 或 null` }];
-    }
-  }
-  if ('tags' in body) {
-    if (!Array.isArray(body.tags)) return [400, { error: '标签格式不正确，应为字符串数组' }];
-    if (body.tags.some((tag) => typeof tag !== 'string')) return [400, { error: '标签格式不正确，应为字符串数组' }];
-    for (const tag of body.tags) {
-      if (tag.replace(/\s+/g, ' ').trim().length > WEBSITE_TAG_LENGTH_MAX) {
-        return [400, { error: `单个标签不能超过 ${WEBSITE_TAG_LENGTH_MAX} 个字符` }];
-      }
-    }
-    const normalized = normalizeWebsiteTagList(body.tags);
-    if (normalized.length < new Set(body.tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean)).size) {
-      return [400, { error: `标签最多 ${WEBSITE_TAGS_MAX} 个` }];
-    }
-    patch.tags = normalized;
   }
   if ('url' in body) {
     if (body.url !== null && typeof body.url !== 'string') return [400, { error: WEBSITE_URL_ERROR }];

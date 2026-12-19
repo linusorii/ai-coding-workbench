@@ -5,20 +5,16 @@ import type { WebsiteLink } from '@/cloud/types';
 import type { WebsiteLinkPatch } from '@/cloud/data';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { WebsiteTagsInput } from '@/components/websites/WebsiteTagsInput';
 import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/autosave';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import {
-  WEBSITE_CATEGORY_OPTIONS,
   WEBSITE_LOGIN_STATUS_OPTIONS,
-  normalizeWebsiteCategory,
   normalizeWebsiteLoginStatus,
-  normalizeWebsiteTags,
   parseWebsiteUrl,
 } from '@/lib/websiteMeta';
 
-export type WebsiteEditableField = 'login_status' | 'name' | 'category' | 'tags' | 'url';
+export type WebsiteEditableField = 'login_status' | 'name' | 'url';
 
 export interface WebsiteEditingState {
   link: WebsiteLink;
@@ -28,8 +24,6 @@ export interface WebsiteEditingState {
 const FIELD_LABELS: Record<WebsiteEditableField, string> = {
   login_status: '登录状态',
   name: '名称',
-  category: '分类',
-  tags: '标签',
   url: '网站链接',
 };
 
@@ -38,33 +32,28 @@ const COMPACT_PANEL_WIDTH = 293;
 
 /**
  * 网站链接单元格编辑弹窗（居中 Radix Dialog）：
- * 登录状态 / 分类为 293px 紧凑选项列表（点选即保存并关闭）；
- * 名称 / 网站链接 / 标签为 880px 编辑器，自动保存节拍与提示词单元格完全一致
+ * 登录状态为 293px 紧凑选项列表（点选即保存并关闭）；
+ * 名称 / 网站链接为 880px 编辑器，自动保存节拍与提示词单元格完全一致
  * （900ms 防抖 + 10s 心跳 + 关闭前 flush；保存串行；失败留在弹窗显示原因）。
- * 编号由服务端生成且只读，不在此编辑器内。
+ * 编号由服务端生成且只读，不在界面与弹窗中出现。
  */
 export function WebsiteCellEditor({
   editing,
-  suggestions,
   onClose,
   onSave,
 }: {
   editing: WebsiteEditingState | null;
-  suggestions: string[];
   onClose: () => void;
   onSave: (id: number, patch: WebsiteLinkPatch) => Promise<void>;
 }) {
   const [draftText, setDraftText] = useState('');
-  const [draftTags, setDraftTags] = useState<string[]>([]);
   const [seed, setSeed] = useState(0);
   const [error, setError] = useState('');
   const [saveState, setSaveState] = useState<'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'invalid'>('idle');
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
 
   const textRef = useRef('');
-  const tagsRef = useRef<string[]>([]);
   const dirtyRef = useRef(false);
   const seqRef = useRef(0);
   const inflightRef = useRef<Promise<unknown> | null>(null);
@@ -76,18 +65,8 @@ export function WebsiteCellEditor({
     if (!editing) return;
     const { link, field } = editing;
     textRef.current =
-      field === 'login_status'
-        ? link.login_status
-        : field === 'category'
-          ? (link.category ?? '')
-          : field === 'name'
-            ? (link.name ?? '')
-            : field === 'url'
-              ? (link.url ?? '')
-              : '';
-    tagsRef.current = link.tags ?? [];
+      field === 'login_status' ? link.login_status : field === 'name' ? (link.name ?? '') : (link.url ?? '');
     setDraftText(textRef.current);
-    setDraftTags(tagsRef.current);
     setSeed((value) => value + 1);
     setError('');
     setSaveState('idle');
@@ -98,20 +77,10 @@ export function WebsiteCellEditor({
     window.clearTimeout(timerRef.current);
   }, [editing]);
 
-  useEffect(() => {
-    if (!editing) return;
-    const measure = (): void => setViewportHeight(window.innerHeight);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [editing]);
-
   const buildPatch = (): WebsiteLinkPatch | null => {
     if (!editing) return null;
     const field = editing.field;
     if (field === 'login_status') return { login_status: normalizeWebsiteLoginStatus(textRef.current) };
-    if (field === 'category') return { category: textRef.current ? normalizeWebsiteCategory(textRef.current) : null };
-    if (field === 'tags') return { tags: normalizeWebsiteTags(tagsRef.current) };
     if (field === 'name') return { name: textRef.current.trim().slice(0, 120) || null };
     const parsed = parseWebsiteUrl(textRef.current);
     if (parsed.error) {
@@ -218,9 +187,7 @@ export function WebsiteCellEditor({
 
   const { field } = editing;
   const label = FIELD_LABELS[field];
-  const compact = field === 'login_status' || field === 'category';
-  const panelMaxHeight = Math.max(0, expanded ? viewportHeight - EXPANDED_MARGIN * 2 : viewportHeight - 24);
-  const editorMax = Math.max(96, Math.round(panelMaxHeight - 100));
+  const compact = field === 'login_status';
 
   const statusText =
     saveState === 'saving'
@@ -299,64 +266,6 @@ export function WebsiteCellEditor({
               );
             })}
           </div>
-        ) : field === 'category' ? (
-          <div role="listbox" aria-label={tr('选择分类')} className="flex flex-col gap-0.5">
-            {[{ value: '', label: '未分类' }, ...WEBSITE_CATEGORY_OPTIONS].map((option) => {
-              const current = normalizeWebsiteCategory(textRef.current) ?? '';
-              const active = current === option.value;
-              return (
-                <button
-                  key={option.value || 'none'}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  data-category-option={option.value || 'none'}
-                  onClick={() => chooseValue(option.value)}
-                  className={cn(
-                    'flex h-8 items-center gap-2 rounded-md px-2.5 text-left text-[12.5px] transition-colors',
-                    active ? 'bg-selected font-medium text-ink-1' : 'text-ink-1 hover:bg-hover',
-                  )}
-                >
-                  <span className="flex-1">{tr(option.label)}</span>
-                  {active ? <Check size={13} className="shrink-0 text-brand" /> : null}
-                </button>
-              );
-            })}
-          </div>
-        ) : field === 'tags' ? (
-          <div style={{ maxHeight: editorMax, overflowY: 'auto' }}>
-            <WebsiteTagsInput
-              key={seed}
-              tags={draftTags}
-              suggestions={suggestions}
-              autoFocus
-              dataAttr="cell"
-              onChange={(next) => {
-                tagsRef.current = next;
-                setDraftTags(next);
-                scheduleSave();
-              }}
-            />
-          </div>
-        ) : field === 'url' ? (
-          <Input
-            key={seed}
-            autoFocus
-            value={draftText}
-            onChange={(event) => {
-              textRef.current = event.target.value;
-              setDraftText(event.target.value);
-              scheduleSave();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                void close();
-              }
-            }}
-            placeholder={tr('https://example.com')}
-            className="h-10 text-[13px]"
-          />
         ) : (
           <Input
             key={seed}
@@ -373,7 +282,7 @@ export function WebsiteCellEditor({
                 void close();
               }
             }}
-            placeholder={tr('未命名网站')}
+            placeholder={field === 'url' ? tr('https://example.com') : tr('未命名网站')}
             className="h-10 text-[13px]"
           />
         )}

@@ -519,8 +519,8 @@ try {
     { key: 'module', label: '模块', width: 293 },
     { key: 'content', label: '提示词内容', width: 880 },
     { key: 'refined_summary', label: '提炼总结', width: 880 },
-    { key: 'tool', label: '使用工具', width: 880 },
-    { key: 'model', label: '使用模型', width: 880 },
+    { key: 'tool', label: '使用工具', width: 293 },
+    { key: 'model', label: '使用模型', width: 293 },
   ];
   for (const spec of fieldSpecs) {
     await dblclick(`[data-cell="${tempPrompt.id}-${spec.key}"]`);
@@ -618,7 +618,7 @@ try {
   await sleep(180);
   await click('button[role="menuitem"]', { text: '删除' });
   await waitFor(() => ev(`!!document.querySelector('[role="dialog"][aria-label="确认删除提示词"]')`), 5000, 100, '删除确认弹窗');
-  await sleep(120);
+  await sleep(320);
   const deleteConfirmRect = await measureCenter('[role="dialog"][aria-label="确认删除提示词"]');
   assert('M-04-delete', '行删除确认弹窗上下左右居中', centeredOk(deleteConfirmRect, 2), deleteConfirmRect);
   await click('[role="dialog"][aria-label="确认删除提示词"] button', { text: '取消' });
@@ -648,7 +648,7 @@ try {
   await waitForPage('/admin/accounts', `!!document.querySelector('.padmin-root') && (document.body.innerText || '').includes('用户账号')`);
   await click('.padmin-root button', { text: '查看' });
   await waitFor(() => ev(`!!document.querySelector('[role="dialog"]')`), 5000, 100, '后台详情弹窗');
-  await sleep(150);
+  await sleep(320);
   const adminDialogRect = await measureCenter('[role="dialog"]');
   assert('M-04-admin', '后台账号详情弹窗上下左右居中', centeredOk(adminDialogRect), adminDialogRect);
   await click('[role="dialog"] button[title="关闭"]');
@@ -1391,7 +1391,9 @@ try {
   await api(`/prompts/${tempPrompt.id}`, { method: 'PATCH', body: { content: `${promptNow.content}${legacyHtml}` } });
 
   await reloadAndWait(`!!document.querySelector('[data-prompt-row="${tempPrompt.id}"]')`);
-  await rowAction(tempPrompt.id, '详情');
+  await rowAction(tempPrompt.id, '更多');
+  await sleep(200);
+  await click('[data-prompt-action="detail"]');
   await waitFor(() => ev(`!!document.querySelector(${JSON.stringify(DETAIL_DIALOG)})`), 6000, 100, '提示词详情弹窗出现');
   await sleep(280);
   const detailRect = await measureCenter(DETAIL_DIALOG);
@@ -1506,7 +1508,9 @@ try {
   // 英文界面下新文案（H-10 / M-10）
   await ev(`localStorage.setItem('vantage-language', 'en'); true`);
   await waitForPage('/projects/' + PROJECT_ID, `!!document.querySelector('[data-prompt-row="${tempPrompt.id}"]')`);
-  await rowAction(tempPrompt.id, 'Details');
+  await rowAction(tempPrompt.id, 'More');
+  await sleep(200);
+  await click('[data-prompt-action="detail"]');
   await waitFor(() => ev(`!!document.querySelector(${JSON.stringify(DETAIL_DIALOG)})`), 6000, 100, '英文详情弹窗');
   await sleep(250);
   const enLegacyFile = await locate(legacyFileSelector, { index: 0 });

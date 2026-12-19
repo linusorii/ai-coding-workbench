@@ -474,22 +474,44 @@ try {
       row: [...row.children].map(rect),
     };
   })()`);
-  const expectedLabels = ['#', '编号', '状态', '模块', '提示词内容', '提炼总结', '使用工具', '使用模型', '操作'];
+  const expectedLabels = ['#', '状态', '模块', '提示词内容', '提炼总结', '使用工具', '使用模型', '操作'];
   const aligned = columns.header.every((h, i) => Math.abs(h.left - columns.row[i].left) <= 1 && Math.abs(h.width - columns.row[i].width) <= 1);
-  const contentWidth = columns.header[4].width;
-  const refinedWidth = columns.header[5].width;
+  const contentWidth = columns.header[3].width;
+  const refinedWidth = columns.header[4].width;
   const refinedBase = baseline?.columns?.header?.['提炼总结']?.width ?? 298.7;
   const refinedRatio = refinedWidth / refinedBase;
-  assert('T8.1', '列表共 9 列、顺序正确、表头与数据行对齐、状态列宽 88px', (
+  const tableScroll = await evJson(`(() => {
+    const header = document.querySelector('[data-prompt-table-header]');
+    const rowsBox = header.nextElementSibling;
+    const tableRoot = header.parentElement;
+    const main = document.querySelector('[data-app-main]');
+    return {
+      noCodeCell: !document.querySelector('[data-cell$="-code"]'),
+      overflowX: getComputedStyle(tableRoot).overflowX,
+      tableScrollWidth: tableRoot.scrollWidth,
+      tableClientWidth: tableRoot.clientWidth,
+      rowsScrollWidth: rowsBox.scrollWidth,
+      rowsClientWidth: rowsBox.clientWidth,
+      mainScrollWidth: main.scrollWidth,
+      mainClientWidth: main.clientWidth,
+    };
+  })()`);
+  assert('T8.1', '列表去掉编号列后共 8 列、顺序正确、表头与数据行对齐、状态列宽 88px', (
     JSON.stringify(columns.labels) === JSON.stringify(expectedLabels) &&
-    aligned && Math.abs(columns.header[2].width - 88) <= 1
-  ), { labels: columns.labels, header: columns.header });
-  assert('T4.3', '模块列宽 224px（原 112px 的 2 倍）', Math.abs(columns.header[3].width - 224) <= 1, { moduleWidth: columns.header[3].width });
+    aligned && Math.abs(columns.header[1].width - 88) <= 1 && tableScroll.noCodeCell === true
+  ), { labels: columns.labels, header: columns.header, noCodeCell: tableScroll.noCodeCell });
+  assert('T4.3', '模块列宽 150px（原 224px 减少约三分之一）', Math.abs(columns.header[2].width - 150) <= 1, { moduleWidth: columns.header[2].width });
   assert('T5.1', '提炼总结列约为改前 1/3，提示词内容列为最宽列且 ≥ 3.8 倍提炼总结', (
     refinedRatio >= 0.28 && refinedRatio <= 0.38 && contentWidth >= refinedWidth * 3.8 &&
-    columns.header.every((c, i) => i === 4 || c.width <= contentWidth + 0.5)
+    columns.header.every((c, i) => i === 3 || c.width <= contentWidth + 0.5)
   ), { contentWidth, refinedWidth, refinedBase, refinedRatio: Math.round(refinedRatio * 1000) / 1000 });
   assert('T5.2', '表头与数据行各列左边界逐列对齐', aligned, { header: columns.header.map((c) => c.left), row: columns.row.map((c) => c.left) });
+  assert('T5.3', '表格不出现横向滚动条：容器与主区 scrollWidth 均不超过 clientWidth', (
+    tableScroll.overflowX !== 'auto' && tableScroll.overflowX !== 'scroll' &&
+    tableScroll.tableScrollWidth <= tableScroll.tableClientWidth + 1 &&
+    tableScroll.rowsScrollWidth <= tableScroll.rowsClientWidth + 1 &&
+    tableScroll.mainScrollWidth <= tableScroll.mainClientWidth + 1
+  ), tableScroll);
 
   const badgesBefore = await evJson(`[...document.querySelectorAll('[data-status-badge]')].map((el) => el.getAttribute('data-status-badge'))`);
   assert('T8.7', '现有提示词无状态字段时统一规范为 pending（待处理）', (
@@ -637,7 +659,7 @@ try {
   assert('T8.4b', '刷新页面后状态仍为已完成', afterReloadBadge === 'done', { afterReloadBadge });
 
   /* ---------------------------------------------------------- T8.8 搜索 + T3.5 搜索下新增 */
-  const searchInput = 'input[placeholder^="搜索编号"]';
+  const searchInput = 'input[placeholder^="搜索模块"]';
   const totalBeforeSearch = await evJson(`document.querySelectorAll('[data-cell$="-module"]').length`);
   await click(searchInput);
   await pressKey('a', 2);
@@ -678,21 +700,6 @@ try {
   await waitForPage(`/projects/${PROJECT_ID}`);
   await click(`[data-cell="${newId}-content"]`, { index: 0 });
   await sleep(100);
-  const detailBtnPos = await evJson(`(() => {
-    const cell = document.querySelector('[data-cell="${newId}-content"]');
-    const row = cell.closest('.grid');
-    const btn = [...row.querySelectorAll('button')].find((b) => (b.textContent || '').includes('详情'));
-    if (!btn) return null;
-    const r = btn.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  })()`);
-  await mouseClick(detailBtnPos.x, detailBtnPos.y);
-  await sleep(350);
-  const detailText = await evJson(`document.querySelector('[role="dialog"][aria-label="提示词详情"]')?.innerText || ''`);
-  const detailHasStatus = /状态\s*已完成/.test(detailText.replace(/\n/g, ' '));
-  await click('[role="dialog"][aria-label="提示词详情"] button[aria-label="关闭"]');
-  await sleep(250);
-  // 更多 → 编辑
   const morePos = await evJson(`(() => {
     const cell = document.querySelector('[data-cell="${newId}-content"]');
     const row = cell.closest('.grid');
@@ -702,9 +709,23 @@ try {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   })()`);
   await mouseClick(morePos.x, morePos.y);
-  await sleep(200);
-  await click('button[role="menuitem"]', { text: '编辑' });
-  await sleep(350);
+  await sleep(220);
+  const promptMenuItems = await evJson(`[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((b) => ({ text: b.textContent.trim(), action: b.getAttribute('data-prompt-action') }))`);
+  const standaloneDetail = await evJson(`(() => { const cell = document.querySelector('[data-cell="${newId}-content"]'); const row = cell.closest('.grid'); return [...row.querySelectorAll('button')].some((b) => (b.textContent || '').includes('详情')); })()`);
+  await click('[data-prompt-action="detail"]');
+  await waitFor(() => ev(`!!document.querySelector('[role="dialog"][aria-label="提示词详情"]')`), 4000, 100, '提示词详情弹窗');
+  await sleep(300);
+  const detailText = await evJson(`document.querySelector('[role="dialog"][aria-label="提示词详情"]')?.innerText || ''`);
+  const detailHasStatus = /状态\s*已完成/.test(detailText.replace(/\n/g, ' '));
+  const detailHasCode = detailText.includes('PM-');
+  await click('[role="dialog"][aria-label="提示词详情"] button[aria-label="关闭"]');
+  await sleep(250);
+  // 更多 → 编辑
+  await mouseClick(morePos.x, morePos.y);
+  await sleep(220);
+  await click('[data-prompt-action="edit"]');
+  await waitFor(() => ev(`!!document.querySelector('[data-prompt-edit-dialog]')`), 4000, 100, '提示词编辑弹窗');
+  await sleep(300);
   const editInfo = await evJson(`(() => {
     const dlg = document.querySelector('[data-slot="dialog-content"]');
     if (!dlg) return null;
@@ -719,6 +740,10 @@ try {
       trigger: !!trigger,
       triggerText: trigger?.textContent?.trim() || '',
       nativeSelects: [...dlg.querySelectorAll('select')].filter((s) => !s.hasAttribute('aria-hidden')).length,
+      fields: [...dlg.querySelectorAll('[data-prompt-field]')].map((el) => el.getAttribute('data-prompt-field')),
+      width: Math.round(dlg.getBoundingClientRect().width * 10) / 10,
+      toolPlaceholder: dlg.querySelector('[data-prompt-field="tool"] input')?.getAttribute('placeholder') ?? null,
+      modelPlaceholder: dlg.querySelector('[data-prompt-field="model"] input')?.getAttribute('placeholder') ?? null,
     };
   })()`);
   await click('[data-prompt-status-select]');
@@ -729,12 +754,17 @@ try {
   await sleep(150);
   await pressKey('Escape');
   await sleep(350);
-  assert('T8.9', '详情弹窗显示状态；整条编辑弹窗无编号输入框（编号在标题下），状态为自定义 Radix 下拉（当前已完成，6 项，无原生 select）', (
-    detailHasStatus && editInfo?.desc.startsWith('PM-') && editInfo.codeInputs === 0 &&
+  assert('T8.9', '详情移入「更多」菜单且位于编辑上方；详情/编辑弹窗均不显示编号；编辑弹窗字段顺序与表格列对齐（880px）、工具/模型无默认提示', (
+    JSON.stringify(promptMenuItems.map((i) => i.action)) === JSON.stringify(['detail', 'edit', 'delete']) &&
+    promptMenuItems[0].text.includes('详情') && promptMenuItems[1].text.includes('编辑') &&
+    standaloneDetail === false && detailHasStatus && detailHasCode === false &&
+    editInfo?.desc === '保存后立即生效，表格中的单元格会同步更新。' && editInfo.codeInputs === 0 &&
     !editInfo.labels.includes('编号') && editInfo.nativeSelects === 0 && editInfo.trigger &&
     editInfo.triggerText === '已完成' && editOptions.length === 6 &&
-    editOptions.some((o) => o.value === 'done' && o.text === '已完成')
-  ), { detailHasStatus, editInfo, editOptions });
+    editOptions.some((o) => o.value === 'done' && o.text === '已完成') &&
+    JSON.stringify(editInfo.fields) === JSON.stringify(['status', 'module', 'content', 'refined_summary', 'tool', 'model']) &&
+    Math.abs(editInfo.width - 880) <= 1 && editInfo.toolPlaceholder === null && editInfo.modelPlaceholder === null
+  ), { promptMenuItems, standaloneDetail, detailHasStatus, detailHasCode, editInfo, editOptions });
 
   /* ---------------------------------------------------------- T3.3 列表底部新增 */
   const beforeIds3 = new Set((await listPrompts()).map((p) => p.id));
@@ -1098,21 +1128,32 @@ try {
   await patchPrompt(firstPromptId, { module: cleanup.originalFirstPrompt.module });
   await waitForPage(`/projects/${PROJECT_ID}`);
 
-  // T4.4 编号只读（不打开编辑弹窗）；工具弹窗仍为 880 单行
-  const codeCell = await locate('[data-cell$="-code"]');
-  await mouseDblClick(codeCell.x, codeCell.y);
-  await sleep(450);
-  const codeDialogOpen = await ev(`!!document.querySelector('[data-slot="dialog-content"][data-cell-editor]')`);
-  const codeReadonly = await evJson(`(() => { const el = document.querySelector('[data-cell$="-code"]'); return { readonly: el?.getAttribute('data-cell-readonly'), role: el?.getAttribute('role'), tabindex: el?.getAttribute('tabindex') }; })()`);
+  // T4.4 编号列已移除；使用工具 / 使用模型弹窗为 293px 紧凑单行且无默认提示文案
+  const codeAbsent = await evJson(`(() => ({ codeCell: !!document.querySelector('[data-cell$="-code"]'), headerText: document.querySelector('[data-prompt-table-header]')?.innerText || '' }))()`);
   const toolCell = await locate('[data-cell$="-tool"]');
   await mouseDblClick(toolCell.x, toolCell.y);
   const toolDialog = await waitPopover();
+  const toolInput = await evJson(`(() => { const panel = document.querySelector('[data-slot="dialog-content"][data-cell-editor]'); const input = panel?.querySelector('input'); return { tag: input?.tagName || null, placeholder: input?.getAttribute('placeholder') ?? null, textarea: !!panel?.querySelector('textarea'), originDx: getComputedStyle(document.documentElement).getPropertyValue('--pd-origin-dx').trim(), originDy: getComputedStyle(document.documentElement).getPropertyValue('--pd-origin-dy').trim(), animation: panel ? getComputedStyle(panel).animationName : '' }; })()`);
   await pressKey('Escape');
   await waitPopoverClosed();
-  assert('T4.4', '编号列只读：双击不打开编辑弹窗；工具弹窗宽度仍为 880px 且输入为单行', (
-    codeDialogOpen === false && codeReadonly.readonly === 'true' && !codeReadonly.role && !codeReadonly.tabindex &&
-    Math.abs(toolDialog.width - 880) <= 1 && toolDialog.title === '使用工具'
-  ), { codeDialogOpen, codeReadonly, toolDialog });
+  const modelCell = await locate('[data-cell$="-model"]');
+  await mouseDblClick(modelCell.x, modelCell.y);
+  const modelDialog = await waitPopover();
+  const modelInput = await evJson(`(() => { const panel = document.querySelector('[data-slot="dialog-content"][data-cell-editor]'); const input = panel?.querySelector('input'); return { tag: input?.tagName || null, placeholder: input?.getAttribute('placeholder') ?? null }; })()`);
+  await pressKey('Escape');
+  await waitPopoverClosed();
+  assert('T4.4', '编号列已从列表移除；使用工具 / 使用模型弹窗 293px 紧凑单行、无默认提示文案', (
+    codeAbsent.codeCell === false && !codeAbsent.headerText.includes('编号') &&
+    Math.abs(toolDialog.width - 293) <= 1 && toolDialog.title === '使用工具' &&
+    toolInput.tag === 'INPUT' && toolInput.textarea === false && toolInput.placeholder === null &&
+    Math.abs(modelDialog.width - 293) <= 1 && modelDialog.title === '使用模型' &&
+    modelInput.tag === 'INPUT' && modelInput.placeholder === null
+  ), { codeAbsent, toolDialog, toolInput, modelDialog, modelInput });
+  assert('T4.5', '弹窗从触发点展开：根级写入 --pd-origin-dx/dy 且弹窗使用 v-dialog-in 动画（不再从右下角滑入）', (
+    toolInput.originDx !== '' && toolInput.originDy !== '' &&
+    (parseFloat(toolInput.originDx) !== 0 || parseFloat(toolInput.originDy) !== 0) &&
+    toolInput.animation === 'v-dialog-in'
+  ), { originDx: toolInput.originDx, originDy: toolInput.originDy, animation: toolInput.animation });
 
   /* ============================================================ R6 移动端 / 深色 / 演示页 / 其他页 */
   await setViewport(390, 844);

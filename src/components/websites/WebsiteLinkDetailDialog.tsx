@@ -8,7 +8,6 @@ import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import {
   PASSWORD_MASK,
-  websiteCategoryLabel,
   websiteLinkDisplayName,
   websiteLoginStatusOption,
 } from '@/lib/websiteMeta';
@@ -63,7 +62,7 @@ export function WebsiteLinkDetailDialog({
           aria-modal="true"
           aria-label={tr('网站链接详情')}
           data-website-detail-dialog=""
-          className="w-[min(880px,calc(100vw-24px))] rounded-xl border border-line bg-surface shadow-pop"
+          className="v-dialog-motion-flow w-[min(880px,calc(100vw-24px))] rounded-xl border border-line bg-surface shadow-pop"
           onClick={(event) => event.stopPropagation()}
         >
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
@@ -84,7 +83,6 @@ export function WebsiteLinkDetailDialog({
                 </span>
               </div>
               <div className="mt-1.5 text-[11.5px] text-ink-3">
-                {link.code} · {websiteCategoryLabel(link.category)} ·{' '}
                 {tr('创建 {time}', { time: formatDateTime(link.created_at) })} ·{' '}
                 {tr('更新 {time}', { time: formatDateTime(link.updated_at) })}
               </div>
@@ -118,37 +116,15 @@ export function WebsiteLinkDetailDialog({
           </div>
 
           <div className="grid gap-4 px-5 py-4 lg:grid-cols-[1.4fr_1fr]">
-            <section className="space-y-4">
-              <div>
-                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-3">
-                  <Link2 size={12} /> {tr('网站链接')}
-                </div>
-                <div
-                  data-detail-url=""
-                  className="break-all rounded-md border border-line-soft bg-panel px-4 py-3 font-mono text-[12px] leading-5 text-ink-1"
-                >
-                  {link.url || <span className="font-sans text-ink-3">{tr('未填写网站链接')}</span>}
-                </div>
+            <section>
+              <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-3">
+                <Link2 size={12} /> {tr('网站链接')}
               </div>
-
-              <div>
-                <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-3">{tr('标签')}</div>
-                {link.tags.length === 0 ? (
-                  <div className="rounded-md border border-line-soft bg-panel px-4 py-3 text-[12px] text-ink-3">
-                    {tr('还没有标签')}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5 rounded-md border border-line-soft bg-panel px-4 py-3">
-                    {link.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex h-6 items-center rounded-pill bg-surface-2 px-2 text-[12px] text-ink-1"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
+              <div
+                data-detail-url=""
+                className="break-all rounded-md border border-line-soft bg-panel px-4 py-3 font-mono text-[12px] leading-5 text-ink-1"
+              >
+                {link.url || <span className="font-sans text-ink-3">{tr('未填写网站链接')}</span>}
               </div>
             </section>
 
@@ -174,28 +150,10 @@ export function WebsiteLinkDetailDialog({
                 {tr('密码默认遮罩；双击表格的「账号密码」列可查看或修改。')}
               </p>
             </section>
-
-            <div className="grid grid-cols-2 gap-3 lg:col-span-2 sm:grid-cols-4">
-              <Meta label={tr('编号')} value={link.code} mono />
-              <Meta label={tr('分类')} value={websiteCategoryLabel(link.category)} />
-              <Meta label={tr('登录状态')} value={tr(websiteLoginStatusOption(link.login_status).label)} />
-              <Meta label={tr('排序')} value={String(link.sort_order)} mono />
-            </div>
           </div>
         </div>
       </div>
     </div>,
     document.body,
-  );
-}
-
-function Meta({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="rounded-md border border-line-soft bg-panel px-3 py-2">
-      <div className="text-[10.5px] uppercase tracking-[0.04em] text-ink-3">{label}</div>
-      <div className={cn('mt-1 truncate text-[12.5px] text-ink-1', mono && 'font-mono text-[11.5px]')} title={value}>
-        {value}
-      </div>
-    </div>
   );
 }

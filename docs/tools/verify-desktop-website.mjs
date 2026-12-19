@@ -383,8 +383,6 @@ try {
       username: USERNAME,
       password: PASSWORD,
       login_status: 'not_logged_in',
-      tags: ['desktop'],
-      category: 'dev',
     },
   });
   const patchCross = await api(`/website-links/${linkCross.id}`, {

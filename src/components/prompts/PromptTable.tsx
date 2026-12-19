@@ -65,25 +65,22 @@ import { tr } from '@/lib/i18n';
  * 这样多行内容不会把整行卡片撑高，也不会把下方几行挤走。
  */
 
-type ColumnKey = 'code' | 'status' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model';
-/** 可编辑字段：编号由服务端只读生成，不提供单元格编辑 */
-type FieldKey = Exclude<ColumnKey, 'code'>;
+type ColumnKey = 'status' | 'module' | 'content' | 'refined_summary' | 'tool' | 'model';
+type FieldKey = ColumnKey;
 
 interface ColumnDef {
   key: ColumnKey;
   label: string;
+  /** 空值时的占位提示；空串表示单元格留白（不显示默认提示文案） */
   placeholder: string;
   rich?: boolean;
   mono?: boolean;
   /** 枚举字段：单元格显示胶囊标签，弹窗内是选项列表（点击即保存） */
   select?: boolean;
-  /** 只读列：不可双击 / 键盘进入编辑弹窗，不显示悬浮铅笔 */
-  readonly?: boolean;
   align?: 'left' | 'center';
 }
 
 const COLUMNS: ColumnDef[] = [
-  { key: 'code', label: '编号', placeholder: '系统生成', mono: true, readonly: true },
   { key: 'status', label: '状态', placeholder: '待处理', select: true },
   { key: 'module', label: '模块', placeholder: '如 需求澄清' },
   { key: 'content', label: '提示词内容', placeholder: '粘贴或输入提示词，支持加粗、列表、代码', rich: true },
@@ -93,26 +90,26 @@ const COLUMNS: ColumnDef[] = [
     placeholder: '把上面的提示词提炼成可复用的通用版本',
     rich: true,
   },
-  { key: 'tool', label: '使用工具', placeholder: '如 Codex' },
-  { key: 'model', label: '使用模型', placeholder: '如 GPT-6 Astra' },
+  { key: 'tool', label: '使用工具', placeholder: '' },
+  { key: 'model', label: '使用模型', placeholder: '' },
 ];
 
-const COLUMN_MAP = Object.fromEntries(
-  COLUMNS.filter((column) => !column.readonly).map((column) => [column.key, column]),
-) as Record<FieldKey, ColumnDef>;
+const COLUMN_MAP = Object.fromEntries(COLUMNS.map((column) => [column.key, column])) as Record<
+  FieldKey,
+  ColumnDef
+>;
 
 /**
- * 列宽模板：
- *   · 编号右侧新增「状态」列（固定 88px）；
- *   · 模块列翻倍（112 → 224），便于阅读多行模块名；
- *   · 提炼总结缩到约原来的 1/3（与提示词内容按 1:4 分配剩余宽度），让出的宽度归提示词内容列。
- * # 与编号列必须固定宽度：fit-content 会按各容器自己的内容计算，表头与数据行会错位。
+ * 列宽模板（不含已移除的编号列）：
+ *   · 状态 88px；
+ *   · 模块 150px（原 224px 减少约三分之一）；
+ *   · 提示词内容 / 提炼总结按约 5.3:1 瓜分剩余宽度（提炼总结保持约 110px，约基线 1/3），下限为 0 以免窄窗口出现横向滚动条；
+ *   · 使用工具 / 使用模型固定 100 / 112px，操作 136px。
+ * # 列必须固定宽度：fit-content 会按各容器自己的内容计算，表头与数据行会错位。
  */
-const GRID =
-  '40px 84px 88px 224px minmax(200px, 4fr) minmax(64px, 1fr) 100px 112px 136px';
-const MIN_WIDTH = 1080;
+const GRID = '40px 88px 150px minmax(0, 5.3fr) minmax(0, 1fr) 100px 112px 136px';
 const CELL_PAD_Y = 10;
-/** 单元格编辑弹窗的基准宽度；模块弹窗取其三分之一（紧凑单字段） */
+/** 单元格编辑弹窗的基准宽度；模块 / 状态 / 使用工具 / 使用模型取其三分之一（紧凑单字段） */
 const PANEL_WIDTH = 880;
 const COMPACT_PANEL_WIDTH = Math.round(PANEL_WIDTH / 3);
 
@@ -146,31 +143,30 @@ function CellValue({
 }) {
   const text = column.rich ? richToText(value) : value;
   const images = column.rich ? countRichImages(value) : 0;
-  /** 层级：模块与提示词内容是一级文字；提炼总结、工具、模型、编号为二级（弱化） */
+  /** 层级：模块与提示词内容是一级文字；提炼总结、工具、模型为二级（弱化） */
   const primaryColumn = column.key === 'module' || column.key === 'content';
-  const readOnly = Boolean(column.readonly) || !onOpen;
+  const editable = Boolean(onOpen);
 
   return (
     <div
-      role={readOnly ? undefined : 'button'}
-      tabIndex={readOnly ? undefined : 0}
-      title={readOnly ? undefined : tr('双击编辑')}
+      role={editable ? 'button' : undefined}
+      tabIndex={editable ? 0 : undefined}
+      title={editable ? tr('双击编辑') : undefined}
       data-cell={cellKey}
-      data-cell-readonly={readOnly ? 'true' : undefined}
-      onDoubleClick={readOnly ? undefined : onOpen}
+      onDoubleClick={editable ? onOpen : undefined}
       onKeyDown={
-        readOnly
-          ? undefined
-          : (event) => {
+        editable
+          ? (event) => {
               if (event.key === 'Enter' || event.key === 'F2') {
                 event.preventDefault();
                 onOpen?.();
               }
             }
+          : undefined
       }
       className={cn(
-        'group/cell relative flex min-h-[48px] w-full items-start px-3 outline-none transition-colors',
-        readOnly ? 'cursor-default select-text' : 'cursor-text focus-visible:bg-selected',
+        'group/cell relative flex min-h-[48px] w-full min-w-0 items-start px-3 outline-none transition-colors',
+        editable ? 'cursor-text focus-visible:bg-selected' : 'cursor-default select-text',
         column.align === 'center' && 'justify-center',
       )}
       style={{ paddingTop: CELL_PAD_Y, paddingBottom: CELL_PAD_Y }}
@@ -178,7 +174,9 @@ function CellValue({
       {column.select ? (
         <StatusBadge value={value} />
       ) : isBlank(text) && images === 0 ? (
-        <span className="min-w-0 truncate text-[12px] text-ink-3">{tr(column.placeholder)}</span>
+        column.placeholder ? (
+          <span className="min-w-0 truncate text-[12px] text-ink-3">{tr(column.placeholder)}</span>
+        ) : null
       ) : (
         <span
           className={cn(
@@ -198,11 +196,9 @@ function CellValue({
           )}
         </span>
       )}
-      {readOnly ? null : (
-        <span className="pointer-events-none absolute right-2 top-2.5 opacity-0 transition-opacity group-hover/cell:opacity-100">
-          <Pencil size={11} className="text-ink-3" />
-        </span>
-      )}
+      <span className="pointer-events-none absolute right-2 top-2.5 opacity-0 transition-opacity group-hover/cell:opacity-100">
+        <Pencil size={11} className="text-ink-3" />
+      </span>
     </div>
   );
 }
@@ -251,7 +247,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const left = Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - 8 - MENU_WIDTH));
-    const top = Math.min(rect.bottom + 4, window.innerHeight - 8 - 96);
+    const top = Math.min(rect.bottom + 4, window.innerHeight - 8 - 132);
     setMenuPos({ left, top });
     setMenuOpen(true);
   };
@@ -284,17 +280,11 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
   };
 
   return (
-    <div className="flex items-start justify-end gap-1 px-2 pb-2.5 pt-[6px]">
-      <button
-        type="button"
-        onClick={onDetail}
-        className="inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
-      >
-        <Eye size={13} /> {tr('详情')}
-      </button>
+    <div className="flex items-start justify-end px-2 pb-2.5 pt-[6px]">
       <button
         ref={triggerRef}
         type="button"
+        data-prompt-more={prompt.id}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onClick={() => (menuOpen ? closeAll() : openMenu())}
@@ -319,6 +309,19 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                 <button
                   type="button"
                   role="menuitem"
+                  data-prompt-action="detail"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onDetail();
+                  }}
+                >
+                  <Eye size={13} /> {tr('详情')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-prompt-action="edit"
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
                   onClick={() => {
                     setMenuOpen(false);
@@ -327,9 +330,11 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                 >
                   <Pencil size={13} /> {tr('编辑')}
                 </button>
+                <div className="my-1 h-px bg-line" role="separator" />
                 <button
                   type="button"
                   role="menuitem"
+                  data-prompt-action="delete"
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger-soft"
                   onClick={(event) => {
                     event.stopPropagation();
@@ -360,12 +365,12 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
                 aria-modal="true"
                 aria-label={tr('确认删除提示词')}
                 data-delete-code={prompt.code}
-                className="w-full max-w-[320px] rounded-xl border border-line bg-surface p-4 shadow-pop"
+                className="v-dialog-motion-flow w-full max-w-[320px] rounded-xl border border-line bg-surface p-4 shadow-pop"
                 onClick={stop}
               >
                 <div className="text-[13px] font-medium text-ink-1">{tr('删除这条提示词？')}</div>
                 <div className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-ink-3">
-                  {prompt.code} · {richToText(prompt.content).trim() || tr('（空内容）')}
+                  {richToText(prompt.content).trim() || tr('（空内容）')}
                 </div>
                 <div className="mt-4 flex justify-end gap-2">
                   <button
@@ -604,8 +609,9 @@ function CellEditor({
   if (!editing) return null;
 
   const column = COLUMN_MAP[editing.field];
-  /** 紧凑弹窗（基准宽度的三分之一）：模块（两行输入框）与状态（选项列表） */
-  const compact = editing.field === 'module' || Boolean(column.select);
+  /** 紧凑弹窗（基准宽度的三分之一）：模块（两行多行输入框）与状态 / 使用工具 / 使用模型（单行） */
+  const compact =
+    editing.field === 'module' || editing.field === 'tool' || editing.field === 'model' || Boolean(column.select);
   /** 弹窗里除编辑区以外的固定高度：标题行 + 内边距 + 工具栏 */
   const chrome = column.rich ? 44 + 24 + 36 : 44 + 24;
   const panelMaxHeight = Math.max(
@@ -736,7 +742,7 @@ function CellEditor({
               onSubmit={() => void close()}
             />
           </Suspense>
-        ) : compact ? (
+        ) : editing.field === 'module' ? (
           <textarea
             autoFocus
             rows={2}
@@ -764,7 +770,7 @@ function CellEditor({
                 void close();
               }
             }}
-            placeholder={tr(column.placeholder)}
+            placeholder={column.placeholder ? tr(column.placeholder) : undefined}
             className={cn('h-10 text-[13px]', column.mono && 'font-mono text-[12px]')}
           />
         )}
@@ -871,21 +877,19 @@ export function PromptTable({
   }, [focusId, rows, onFocusConsumed]);
 
   return (
-    <div className="overflow-x-auto pb-1">
-      <div style={{ minWidth: MIN_WIDTH }}>
+    <div className="min-w-0 pb-1">
+      <div>
         <div
           data-prompt-table-header
           className="grid items-center rounded-md border border-line bg-panel py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-ink-3"
           style={{ gridTemplateColumns: GRID }}
         >
           <div className="px-2 text-center">#</div>
-          <div className="px-2">{tr('编号')}</div>
-          <div className="px-2">{tr('状态')}</div>
-          <div className="px-2">{tr('模块')}</div>
-          <div className="px-2">{tr('提示词内容')}</div>
-          <div className="px-2">{tr('提炼总结')}</div>
-          <div className="px-2">{tr('使用工具')}</div>
-          <div className="px-2">{tr('使用模型')}</div>
+          {COLUMNS.map((column) => (
+            <div key={column.key} className="min-w-0 px-2">
+              {tr(column.label)}
+            </div>
+          ))}
           <div className="px-2 text-right">{tr('操作')}</div>
         </div>
 
@@ -972,11 +976,7 @@ export function PromptTable({
                       column={column}
                       clamp={column.rich}
                       cellKey={`${prompt.id}-${column.key}`}
-                      onOpen={
-                        column.readonly
-                          ? undefined
-                          : () => setEditing({ prompt, field: column.key as FieldKey })
-                      }
+                      onOpen={() => setEditing({ prompt, field: column.key })}
                     />
                   </div>
                 ))}
@@ -1068,15 +1068,12 @@ export function PromptDetailDialog({
           aria-modal="true"
           aria-label={tr('提示词详情')}
           data-prompt-detail-dialog=""
-          className="w-[min(920px,calc(100vw-24px))] rounded-xl border border-line bg-surface shadow-pop"
+          className="v-dialog-motion-flow w-[min(920px,calc(100vw-24px))] rounded-xl border border-line bg-surface shadow-pop"
           onClick={stop}
         >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-2">
-                {prompt.code}
-              </span>
               <span className="text-[13px] font-medium text-ink-1">{prompt.module?.trim() || tr('未分模块')}</span>
             </div>
             <div className="mt-1.5 text-[11.5px] text-ink-3">
@@ -1136,11 +1133,10 @@ export function PromptDetailDialog({
             />
           </section>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:col-span-2">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-2">
             <Meta label={tr('状态')} value={promptStatusLabel(prompt.status)} />
             <Meta label={tr('使用工具')} value={prompt.tool || '—'} />
             <Meta label={tr('使用模型')} value={prompt.model || '—'} />
-            <Meta label={tr('编号')} value={prompt.code} mono />
             <Meta label={tr('排序')} value={String(prompt.sort_order)} mono />
           </div>
         </div>

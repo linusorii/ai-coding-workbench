@@ -169,7 +169,7 @@ export const EN_PHRASES: Record<string, string> = {
   '提示词数量': 'Prompt count',
   '提示词详情': 'Prompt details',
   '搜索编号、内容、项目': 'Search code, content or project',
-  '搜索编号、模块、内容、工具或模型': 'Search code, module, content, tool or model',
+  '搜索模块、内容、工具或模型': 'Search module, content, tool or model',
   '搜索账号名或邮箱': 'Search account name or email',
   '搜索项目或账号': 'Search project or account',
   '撤销': 'Undo',
@@ -508,11 +508,11 @@ export const EN_PHRASES: Record<string, string> = {
   '它可能已被删除，或属于其他账号。': 'It may have been deleted or belongs to another account.',
   '返回网站链接': 'Back to Website Links',
   '新增网站链接': 'Add website link',
-  '搜索编号、名称、分类、标签或网址': 'Search code, name, category, tag or URL',
+  '搜索名称或网址': 'Search name or URL',
   '网站链接加载失败：{error}': 'Failed to load website links: {error}',
   '这个集合还没有网站链接': 'This collection has no website links yet',
-  '新增一行之后，双击「名称」「分类」「标签」「网站链接」任意单元格就能直接录入，账号密码单独管理。':
-    'After adding a row, double-click any Name, Category, Tags or URL cell to type directly; manage credentials separately.',
+  '新增一行之后，双击「名称」「网站链接」任意单元格就能直接录入，账号密码单独管理。':
+    'After adding a row, double-click a Name or URL cell to type directly; manage credentials separately.',
   '新增第一条网站链接': 'Add your first website link',
   '没有匹配「{keyword}」的网站链接。': 'No website links match “{keyword}”.',
 };

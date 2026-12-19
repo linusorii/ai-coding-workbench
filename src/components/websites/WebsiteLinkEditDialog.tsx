@@ -13,32 +13,28 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { WebsiteTagsInput } from '@/components/websites/WebsiteTagsInput';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import {
-  WEBSITE_CATEGORY_OPTIONS,
   WEBSITE_LOGIN_STATUS_OPTIONS,
-  normalizeWebsiteCategory,
   normalizeWebsiteLoginStatus,
-  normalizeWebsiteTags,
   parseWebsiteUrl,
   websiteLoginStatusOption,
 } from '@/lib/websiteMeta';
 
 /**
  * 整条网站链接的编辑表单（更多 → 编辑）。
- * 编号由服务端生成且只读，只在标题下方说明中展示，不提供编号输入框；
+ *
+ * 字段顺序与表格列一致：登录状态 / 名称 → 网站链接 → 账号 / 密码；
+ * 编号不出现在界面中；弹窗宽度与单元格编辑弹窗一致（880px）。
  * 下拉框统一用 Radix Select（系统表面 / 边框 / 阴影令牌），明暗主题一致，不用原生 `<select>`。
  */
 export function WebsiteLinkEditDialog({
   link,
-  suggestions,
   onClose,
   onSaved,
 }: {
   link: WebsiteLink | null;
-  suggestions: string[];
   onClose: () => void;
   onSaved: (next: WebsiteLink) => void;
 }) {
@@ -52,17 +48,15 @@ export function WebsiteLinkEditDialog({
       <DialogContent
         showCloseButton={false}
         data-website-edit-dialog=""
-        className="max-h-[92vh] w-[min(720px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none"
+        className="max-h-[92vh] w-[min(880px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none"
       >
         <DialogHeader>
           <DialogTitle className="text-[16px]">{tr('编辑网站链接')}</DialogTitle>
           <DialogDescription className="text-[12.5px] text-ink-3">
-            {link ? `${link.code} · ${tr('保存后立即生效，表格中的单元格会同步更新。')}` : ''}
+            {tr('保存后立即生效，表格中的单元格会同步更新。')}
           </DialogDescription>
         </DialogHeader>
-        {link ? (
-          <WebsiteLinkForm key={link.id} link={link} suggestions={suggestions} onClose={onClose} onSaved={onSaved} />
-        ) : null}
+        {link ? <WebsiteLinkForm key={link.id} link={link} onClose={onClose} onSaved={onSaved} /> : null}
       </DialogContent>
     </Dialog>
   );
@@ -70,19 +64,15 @@ export function WebsiteLinkEditDialog({
 
 function WebsiteLinkForm({
   link,
-  suggestions,
   onClose,
   onSaved,
 }: {
   link: WebsiteLink;
-  suggestions: string[];
   onClose: () => void;
   onSaved: (next: WebsiteLink) => void;
 }) {
   const [loginStatus, setLoginStatus] = useState<WebsiteLoginStatus>(normalizeWebsiteLoginStatus(link.login_status));
   const [name, setName] = useState(link.name ?? '');
-  const [category, setCategory] = useState<string>(normalizeWebsiteCategory(link.category) ?? '__none__');
-  const [tags, setTags] = useState<string[]>(normalizeWebsiteTags(link.tags));
   const [url, setUrl] = useState(link.url ?? '');
   const [username, setUsername] = useState(link.username ?? '');
   const [password, setPassword] = useState(link.password ?? '');
@@ -102,8 +92,6 @@ function WebsiteLinkForm({
       const next = await updateWebsiteLink(link.id, {
         login_status: normalizeWebsiteLoginStatus(loginStatus),
         name: name.trim().slice(0, 120) || null,
-        category: category === '__none__' ? null : normalizeWebsiteCategory(category),
-        tags: normalizeWebsiteTags(tags),
         url: parsedUrl.url,
         username: username.trim() || null,
         password: password || null,
@@ -128,8 +116,8 @@ function WebsiteLinkForm({
         void submit();
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div data-website-edit-field="login_status">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('登录状态')}</span>
           <Select value={loginStatus} onValueChange={(value) => setLoginStatus(normalizeWebsiteLoginStatus(value))}>
             <SelectTrigger
@@ -153,45 +141,19 @@ function WebsiteLinkForm({
           </Select>
         </div>
 
-        <div>
-          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('分类')}</span>
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger
-              aria-label={tr('分类')}
-              data-website-category-select=""
-              className="h-9 w-full border-line bg-surface-2 text-[13px] text-ink-1 focus-visible:border-brand"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper" className="z-[120]">
-              <SelectItem value="__none__">{tr('未分类')}</SelectItem>
-              {WEBSITE_CATEGORY_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {tr(option.label)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <label className="block" data-website-edit-field="name">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('名称')}</span>
+          <Input
+            value={name}
+            maxLength={120}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={tr('例如：公司后台 / 创作工具')}
+            className="h-9 text-[13px]"
+          />
+        </label>
       </div>
 
-      <label className="block">
-        <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('名称')}</span>
-        <Input
-          value={name}
-          maxLength={120}
-          onChange={(event) => setName(event.target.value)}
-          placeholder={tr('例如：公司后台 / 创作工具')}
-          className="h-9 text-[13px]"
-        />
-      </label>
-
-      <div>
-        <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('标签')}</span>
-        <WebsiteTagsInput tags={tags} suggestions={suggestions} onChange={setTags} />
-      </div>
-
-      <label className="block">
+      <label className="block" data-website-edit-field="url">
         <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('网站链接')}</span>
         <Input
           value={url}
@@ -202,8 +164,8 @@ function WebsiteLinkForm({
         />
       </label>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block" data-website-edit-field="username">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('账号')}</span>
           <Input
             value={username}
@@ -215,7 +177,7 @@ function WebsiteLinkForm({
             className="h-9 text-[13px]"
           />
         </label>
-        <label className="block">
+        <label className="block" data-website-edit-field="password">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('密码')}</span>
           <div className="relative">
             <Input

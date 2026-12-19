@@ -45,7 +45,7 @@ export function Modal({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="bg-white rounded-xl shadow-xl w-full"
+          className="v-dialog-motion-flow bg-white rounded-xl shadow-xl w-full"
           style={{ maxWidth: width }}
           onClick={(e) => e.stopPropagation()}
         >

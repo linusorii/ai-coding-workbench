@@ -418,21 +418,19 @@ try {
 
   const l1 = await api(`/website-collections/${apiCollection.id}/links`, { method: 'POST', body: { sort_order: 1 } });
   const l2 = await api(`/website-collections/${apiCollection.id}/links`, { method: 'POST', body: { sort_order: 2 } });
-  assert('W-06', '新建链接默认值正确，编号 WL-0001 / WL-0002 递增', (
+  assert('W-06', '新建链接默认值正确，编号 WL-0001 / WL-0002 递增；返回行不含已移除的 category/tags 字段', (
     l1.status === 200 && /^wlnk_[0-9a-f]{24}$/.test(l1.body.did) && l1.body.code === 'WL-0001' &&
     l2.body.code === 'WL-0002' && l1.body.did !== l2.body.did &&
-    l1.body.login_status === 'not_logged_in' && l1.body.name === null && l1.body.category === null &&
-    Array.isArray(l1.body.tags) && l1.body.tags.length === 0 && l1.body.url === null &&
-    l1.body.username === null && l1.body.password === null
-  ), { l1: { code: l1.body.code, did: l1.body.did, status: l1.body.login_status }, l2: { code: l2.body.code } });
+    l1.body.login_status === 'not_logged_in' && l1.body.name === null && l1.body.url === null &&
+    l1.body.username === null && l1.body.password === null &&
+    !Object.prototype.hasOwnProperty.call(l1.body, 'category') && !Object.prototype.hasOwnProperty.call(l1.body, 'tags')
+  ), { l1: { code: l1.body.code, did: l1.body.did, status: l1.body.login_status, keys: Object.keys(l1.body) }, l2: { code: l2.body.code } });
 
   const patchOk = await api(`/website-links/${l1.body.id}`, {
     method: 'PATCH',
     body: {
       login_status: 'active',
       name: 'API Site',
-      category: 'dev',
-      tags: [' Work ', 'work', 'SaaS'],
       url: 'example.com',
       username: ' u ',
       password: ' secret ',
@@ -440,26 +438,24 @@ try {
   });
   const rejectCode = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { code: 'WL-9999' } });
   const rejectStatus = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { login_status: 'weird' } });
-  const rejectCategory = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { category: 'weird' } });
-  const rejectTagsType = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { tags: 'x' } });
-  const rejectTagsLong = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { tags: ['a'.repeat(25)] } });
-  const rejectTagsMany = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { tags: Array.from({ length: 13 }, (_, i) => `t${i}`) } });
+  const rejectCategory = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { category: 'dev' } });
+  const rejectTags = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { tags: ['work'] } });
   const rejectUrlJs = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { url: 'javascript:alert(1)' } });
   const rejectUrlFtp = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { url: 'ftp://example.com' } });
   const rejectUrlBad = await api(`/website-links/${l1.body.id}`, { method: 'PATCH', body: { url: 'http://' } });
   const afterRejected = (await listLinks(apiCollection.id)).find((x) => x.id === l1.body.id);
-  assert('W-07', 'PATCH 合法字段生效：状态/分类/标签去重/补 https/账号 trim/密码原样', (
+  assert('W-07', 'PATCH 合法字段生效：状态/名称/补 https/账号 trim/密码原样；响应不含 category/tags', (
     patchOk.status === 200 && patchOk.body.login_status === 'active' && patchOk.body.name === 'API Site' &&
-    patchOk.body.category === 'dev' && JSON.stringify(patchOk.body.tags) === JSON.stringify(['Work', 'SaaS']) &&
     patchOk.body.url === 'https://example.com/' && patchOk.body.username === 'u' && patchOk.body.password === ' secret ' &&
-    patchOk.body.code === 'WL-0001' && patchOk.body.did === l1.body.did
+    patchOk.body.code === 'WL-0001' && patchOk.body.did === l1.body.did &&
+    !Object.prototype.hasOwnProperty.call(patchOk.body, 'category') && !Object.prototype.hasOwnProperty.call(patchOk.body, 'tags')
   ), { body: patchOk.body });
-  assert('W-08', '编号不可改 400；非法状态/分类/标签/URL 一律 400 且不留半截修改', (
-    rejectCode.status === 400 && rejectStatus.status === 400 && rejectCategory.status === 400 &&
-    rejectTagsType.status === 400 && rejectTagsLong.status === 400 && rejectTagsMany.status === 400 &&
+  assert('W-08', '编号不可改 400；已移除的分类/标签写入 400；非法状态/URL 一律 400 且不留半截修改', (
+    rejectCode.status === 400 && rejectStatus.status === 400 &&
+    rejectCategory.status === 400 && rejectTags.status === 400 &&
     rejectUrlJs.status === 400 && rejectUrlFtp.status === 400 && rejectUrlBad.status === 400 &&
     afterRejected.code === 'WL-0001' && afterRejected.login_status === 'active' && afterRejected.url === 'https://example.com/'
-  ), { statuses: [rejectCode, rejectStatus, rejectCategory, rejectTagsType, rejectTagsLong, rejectTagsMany, rejectUrlJs, rejectUrlFtp, rejectUrlBad].map((r) => r.status) });
+  ), { statuses: [rejectCode, rejectStatus, rejectCategory, rejectTags, rejectUrlJs, rejectUrlFtp, rejectUrlBad].map((r) => r.status) });
 
   const otherList = await api('/website-collections', { token: OTHER_TOKEN });
   const otherGroups = await api('/website-groups', { token: OTHER_TOKEN });
@@ -741,7 +737,7 @@ try {
   ), detailCrumbs);
   assert('T-01', '详情页标题=集合名称、右上「新增网站链接」、搜索占位与提示、空状态与新增第一条', (
     detailHead.title === 'Work Console Pro' && detailHead.buttons.includes('新增网站链接') &&
-    detailHead.placeholder === '搜索编号、名称、分类、标签或网址' && detailHead.hint.includes('双击单元格打开编辑弹窗') &&
+    detailHead.placeholder === '搜索名称或网址' && detailHead.hint.includes('双击单元格打开编辑弹窗') &&
     detailHead.hint.includes('这个集合还没有网站链接') && detailHead.hint.includes('新增第一条网站链接')
   ), { title: detailHead.title, placeholder: detailHead.placeholder });
   await shot('网站链接-03-集合详情空状态.png');
@@ -759,29 +755,25 @@ try {
   assert('T-02', '新增第一条：服务端生成 WL-0001，自动打开「名称」弹窗（880 居中）并落库', (
     nameEditor.label === '编辑名称' && Math.abs(nameEditor.width - 880) <= 1 && centeredOk(nameEditor) &&
     nameEditorInfo.hasInput && nameEditorInfo.inputFocused &&
-    firstLink.code === 'WL-0001' && firstLink.name === 'Admin Portal' && firstLink.login_status === 'not_logged_in' && firstLink.category === null
+    firstLink.code === 'WL-0001' && firstLink.name === 'Admin Portal' && firstLink.login_status === 'not_logged_in'
   ), { nameEditor, firstLink: { code: firstLink.code, name: firstLink.name } });
 
   // 表头顺序
   const headers = await evJson(`[...document.querySelectorAll('[data-website-table-header] > div')].map((d) => d.textContent.trim())`);
-  assert('T-03', '表头严格为 # / 编号 / 登录状态 / 名称 / 分类 / 标签 / 网站链接 / 账号密码 / 操作', (
-    JSON.stringify(headers) === JSON.stringify(['#', '编号', '登录状态', '名称', '分类', '标签', '网站链接', '账号密码', '操作'])
+  assert('T-03', '表头严格为 # / 登录状态 / 名称 / 网站链接 / 账号密码 / 操作（编号、分类、标签列不显示）', (
+    JSON.stringify(headers) === JSON.stringify(['#', '登录状态', '名称', '网站链接', '账号密码', '操作'])
   ), headers);
   await shot('网站链接-04-新增第一行.png');
 
-  // 编号只读
-  const codeCell = await locate(`[data-cell="${firstLink.id}-code"]`);
-  await mouseDblClick(codeCell.x, codeCell.y);
-  await sleep(450);
-  const codeDialogOpen = await evJson(`!!document.querySelector('[data-website-cell-editor]')`);
-  const codeReadonly = await evJson(`(() => { const el = document.querySelector('[data-cell="${firstLink.id}-code"]'); return { readonlyAttr: el?.getAttribute('data-cell-readonly'), role: el?.getAttribute('role'), tabindex: el?.getAttribute('tabindex'), text: el?.textContent?.trim() }; })()`);
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: codeCell.x, y: codeCell.y, button: 'none', buttons: 0 });
-  await sleep(250);
-  const codePencil = await evJson(`(() => { const el = document.querySelector('[data-cell="${firstLink.id}-code"]'); return Array.from(el.querySelectorAll('svg')).filter((s) => getComputedStyle(s.parentElement).opacity !== '0').length; })()`);
-  assert('T-04', '编号列只读：不可双击/无编辑弹窗/无 pencil/无 tabindex 编辑语义', (
-    !codeDialogOpen && codeReadonly.readonlyAttr === 'true' && !codeReadonly.role && !codeReadonly.tabindex &&
-    codeReadonly.text === 'WL-0001' && codePencil === 0
-  ), { codeDialogOpen, codeReadonly, codePencil });
+  // 已移除的三列：不存在对应表头与单元格
+  const removedColumns = await evJson(`(() => ({
+    cells: [...document.querySelectorAll('[data-cell]')].map((el) => el.getAttribute('data-cell')).filter((k) => /-(code|category|tags)$/.test(k)),
+    text: document.querySelector('[data-website-table-header]')?.innerText || '',
+  }))()`);
+  assert('T-04', '编号 / 分类 / 标签三列已从列表移除：无表头、无单元格（编辑弹窗中同样不出现）', (
+    removedColumns.cells.length === 0 && !removedColumns.text.includes('编号') &&
+    !removedColumns.text.includes('分类') && !removedColumns.text.includes('标签')
+  ), removedColumns);
 
   // 登录状态
   await dblclick(`[data-cell="${firstLink.id}-login_status"]`);
@@ -797,45 +789,42 @@ try {
     statusBadge.value === 'active' && statusBadge.text === '登录态正常'
   ), { statusEditor, statusOptions, statusBadge });
 
-  // 分类
-  await dblclick(`[data-cell="${firstLink.id}-category"]`);
-  const categoryEditor = await waitCellEditor();
-  const categoryOptions = await evJson(`[...document.querySelectorAll('[data-category-option]')].map((b) => b.getAttribute('data-category-option'))`);
-  await click('[data-category-option="dev"]');
-  await waitCellEditorClosed();
-  await waitFor(async () => (await listLinks(uiCollection.id)).find((l) => l.id === firstLink.id)?.category === 'dev', 6000, 150, '分类落库');
-  const categoryCellText = await evJson(`document.querySelector('[data-cell="${firstLink.id}-category"]')?.innerText.trim()`);
-  assert('T-06', '分类列：293px 紧凑弹窗含未分类 + 8 类，点选保存，单元格显示「开发工具」', (
-    Math.abs(categoryEditor.width - 293) <= 1 && categoryOptions.length === 9 &&
-    categoryOptions[0] === 'none' && categoryOptions.includes('dev') && categoryOptions.includes('other') &&
-    categoryCellText === '开发工具'
-  ), { categoryEditor, categoryOptions, categoryCellText });
+  // T-06 数据卡片单行 + 无横向滚动条
+  const singleLine = await evJson(`(() => {
+    const header = document.querySelector('[data-website-table-header]');
+    const root = header.parentElement;
+    const main = document.querySelector('[data-app-main]');
+    const rows = [...document.querySelectorAll('[data-website-link-row]')];
+    const row = rows[0];
+    const nameSpan = row.querySelector('[data-cell$="-name"] span');
+    const ns = nameSpan ? getComputedStyle(nameSpan) : null;
+    return {
+      overflowX: getComputedStyle(root).overflowX,
+      rootScroll: root.scrollWidth, rootClient: root.clientWidth,
+      mainScroll: main.scrollWidth, mainClient: main.clientWidth,
+      rowHeight: Math.round(row.getBoundingClientRect().height),
+      nameWhiteSpace: ns?.whiteSpace || '',
+      nameOverflow: ns?.overflow || '',
+      nameEllipsis: ns?.textOverflow || '',
+    };
+  })()`);
+  assert('T-06', '表格不出现横向滚动条；数据卡片内容单行显示（行高 ≤ 56、名称 nowrap + 省略号截断）', (
+    singleLine.overflowX !== 'auto' && singleLine.overflowX !== 'scroll' &&
+    singleLine.rootScroll <= singleLine.rootClient + 1 && singleLine.mainScroll <= singleLine.mainClient + 1 &&
+    singleLine.rowHeight <= 56 && singleLine.nameWhiteSpace === 'nowrap' &&
+    singleLine.nameEllipsis === 'ellipsis' && singleLine.nameOverflow === 'hidden'
+  ), singleLine);
 
-  // 标签
-  await dblclick(`[data-cell="${firstLink.id}-tags"]`);
-  const tagEditor = await waitCellEditor();
-  await click('[data-tags-input="cell"] [data-tags-field]');
-  await insertText('work');
-  await pressKey('Enter');
-  await insertText('saas');
-  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188 });
-  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188 });
-  await insertText('admin');
-  await pressKey('Enter');
-  await waitFor(async () => {
-    const row = (await listLinks(uiCollection.id)).find((l) => l.id === firstLink.id);
-    return row && JSON.stringify(row.tags) === JSON.stringify(['work', 'saas', 'admin']);
-  }, 8000, 200, '标签自动保存');
-  await pressKey('Escape');
-  await waitCellEditorClosed();
-  const tagsCell = await evJson(`(() => { const el = document.querySelector('[data-cell="${firstLink.id}-tags"]'); return { text: el?.innerText.trim(), chips: [...el.querySelectorAll('[data-link-tag]')].map((c) => c.textContent.trim()) }; })()`);
-  assert('T-07', '标签：Enter/中文逗号添加多个，自动保存为数组；单元格显示前 2 个 + +1', (
-    Math.abs(tagEditor.width - 880) <= 1 &&
-    JSON.stringify(tagsCell.chips) === JSON.stringify(['work', 'saas']) && tagsCell.text.includes('+1')
-  ), { tagEditor, tagsCell });
+  // T-07 分类 / 标签已彻底移除（数据字段不存在）
+  const apiRow = (await listLinks(uiCollection.id))[0];
+  assert('T-07', '「分类」「标签」字段已彻底移除：接口返回行不含 category/tags 键', (
+    !Object.prototype.hasOwnProperty.call(apiRow, 'category') && !Object.prototype.hasOwnProperty.call(apiRow, 'tags')
+  ), { keys: Object.keys(apiRow) });
 
-  // 网站链接：非法拦截 + 规范化
-  await dblclick(`[data-cell="${firstLink.id}-url"]`);
+  // 网站链接：单行显示 + 悬停下划线 + 点击直接打开；双击单元格留白区进入规范化编辑
+  await evJson(`(window.__linkOpened = [], window.open = (...args) => { window.__linkOpened.push(args); return null; }, true)`);
+  const urlCellPad = await evJson(`(() => { const r = document.querySelector('[data-cell="${firstLink.id}-url"]').getBoundingClientRect(); return { x: r.left + 4, y: r.top + 4 }; })()`);
+  await mouseDblClick(urlCellPad.x, urlCellPad.y);
   const urlEditor = await waitCellEditor();
   await click('[data-website-cell-editor] input');
   await insertText('ftp://bad');
@@ -849,10 +838,25 @@ try {
   await waitCellEditorClosed();
   await waitFor(async () => (await listLinks(uiCollection.id)).find((l) => l.id === firstLink.id)?.url === 'https://example.com/', 7000, 150, '网址落库');
   const urlCellText = await evJson(`document.querySelector('[data-cell="${firstLink.id}-url"]')?.innerText.trim()`);
+  const linkRect = await locate(`[data-link-url="${firstLink.id}"]`);
+  const linkStyle = await evJson(`(() => { const a = document.querySelector('[data-link-url="${firstLink.id}"]'); const s = getComputedStyle(a); const r = a.getBoundingClientRect(); const lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.5; return { text: a.textContent.trim(), href: a.getAttribute('href'), whiteSpace: s.whiteSpace, textOverflow: s.textOverflow, overflow: s.overflow, decoration: s.textDecorationLine, cursor: s.cursor, height: Math.round(r.height), lineHeight: Math.round(lh), singleLine: r.height <= lh + 2 }; })()`);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: linkRect.x, y: linkRect.y, button: 'none', buttons: 0 });
+  await sleep(260);
+  const hoverDecoration = await evJson(`getComputedStyle(document.querySelector('[data-link-url="${firstLink.id}"]')).textDecorationLine`);
+  await mouseClick(linkRect.x, linkRect.y);
+  await sleep(300);
+  const linkOpen = await evJson(`({ opened: window.__linkOpened, editor: !!document.querySelector('[data-website-cell-editor]') })`);
   assert('T-08', '网站链接：非法协议报错并阻止关闭；无协议自动补 https:// 并落库显示', (
     Math.abs(urlEditor.width - 880) <= 1 && urlErr === '请输入以 http:// 或 https:// 开头的有效网址' &&
     stillOpenAfterInvalid && urlCellText === 'https://example.com/'
   ), { urlEditor, urlErr, stillOpenAfterInvalid, urlCellText });
+  assert('T-08b', '网站链接列：地址单行显示、悬停出现下划线、点击直接在默认浏览器打开一次且不打开编辑弹窗', (
+    linkStyle.text === 'https://example.com/' && linkStyle.whiteSpace === 'nowrap' && linkStyle.textOverflow === 'ellipsis' &&
+    linkStyle.overflow === 'hidden' && linkStyle.singleLine === true && linkStyle.cursor === 'pointer' &&
+    !linkStyle.decoration.includes('underline') && hoverDecoration.includes('underline') &&
+    linkOpen.opened.length === 1 && linkOpen.opened[0][0] === 'https://example.com/' &&
+    /noopener/.test(String(linkOpen.opened[0][2] || '')) && linkOpen.editor === false
+  ), { linkStyle, hoverDecoration, linkOpen });
 
   // 账号密码管理
   await dblclick(`[data-cell="${firstLink.id}-credentials"]`);
@@ -896,13 +900,13 @@ try {
   assert('C-04', '取消关闭账号密码弹窗不落库（密码保持原值）', afterCancel.password === 'p@ss w0rd!', { passwordKept: afterCancel.password === 'p@ss w0rd!' });
 
   // 搜索不匹配密码
-  await clearAndType('[data-app-main] input[placeholder="搜索编号、名称、分类、标签或网址"]', 'p@ss w0rd');
+  await clearAndType('[data-app-main] input[placeholder="搜索名称或网址"]', 'p@ss w0rd');
   await sleep(350);
   const passwordSearch = await evJson(`({ rows: document.querySelectorAll('[data-website-link-row]').length, text: document.querySelector('[data-app-main]')?.innerText || '' })`);
-  await clearAndType('[data-app-main] input[placeholder="搜索编号、名称、分类、标签或网址"]', 'example.com');
+  await clearAndType('[data-app-main] input[placeholder="搜索名称或网址"]', 'example.com');
   await sleep(350);
   const urlSearchRows = await evJson(`document.querySelectorAll('[data-website-link-row]').length`);
-  await clearAndType('[data-app-main] input[placeholder="搜索编号、名称、分类、标签或网址"]', '');
+  await clearAndType('[data-app-main] input[placeholder="搜索名称或网址"]', '');
   await sleep(300);
   assert('T-09', '搜索匹配网址但不匹配密码（输入密码明文 0 行并显示无匹配）', (
     passwordSearch.rows === 0 && passwordSearch.text.includes('没有匹配「p@ss w0rd」的网站链接。') && urlSearchRows === 1
@@ -951,13 +955,14 @@ try {
   await shot('网站链接-06-详情弹窗.png');
   await click('[data-website-detail-dialog] button[aria-label="关闭"]');
   await sleep(250);
-  assert('T-10', '详情弹窗：居中；显示编号/状态/分类/标签/网址/账号；密码遮罩不泄露明文', (
-    centeredOk(detailRect) && detailInfo.text.includes('WL-0001') && detailInfo.text.includes('登录态正常') &&
-    detailInfo.text.includes('开发工具') && detailInfo.text.includes('work') && detailInfo.text.includes('https://example.com/') &&
+  assert('T-10', '详情弹窗：居中；显示登录状态/名称/网址/账号；密码遮罩不泄露明文；不显示编号/分类/标签', (
+    centeredOk(detailRect) && detailInfo.text.includes('登录态正常') && detailInfo.text.includes('Admin Portal') &&
+    detailInfo.text.includes('https://example.com/') && !detailInfo.text.includes('WL-') &&
+    !detailInfo.text.includes('分类') && !detailInfo.text.includes('标签') &&
     detailInfo.username === 'demo@example.com' && detailInfo.pwd === '••••••••' && detailInfo.hasPlain === false
-  ), { detailRect, pwd: detailInfo.pwd, username: detailInfo.username, hasPlain: detailInfo.hasPlain });
+  ), { detailRect, pwd: detailInfo.pwd, username: detailInfo.username, hasPlain: detailInfo.hasPlain, hasCode: detailInfo.text.includes('WL-') });
 
-  // 编辑弹窗（自定义状态/分类下拉、无编号字段）
+  // 编辑弹窗（字段与列顺序对齐，无编号/分类/标签）
   await click(`[data-more-actions="${firstLink.id}"]`);
   await waitFor(() => ev(`!!document.querySelector('[data-link-action="edit"]')`), 4000, 100, '更多菜单 2');
   await click('[data-link-action="edit"]');
@@ -966,14 +971,19 @@ try {
   const editDialogInfo = await evJson(`(() => {
     const dlg = document.querySelector('[data-website-edit-dialog]');
     const desc = dlg.querySelector('[data-slot="dialog-description"]')?.textContent?.trim() || '';
-    const labels = [...dlg.querySelectorAll('label > span:first-child, .block > span:first-child')].map((s) => s.textContent.trim());
+    const fields = [...dlg.querySelectorAll('[data-website-edit-field]')].map((el) => el.getAttribute('data-website-edit-field'));
+    const labels = [...dlg.querySelectorAll('[data-website-edit-field] > span:first-child')].map((s) => s.textContent.trim());
+    const r = dlg.getBoundingClientRect();
     return {
       desc,
+      fields,
       labels,
+      width: Math.round(r.width * 10) / 10,
       nativeSelects: [...dlg.querySelectorAll('select')].filter((s) => !s.hasAttribute('aria-hidden')).length,
       statusTrigger: !!dlg.querySelector('[data-website-status-select]'),
       categoryTrigger: !!dlg.querySelector('[data-website-category-select]'),
-      codeInputPresent: [...dlg.querySelectorAll('input')].some((i) => i.value === 'WL-0001'),
+      hasTagInput: !!dlg.querySelector('[data-tags-field]'),
+      codeVisible: (dlg.innerText || '').includes('WL-'),
     };
   })()`);
   await click('[data-website-edit-dialog] [data-website-status-select]');
@@ -990,27 +1000,23 @@ try {
   await click('[data-slot="select-content"] [data-login-status-option="expired"]');
   await sleep(300);
   const statusTriggerText = await evJson(`document.querySelector('[data-website-edit-dialog] [data-website-status-select]')?.textContent?.trim()`);
-  await click('[data-website-edit-dialog] [data-website-category-select]');
-  await waitFor(() => ev(`!!document.querySelector('[data-slot="select-content"]')`), 4000, 100, '分类下拉展开');
-  await click('[data-slot="select-content"] [role="option"]', { text: 'AI 平台' });
-  await sleep(250);
   await clearAndType('[data-website-edit-dialog] input', 'Admin Portal 2');
-  // 第二个输入为网址；通过 label 定位更稳妥
-  const urlInputPos = await evJson(`(() => { const dlg = document.querySelector('[data-website-edit-dialog]'); const inputs = [...dlg.querySelectorAll('input')]; const el = inputs.find((i) => i.value === 'https://example.com/'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-  void urlInputPos;
   await click('[data-website-edit-dialog] button[type="submit"]');
-  await waitFor(() => ev(`!document.querySelector('[data-website-edit-dialog]')`), 6000, 120, '编辑弹窗关闭');
+  await waitDialogClosed('编辑弹窗关闭');
   await waitFor(async () => {
     const row = (await listLinks(uiCollection.id)).find((l) => l.id === firstLink.id);
-    return row && row.login_status === 'expired' && row.category === 'ai' && row.name === 'Admin Portal 2';
+    return row && row.login_status === 'expired' && row.name === 'Admin Portal 2';
   }, 7000, 150, '编辑落库');
-  const editedCell = await evJson(`(() => ({ name: document.querySelector('[data-cell="${firstLink.id}-name"]')?.innerText.trim(), category: document.querySelector('[data-cell="${firstLink.id}-category"]')?.innerText.trim(), status: document.querySelector('[data-cell="${firstLink.id}-login_status"] [data-status-badge]')?.getAttribute('data-status-badge') }))()`);
-  assert('T-11', '编辑弹窗：标题下展示编号、无编号输入框、无原生 select；状态为自定义 Radix 下拉（明暗令牌可读）并保存', (
-    editDialogInfo.desc.startsWith('WL-0001') && !editDialogInfo.labels.includes('编号') && editDialogInfo.nativeSelects === 0 &&
-    editDialogInfo.statusTrigger && editDialogInfo.categoryTrigger && editDialogInfo.codeInputPresent === false &&
+  const editedCell = await evJson(`(() => ({ name: document.querySelector('[data-cell="${firstLink.id}-name"]')?.innerText.trim(), categoryCell: !!document.querySelector('[data-cell="${firstLink.id}-category"]'), status: document.querySelector('[data-cell="${firstLink.id}-login_status"] [data-status-badge]')?.getAttribute('data-status-badge') }))()`);
+  assert('T-11', '编辑弹窗 880px：字段与列顺序对齐（登录状态/名称/网站链接/账号/密码），无编号/分类/标签；状态用自定义 Radix 下拉并保存', (
+    !editDialogInfo.desc.includes('WL-') && editDialogInfo.codeVisible === false &&
+    JSON.stringify(editDialogInfo.fields) === JSON.stringify(['login_status', 'name', 'url', 'username', 'password']) &&
+    JSON.stringify(editDialogInfo.labels) === JSON.stringify(['登录状态', '名称', '网站链接', '账号', '密码']) &&
+    Math.abs(editDialogInfo.width - 880) <= 1 && editDialogInfo.nativeSelects === 0 &&
+    editDialogInfo.statusTrigger && editDialogInfo.categoryTrigger === false && editDialogInfo.hasTagInput === false &&
     selectOpenInfo.options.length === 3 && selectOpenInfo.bg === selectOpenInfo.surface && selectOpenInfo.text === selectOpenInfo.textColor &&
     statusTriggerText.includes('登录态失效') &&
-    editedCell.name === 'Admin Portal 2' && editedCell.category === 'AI 平台' && editedCell.status === 'expired'
+    editedCell.name === 'Admin Portal 2' && editedCell.categoryCell === false && editedCell.status === 'expired'
   ), { editDialogInfo, selectOpenInfo, statusTriggerText, editedCell });
 
   /* ---------------------------------------------------------------- 第二行 / 拖拽排序 / 建议标签 / 删除 */
@@ -1024,9 +1030,9 @@ try {
   secondLink = rows2.find((l) => l.name === 'Docs Site');
   const patchSecond = await api(`/website-links/${secondLink.id}`, {
     method: 'PATCH',
-    body: { url: 'docs.example.com', category: 'learning', tags: ['docs', 'work'], login_status: 'not_logged_in' },
+    body: { url: 'docs.example.com', login_status: 'not_logged_in' },
   });
-  await reloadAndWait(`!!document.querySelector('[data-cell="${secondLink.id}-tags"]')`);
+  await reloadAndWait(`!!document.querySelector('[data-cell="${secondLink.id}-name"]')`);
   const orderBeforeDrag = await evJson(`[...document.querySelectorAll('[data-website-link-row]')].map((r) => Number(r.getAttribute('data-website-link-row')))`);
   const dragRow = await dragWithSelector(`[data-website-link-row="${secondLink.id}"] [data-drag-handle]`, `[data-website-link-row="${firstLink.id}"]`, 8);
   await waitFor(async () => {
@@ -1040,19 +1046,27 @@ try {
     dragRow.ok && orderAfterDrag[0] === 'WL-0002:1' && orderAfterDrag[1] === 'WL-0001:2'
   ), { secondEditor: secondEditor.label, orderBeforeDrag, orderAfterDrag, dragRow });
 
-  // 编辑弹窗标签建议（来自其他行）
-  await click(`[data-more-actions="${secondLink.id}"]`);
-  await waitFor(() => ev(`!!document.querySelector('[data-link-action="edit"]')`), 4000, 100, '更多菜单 3');
-  await click('[data-link-action="edit"]');
-  await waitFor(() => ev(`!!document.querySelector('[data-website-edit-dialog]')`), 5000, 100, '编辑弹窗 2');
-  await sleep(300);
-  const suggestion = await evJson(`[...document.querySelectorAll('[data-website-edit-dialog] [data-tag-suggestion]')].map((b) => b.getAttribute('data-tag-suggestion'))`);
-  await click('[data-website-edit-dialog] [data-tag-suggestion="admin"]');
-  await sleep(250);
-  await click('[data-website-edit-dialog] button[type="submit"]');
-  await waitFor(() => ev(`!document.querySelector('[data-website-edit-dialog]')`), 5000, 120, '编辑弹窗 2 关闭');
-  await waitFor(async () => (await listLinks(uiCollection.id)).find((l) => l.id === secondLink.id)?.tags.includes('admin'), 6000, 150, '建议标签添加落库');
-  assert('T-13', '编辑弹窗标签建议来自集合内其他行，点击即加入并保存', suggestion.includes('saas') && suggestion.includes('admin'), { suggestion });
+  // 多行数据下的卡片单行与无横向滚动条复核
+  const cardsAfter = await evJson(`(() => {
+    const header = document.querySelector('[data-website-table-header]');
+    const root = header.parentElement;
+    const main = document.querySelector('[data-app-main]');
+    const rows = [...document.querySelectorAll('[data-website-link-row]')];
+    const link = document.querySelector('[data-link-url="${secondLink.id}"]');
+    return {
+      count: rows.length,
+      maxRowHeight: Math.max(...rows.map((r) => Math.round(r.getBoundingClientRect().height))),
+      overflowX: getComputedStyle(root).overflowX,
+      rootScroll: root.scrollWidth, rootClient: root.clientWidth,
+      mainScroll: main.scrollWidth, mainClient: main.clientWidth,
+      secondUrlSingle: link ? link.getBoundingClientRect().height <= 22 && getComputedStyle(link).whiteSpace === 'nowrap' : false,
+    };
+  })()`);
+  assert('T-13', '多行数据下所有卡片仍单行显示（行高 ≤ 56）、链接单行且无横向滚动条', (
+    cardsAfter.count === 2 && cardsAfter.maxRowHeight <= 56 && cardsAfter.secondUrlSingle &&
+    cardsAfter.overflowX !== 'auto' && cardsAfter.overflowX !== 'scroll' &&
+    cardsAfter.rootScroll <= cardsAfter.rootClient + 1 && cardsAfter.mainScroll <= cardsAfter.mainClient + 1
+  ), cardsAfter);
 
   // 删除链接（取消 / 确认）
   await click(`[data-more-actions="${secondLink.id}"]`);
@@ -1075,7 +1089,7 @@ try {
   await waitFor(() => ev(`!document.querySelector('[data-website-link-row="${secondLink.id}"]')`), 6000, 150, '行删除');
   const afterLinkDelete = await listLinks(uiCollection.id);
   assert('T-14', '删除链接：居中确认弹窗显示名称/编号；取消保留；确认后行移除、接口删除、集合计数同步', (
-    centeredOk(deleteRect) && deleteText.includes('Docs Site') && deleteText.includes('WL-0002') &&
+    centeredOk(deleteRect) && deleteText.includes('Docs Site') && !deleteText.includes('WL-') &&
     keptCount === 2 && afterLinkDelete.length === 1 && afterLinkDelete[0].id === firstLink.id
   ), { deleteRect, keptCount, afterLinkDelete: afterLinkDelete.map((l) => l.code) });
 
@@ -1126,30 +1140,37 @@ try {
   await ev(`localStorage.setItem('vantage-language', 'zh')`);
   await reloadAndWait(`!!document.querySelector('[data-website-link-row]')`);
 
-  /* ================================================================ P 提示词编号只读 + 自定义状态下拉 */
-  await navigate(`/projects/${PROJECT_ID}`, `!!document.querySelector('[data-cell$="-code"]')`);
+/* ================================================================ P 提示词表格：不显示编号 + 编辑弹窗字段对齐 */
+  await navigate(`/projects/${PROJECT_ID}`, `!!document.querySelector('[data-cell$="-module"]')`);
   await sleep(300);
-  const pCodeCell = await locate('[data-cell$="-code"]');
-  await mouseDblClick(pCodeCell.x, pCodeCell.y);
-  await sleep(450);
-  const pCodeDialogOpen = await evJson(`!!document.querySelector('[data-slot="dialog-content"][data-cell-editor]')`);
-  const pCodeReadonly = await evJson(`(() => { const el = document.querySelector('[data-cell$="-code"]'); return { readonly: el?.getAttribute('data-cell-readonly'), role: el?.getAttribute('role'), tabindex: el?.getAttribute('tabindex') }; })()`);
-  assert('P-02', '提示词表格编号列只读：双击不打开编辑弹窗、无按钮语义/无 tabindex', (
-    !pCodeDialogOpen && pCodeReadonly.readonly === 'true' && !pCodeReadonly.role && !pCodeReadonly.tabindex
-  ), { pCodeDialogOpen, pCodeReadonly });
+  const pHeader = await evJson(`(() => ({ labels: [...document.querySelectorAll('[data-prompt-table-header] > div')].map((d) => d.textContent.trim()), codeCells: document.querySelectorAll('[data-cell$="-code"]').length }))()`);
+  assert('P-02', '提示词表格不显示编号列/编号单元格；表头为 #/状态/模块/提示词内容/提炼总结/使用工具/使用模型/操作', (
+    pHeader.codeCells === 0 && JSON.stringify(pHeader.labels) === JSON.stringify(['#', '状态', '模块', '提示词内容', '提炼总结', '使用工具', '使用模型', '操作'])
+  ), pHeader);
 
-  // 打开第一行「更多 → 编辑」
+  const promptBefore = (await api(`/projects/${PROJECT_ID}/prompts`)).body[0];
   await evJson(`(() => { const row = document.querySelector('[data-prompt-row]'); const btn = [...row.querySelectorAll('button')].find((b) => b.textContent.includes('更多')); btn.click(); return true; })()`);
   await sleep(250);
-  await click('button[role="menuitem"]', { text: '编辑' });
-  await waitFor(() => ev(`!!document.querySelector('[data-prompt-status-select]')`), 6000, 120, '编辑提示词弹窗');
+  const pMenu = await evJson(`[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((b) => ({ text: b.textContent.trim(), action: b.getAttribute('data-prompt-action') }))`);
+  await click('[data-prompt-action="detail"]');
+  await waitFor(() => ev(`!!document.querySelector('[role="dialog"][aria-label="提示词详情"]')`), 4000, 100, '提示词详情弹窗');
+  await sleep(300);
+  const pDetailText = await evJson(`document.querySelector('[role="dialog"][aria-label="提示词详情"]')?.innerText || ''`);
+  await click('[role="dialog"][aria-label="提示词详情"] button[aria-label="关闭"]');
+  await sleep(250);
+  await evJson(`(() => { const row = document.querySelector('[data-prompt-row]'); const btn = [...row.querySelectorAll('button')].find((b) => b.textContent.includes('更多')); btn.click(); return true; })()`);
+  await sleep(250);
+  await click('[data-prompt-action="edit"]');
+  await waitFor(() => ev(`!!document.querySelector('[data-prompt-edit-dialog]')`), 6000, 120, '编辑提示词弹窗');
   await sleep(400);
   const pEditInfo = await evJson(`(() => {
-    const dlg = document.querySelector('[data-slot="dialog-content"]');
+    const dlg = document.querySelector('[data-prompt-edit-dialog]');
     const desc = dlg?.querySelector('[data-slot="dialog-description"]')?.textContent?.trim() || '';
+    const fields = dlg ? [...dlg.querySelectorAll('[data-prompt-field]')].map((el) => el.getAttribute('data-prompt-field')) : [];
     const labels = dlg ? [...dlg.querySelectorAll('label > span:first-child')].map((s) => s.textContent.trim()) : [];
     const codeInputs = dlg ? [...dlg.querySelectorAll('input')].filter((i) => /^PM-\d{4}$/.test(i.value)).length : -1;
-    return { desc, labels, codeInputs, nativeSelects: dlg ? [...dlg.querySelectorAll('select')].filter((s) => !s.hasAttribute('aria-hidden')).length : -1, trigger: !!dlg?.querySelector('[data-prompt-status-select]') };
+    const r = dlg?.getBoundingClientRect();
+    return { desc, fields, labels, codeInputs, width: r ? Math.round(r.width * 10) / 10 : 0, nativeSelects: dlg ? [...dlg.querySelectorAll('select')].filter((s) => !s.hasAttribute('aria-hidden')).length : -1, trigger: !!dlg?.querySelector('[data-prompt-status-select]') };
   })()`);
   await click('[data-prompt-status-select]');
   await waitFor(() => ev(`!!document.querySelector('[data-slot="select-content"]')`), 4000, 100, '提示词状态下拉展开');
@@ -1184,21 +1205,24 @@ try {
   await ev(`document.documentElement.classList.remove('dark')`);
   await pressKey('Escape');
   await sleep(400);
-  assert('P-03', '提示词编辑弹窗：无编号输入框（编号在标题下）、状态用自定义 Radix Select（非原生 select），明暗令牌一致', (
-    pEditInfo.desc.includes('PM-') && pEditInfo.codeInputs === 0 && !pEditInfo.labels.includes('编号') &&
-    pEditInfo.nativeSelects === 0 && pEditInfo.trigger === true &&
+  const promptAfterEditClose = (await api(`/projects/${PROJECT_ID}/prompts`)).body.find((p) => p.id === promptBefore.id);
+  assert('P-03', '提示词编辑弹窗 880px：字段顺序与列对齐（状态/模块/内容/总结/工具/模型），不显示编号，状态用 Radix Select，明暗令牌一致', (
+    pEditInfo.desc === '保存后立即生效，表格中的单元格会同步更新。' && pEditInfo.codeInputs === 0 &&
+    !pEditInfo.labels.includes('编号') && pEditInfo.nativeSelects === 0 && pEditInfo.trigger === true &&
+    JSON.stringify(pEditInfo.fields) === JSON.stringify(['status', 'module', 'content', 'refined_summary', 'tool', 'model']) &&
+    Math.abs(pEditInfo.width - 880) <= 1 && !pDetailText.includes('PM-') &&
+    JSON.stringify(pMenu.map((i) => i.action)) === JSON.stringify(['detail', 'edit', 'delete']) &&
     pSelectInfo.options.length === 6 && pSelectInfo.bg === pSelectInfo.surface && pSelectInfo.text === pSelectInfo.textColor &&
     pTriggerText.includes('暂停') &&
     pDarkSelect.dark && pDarkSelect.bg === pDarkSelect.surface && pDarkSelect.text === pDarkSelect.textColor && !pDarkSelect.bgIsWhite
-  ), { pEditInfo, pSelectInfo, pTriggerText, pDarkSelect });
-  // 确认未误保存：取消/未提交不应改库（Esc 关闭未保存）
-  const promptAfterEditClose = (await api(`/projects/${PROJECT_ID}/prompts`)).body.find((p) => p.code === pEditInfo.desc.split(' ')[0]);
-  assert('P-04', '提示词编辑弹窗 Esc 关闭不落库（状态下拉切换未提交不改变原状态）', promptAfterEditClose && promptAfterEditClose.status !== 'paused', { status: promptAfterEditClose?.status });
+  ), { pHeader, pMenu, pEditInfo, pSelectInfo, pTriggerText, pDarkSelect });
+  assert('P-04', '提示词编辑弹窗 Esc 关闭不落库（状态下拉切换未提交不改变原状态）', promptAfterEditClose && promptAfterEditClose.status === promptBefore.status && promptAfterEditClose.status !== 'paused', { before: promptBefore.status, after: promptAfterEditClose?.status });
 
   /* ================================================================ X 导入导出 */
   const snapshot = (await api('/export')).body;
   const snapshotOk = Array.isArray(snapshot.website_groups) && Array.isArray(snapshot.website_collections) && Array.isArray(snapshot.website_links) &&
-    snapshot.website_links.some((l) => l.code === 'WL-0001' && /^wlnk_[0-9a-f]{24}$/.test(l.did));
+    snapshot.website_links.some((l) => l.code === 'WL-0001' && /^wlnk_[0-9a-f]{24}$/.test(l.did)) &&
+    snapshot.website_links.every((l) => !Object.prototype.hasOwnProperty.call(l, 'category') && !Object.prototype.hasOwnProperty.call(l, 'tags'));
   assert('X-01', '整库导出包含网站链接三表，保留 did / 业务编号 / 字段', snapshotOk, {
     groups: snapshot.website_groups?.length,
     collections: snapshot.website_collections?.length,
@@ -1238,11 +1262,12 @@ try {
   // 再导入完整快照恢复，验证数据一致
   const restore = await api('/import', { method: 'POST', body: snapshot });
   const restoredLinks = await listLinks(uiCollection.id);
-  assert('X-04', '重新导入完整快照：集合与链接完整恢复（编号 / 标签 / 账号字段一致）', (
+  assert('X-04', '重新导入完整快照：集合与链接完整恢复（编号 / 名称 / 状态 / 账号密码一致），且不含已移除的分类/标签键', (
     restore.status === 200 && restoredLinks.length === 1 && restoredLinks[0].code === 'WL-0001' &&
     restoredLinks[0].name === 'Admin Portal 2' && restoredLinks[0].login_status === 'expired' &&
-    JSON.stringify(restoredLinks[0].tags) === JSON.stringify(['work', 'saas', 'admin'])
-  ), { restored: restoredLinks.map((l) => ({ code: l.code, name: l.name, status: l.login_status, tags: l.tags })) });
+    restoredLinks[0].username === null && restoredLinks[0].password === null &&
+    !Object.prototype.hasOwnProperty.call(restoredLinks[0], 'category') && !Object.prototype.hasOwnProperty.call(restoredLinks[0], 'tags')
+  ), { restored: restoredLinks.map((l) => ({ code: l.code, name: l.name, status: l.login_status, keys: Object.keys(l) })) });
 
   /* ================================================================ 运行期错误 */
   const errs = await evJson(`window.__errs || []`);

@@ -17,9 +17,10 @@ import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /**
- * 整条记录的编辑表单（菜单里的「编辑」入口）。单元格双击是另一条更快的路径。
+ * 整条记录的编辑表单（更多 → 编辑入口）。单元格双击是另一条更快的路径。
  *
- * 编号由系统生成且只读：标题下方说明里已展示，表单中不再提供编号输入框；
+ * 字段顺序与表格列一致：状态 / 模块 → 提示词内容 / 提炼总结 → 使用工具 / 使用模型；
+ * 编号不出现在界面中（数据层保留只读编号）；弹窗宽度与单元格编辑弹窗一致（880px）。
  * 状态下拉使用 Radix Select（统一表面 / 边框 / 阴影令牌），明暗主题都清晰可读，不用原生 `<select>`。
  */
 export function PromptEditDialog({
@@ -78,12 +79,13 @@ export function PromptEditDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="max-h-[92vh] w-[min(920px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none"
+        data-prompt-edit-dialog=""
+        className="max-h-[92vh] w-[min(880px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none"
       >
         <DialogHeader>
           <DialogTitle className="text-[16px]">{tr('编辑提示词')}</DialogTitle>
           <DialogDescription className="text-[12.5px] text-ink-3">
-            {prompt ? `${prompt.code} · ${tr('保存后立即生效，表格中的单元格会同步更新。')}` : ''}
+            {tr('保存后立即生效，表格中的单元格会同步更新。')}
           </DialogDescription>
         </DialogHeader>
 
@@ -151,57 +153,8 @@ function PromptForm({
         onSubmit(collect());
       }}
     >
-      <label className="block">
-        <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('模块')}</span>
-        <Input
-          value={moduleName}
-          maxLength={40}
-          onChange={(event) => setModuleName(event.target.value)}
-          placeholder={tr('例如：需求澄清 / 代码评审')}
-          className="h-9 text-[13px]"
-        />
-      </label>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div>
-          <div className="mb-1.5 text-[12px] font-medium text-ink-2">{tr('提示词内容')}</div>
-          <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-line bg-surface-2" />}>
-            <RichTextEditor
-              ref={contentRef}
-              promptId={prompt.id}
-              projectId={prompt.project_id}
-              initialHtml={toEditorHtml(content)}
-              placeholder={tr('粘贴完整提示词，支持加粗、列表、代码')}
-              minHeight={260}
-              onChange={setContent}
-              onBusyChange={trackBusy}
-              onSubmit={() => onSubmit(collect())}
-            />
-          </Suspense>
-        </div>
-
-        <div>
-          <div className="mb-1.5 text-[12px] font-medium text-ink-2">
-            {tr('提炼总结')}<span className="font-normal text-ink-3">{tr('（通用版，可单独复制）')}</span>
-          </div>
-          <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-line bg-surface-2" />}>
-            <RichTextEditor
-              ref={refinedRef}
-              promptId={prompt.id}
-              projectId={prompt.project_id}
-              initialHtml={toEditorHtml(refined)}
-              placeholder={tr('去掉具体项目信息，留下可复用的结构与约束')}
-              minHeight={260}
-              onChange={setRefined}
-              onBusyChange={trackBusy}
-              onSubmit={() => onSubmit(collect())}
-            />
-          </Suspense>
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="block">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="block" data-prompt-field="status">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('状态')}</span>
           <Select value={status} onValueChange={(value) => setStatus(normalizePromptStatus(value))}>
             <SelectTrigger
@@ -229,21 +182,70 @@ function PromptForm({
             </SelectContent>
           </Select>
         </div>
-        <label className="block">
+        <label className="block" data-prompt-field="module">
+          <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('模块')}</span>
+          <Input
+            value={moduleName}
+            maxLength={40}
+            onChange={(event) => setModuleName(event.target.value)}
+            placeholder={tr('例如：需求澄清 / 代码评审')}
+            className="h-9 text-[13px]"
+          />
+        </label>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div data-prompt-field="content">
+          <div className="mb-1.5 text-[12px] font-medium text-ink-2">{tr('提示词内容')}</div>
+          <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-line bg-surface-2" />}>
+            <RichTextEditor
+              ref={contentRef}
+              promptId={prompt.id}
+              projectId={prompt.project_id}
+              initialHtml={toEditorHtml(content)}
+              placeholder={tr('粘贴完整提示词，支持加粗、列表、代码')}
+              minHeight={260}
+              onChange={setContent}
+              onBusyChange={trackBusy}
+              onSubmit={() => onSubmit(collect())}
+            />
+          </Suspense>
+        </div>
+
+        <div data-prompt-field="refined_summary">
+          <div className="mb-1.5 text-[12px] font-medium text-ink-2">
+            {tr('提炼总结')}<span className="font-normal text-ink-3">{tr('（通用版，可单独复制）')}</span>
+          </div>
+          <Suspense fallback={<div className="h-[320px] animate-pulse rounded-md border border-line bg-surface-2" />}>
+            <RichTextEditor
+              ref={refinedRef}
+              promptId={prompt.id}
+              projectId={prompt.project_id}
+              initialHtml={toEditorHtml(refined)}
+              placeholder={tr('去掉具体项目信息，留下可复用的结构与约束')}
+              minHeight={260}
+              onChange={setRefined}
+              onBusyChange={trackBusy}
+              onSubmit={() => onSubmit(collect())}
+            />
+          </Suspense>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block" data-prompt-field="tool">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('使用工具')}</span>
           <Input
             value={tool}
             onChange={(event) => setTool(event.target.value)}
-            placeholder={tr('如 Codex')}
             className="h-9 text-[13px]"
           />
         </label>
-        <label className="block">
+        <label className="block" data-prompt-field="model">
           <span className="mb-1.5 block text-[12px] font-medium text-ink-2">{tr('使用模型')}</span>
           <Input
             value={model}
             onChange={(event) => setModel(event.target.value)}
-            placeholder={tr('如 GPT-6 Astra')}
             className="h-9 text-[13px]"
           />
         </label>

@@ -9,6 +9,7 @@ import './index.css'
 import '@/components/settings/prefs'
 // Side-effect import: applies persisted language before first paint (default zh-CN).
 import '@/lib/i18n'
+import { installDialogOrigin } from '@/lib/dialogOrigin'
 import App from './App.tsx'
 import { ThemeProvider } from './hooks/useTheme'
 import { AuthProvider } from '@/cloud/auth'
@@ -28,6 +29,9 @@ window.addEventListener('vite:preloadError', (event) => {
   sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
   window.location.reload();
 });
+
+// 弹窗弹出原点：全局只监听一次，所有弹窗动效共用
+installDialogOrigin()
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary scope="The app">
