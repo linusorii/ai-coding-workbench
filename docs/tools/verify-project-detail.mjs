@@ -496,10 +496,11 @@ try {
       mainClientWidth: main.clientWidth,
     };
   })()`);
-  assert('T8.1', '列表去掉编号列后共 8 列、顺序正确、表头与数据行对齐、状态列宽 88px', (
+  assert('T8.1', '列表去掉编号列后共 8 列、顺序正确、表头与数据行对齐、状态列宽 88px、操作列 45px（原 136px 的三分之一）', (
     JSON.stringify(columns.labels) === JSON.stringify(expectedLabels) &&
-    aligned && Math.abs(columns.header[1].width - 88) <= 1 && tableScroll.noCodeCell === true
-  ), { labels: columns.labels, header: columns.header, noCodeCell: tableScroll.noCodeCell });
+    aligned && Math.abs(columns.header[1].width - 88) <= 1 &&
+    Math.abs(columns.header[7].width - 45) <= 1 && tableScroll.noCodeCell === true
+  ), { labels: columns.labels, header: columns.header, noCodeCell: tableScroll.noCodeCell, actionWidth: columns.header[7].width });
   assert('T4.3', '模块列宽 150px（原 224px 减少约三分之一）', Math.abs(columns.header[2].width - 150) <= 1, { moduleWidth: columns.header[2].width });
   assert('T5.1', '提炼总结列约为改前 1/3，提示词内容列为最宽列且 ≥ 3.8 倍提炼总结', (
     refinedRatio >= 0.28 && refinedRatio <= 0.38 && contentWidth >= refinedWidth * 3.8 &&
@@ -703,10 +704,15 @@ try {
   const morePos = await evJson(`(() => {
     const cell = document.querySelector('[data-cell="${newId}-content"]');
     const row = cell.closest('.grid');
-    const btn = [...row.querySelectorAll('button')].find((b) => (b.textContent || '').includes('更多'));
+    const btn = row.querySelector('[data-prompt-more]');
     if (!btn) return null;
     const r = btn.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    return {
+      x: r.left + r.width / 2, y: r.top + r.height / 2,
+      label: btn.getAttribute('aria-label') || '', text: (btn.textContent || '').trim(),
+      hasSvg: !!btn.querySelector('svg'), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10,
+      standaloneTextButtons: [...row.querySelectorAll('button')].map((b) => (b.textContent || '').trim()).filter((t) => t === '详情'),
+    };
   })()`);
   await mouseClick(morePos.x, morePos.y);
   await sleep(220);
@@ -754,17 +760,19 @@ try {
   await sleep(150);
   await pressKey('Escape');
   await sleep(350);
-  assert('T8.9', '详情移入「更多」菜单且位于编辑上方；详情/编辑弹窗均不显示编号；编辑弹窗字段顺序与表格列对齐（880px）、工具/模型无默认提示', (
+  assert('T8.9', '操作列为三点图标「更多操作」下拉菜单（与网站链接一致），菜单项 详情/编辑/删除 且详情在编辑上方；详情/编辑弹窗均不显示编号；编辑弹窗字段顺序与表格列对齐（880px）、工具/模型无默认提示', (
     JSON.stringify(promptMenuItems.map((i) => i.action)) === JSON.stringify(['detail', 'edit', 'delete']) &&
     promptMenuItems[0].text.includes('详情') && promptMenuItems[1].text.includes('编辑') &&
     standaloneDetail === false && detailHasStatus && detailHasCode === false &&
+    morePos && morePos.label === '更多操作' && morePos.text === '' && morePos.hasSvg === true &&
+    morePos.standaloneTextButtons.length === 0 && Math.abs(morePos.width - 28) <= 1 &&
     editInfo?.desc === '保存后立即生效，表格中的单元格会同步更新。' && editInfo.codeInputs === 0 &&
     !editInfo.labels.includes('编号') && editInfo.nativeSelects === 0 && editInfo.trigger &&
     editInfo.triggerText === '已完成' && editOptions.length === 6 &&
     editOptions.some((o) => o.value === 'done' && o.text === '已完成') &&
     JSON.stringify(editInfo.fields) === JSON.stringify(['status', 'module', 'content', 'refined_summary', 'tool', 'model']) &&
     Math.abs(editInfo.width - 880) <= 1 && editInfo.toolPlaceholder === null && editInfo.modelPlaceholder === null
-  ), { promptMenuItems, standaloneDetail, detailHasStatus, detailHasCode, editInfo, editOptions });
+  ), { morePos, promptMenuItems, standaloneDetail, detailHasStatus, detailHasCode, editInfo, editOptions });
 
   /* ---------------------------------------------------------- T3.3 列表底部新增 */
   const beforeIds3 = new Set((await listPrompts()).map((p) => p.id));

@@ -554,6 +554,42 @@ try {
   ), { restartState, posts: restartPosts.length, dashboardWithCookie: restartDash.length, status: restartLinkStatus });
   await closeBrowser();
 
+  /* E-10 点击列表中的网站链接：与「打开网站 → 直接打开」相同的内嵌全屏逻辑 + 顶栏高度 / 竖分割线 */
+  await clickSelector(`[data-link-url="${linkLogin.id}"]`, { sleepMs: 220 });
+  await waitFor(() => evIn(cdp, `!!document.querySelector('[data-website-browser]')`), 6000, 120, '点击网站链接打开全屏内嵌浏览');
+  const clickLinkState = await waitBrowserStatus(['ready', 'logged-in', 'login-required', 'autologin-failed', 'error'], 15000, '点击链接打开状态');
+  const linkModalInfo = await evJsonIn(cdp, `(() => {
+    const modal = document.querySelector('[data-website-browser]');
+    const rect = modal.getBoundingClientRect();
+    const header = modal.querySelector('header');
+    const hr = header.getBoundingClientRect();
+    const topbar = document.querySelector('[data-app-topbar]');
+    const closeBtn = header.querySelector('[data-browser-action="close"]');
+    const divider = header.querySelector('[data-browser-caption-divider]');
+    const closeIcon = closeBtn?.querySelector('svg');
+    const dr = divider?.getBoundingClientRect();
+    const ds = divider ? getComputedStyle(divider) : null;
+    return {
+      fullscreen: Math.round(rect.width) === innerWidth && Math.round(rect.height) === innerHeight && rect.left === 0 && rect.top === 0,
+      editorOpen: !!document.querySelector('[data-website-cell-editor]'),
+      headerHeight: Math.round(hr.height),
+      topbarHeight: topbar ? Math.round(topbar.getBoundingClientRect().height) : null,
+      divider: divider ? { height: Math.round(dr.height * 10) / 10, width: Math.round(dr.width * 10) / 10, left: dr.left, right: dr.right, bg: ds.backgroundColor } : null,
+      closeIcon: closeIcon ? { height: Math.round(closeIcon.getBoundingClientRect().height), right: Math.round(closeBtn.getBoundingClientRect().right * 10) / 10 } : null,
+      headerPaddingRight: getComputedStyle(header).paddingRight,
+      headerPadLeft: getComputedStyle(header).paddingLeft,
+    };
+  })()`);
+  assert('E-10', '点击列表中的网站链接：按「打开网站 → 直接打开」同一内嵌逻辑打开全屏弹窗（不打开编辑弹窗）；顶栏高度与系统页面顶栏一致（64px），右上三个按钮右侧有与图标等高（16px）的浅色竖分割线', (
+    clickLinkState && linkModalInfo.fullscreen && linkModalInfo.editorOpen === false &&
+    linkModalInfo.headerHeight === 64 && linkModalInfo.topbarHeight === 64 &&
+    linkModalInfo.divider && linkModalInfo.divider.height === 16 && linkModalInfo.divider.width === 1 &&
+    linkModalInfo.closeIcon && linkModalInfo.divider.height === linkModalInfo.closeIcon.height &&
+    linkModalInfo.divider.left >= linkModalInfo.closeIcon.right &&
+    linkModalInfo.headerPaddingRight === '138px'
+  ), { clickLinkState, ...linkModalInfo });
+  await closeBrowser();
+
   /* 运行期错误 */
   const errs = await evJsonIn(cdp, `window.__errs || []`);
   results.runtimeErrors = errs;

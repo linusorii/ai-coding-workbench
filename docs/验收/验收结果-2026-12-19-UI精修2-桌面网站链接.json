@@ -1,0 +1,187 @@
+{
+  "startedAt": "2026-12-19T07:49:46.121Z",
+  "environment": {
+    "debugPort": 9391,
+    "sitePort": 42895,
+    "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-website-MnUI0P\\home"
+  },
+  "assertions": [
+    {
+      "id": "E-01",
+      "name": "桌面端「打开网站」菜单两项均可用；点击直接打开出现全屏内嵌浏览弹窗且无 iframe",
+      "pass": true,
+      "detail": {
+        "desktopMenu": {
+          "items": [
+            "直接打开",
+            "在默认浏览器中打开"
+          ],
+          "directDisabled": false,
+          "directText": "直接打开",
+          "externalText": "在默认浏览器中打开",
+          "bridge": "function"
+        },
+        "modalInfo": {
+          "fullscreen": true,
+          "hasIframe": 0,
+          "viewport": {
+            "x": 0,
+            "y": 64,
+            "width": 1320,
+            "height": 778
+          }
+        }
+      }
+    },
+    {
+      "id": "E-02",
+      "name": "同源登录页自动填写并提交：POST /login 携带账号密码，跳转 /dashboard 带会话 Cookie，状态「已自动登录」",
+      "pass": true,
+      "detail": {
+        "finalLoginState": "logged-in",
+        "observedStates": [
+          "opening",
+          "loading",
+          "logging-in",
+          "loading",
+          "logged-in"
+        ],
+        "loginPosts": 1,
+        "dashboardHits": 1,
+        "statusText": "已自动登录"
+      }
+    },
+    {
+      "id": "E-03",
+      "name": "原生视图与占位区域对齐：guest 视口宽高 = 弹窗视口，页面显示 Welcome，UA 去 Electron 标识",
+      "pass": true,
+      "detail": {
+        "guest": {
+          "width": 1320,
+          "height": 778,
+          "screenX": 613,
+          "href": "http://127.0.0.1:42895/dashboard",
+          "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.159 Safari/537.36"
+        },
+        "viewport": {
+          "x": 0,
+          "y": 64,
+          "width": 1320,
+          "height": 778
+        },
+        "mainPos": {
+          "screenX": 613,
+          "screenY": 275
+        }
+      }
+    },
+    {
+      "id": "E-04",
+      "name": "主页面不泄露密码；自动登录成功回写登录状态为「登录态正常」",
+      "pass": true,
+      "detail": {
+        "passwordLeaked": false,
+        "loginStatus": "active"
+      }
+    },
+    {
+      "id": "E-05",
+      "name": "关闭弹窗后重开：直接以持久化 Cookie 进入已登录页面，无任何登录 POST；登录状态保持正常",
+      "pass": true,
+      "detail": {
+        "rowsAfterClose": {
+          "modal": false,
+          "statusBadge": "active"
+        },
+        "reopenState": "ready",
+        "posts": 0,
+        "dashboardWithCookie": 1
+      }
+    },
+    {
+      "id": "E-06",
+      "name": "在默认浏览器中打开：dry-run 仅校验并返回 URL；UI 点击菜单项后无异常",
+      "pass": true,
+      "detail": {
+        "dryRun": {
+          "opened": true,
+          "dryRun": true,
+          "url": "https://example.com/"
+        },
+        "menuAfterExternal": false
+      }
+    },
+    {
+      "id": "E-07",
+      "name": "跨源跳转的登录页不注入凭据（无 POST）；原登录态正常自动回写为登录态失效",
+      "pass": true,
+      "detail": {
+        "crossState": "login-required",
+        "crossGets": 1,
+        "crossPosts": 0,
+        "crossStatus": "expired"
+      }
+    },
+    {
+      "id": "E-08",
+      "name": "重启桌面客户端后首次打开仍为已登录（持久化分区 Cookie 生效，无登录 POST）",
+      "pass": true,
+      "detail": {
+        "restartState": "ready",
+        "posts": 0,
+        "dashboardWithCookie": 1,
+        "status": "active"
+      }
+    },
+    {
+      "id": "E-10",
+      "name": "点击列表中的网站链接：按「打开网站 → 直接打开」同一内嵌逻辑打开全屏弹窗（不打开编辑弹窗）；顶栏高度与系统页面顶栏一致（64px），右上三个按钮右侧有与图标等高（16px）的浅色竖分割线",
+      "pass": true,
+      "detail": {
+        "clickLinkState": "ready",
+        "fullscreen": true,
+        "editorOpen": false,
+        "headerHeight": 64,
+        "topbarHeight": 64,
+        "divider": {
+          "height": 16,
+          "width": 1,
+          "left": 1184.3333740234375,
+          "right": 1185.3333740234375,
+          "bg": "rgba(0, 0, 0, 0.086)"
+        },
+        "closeIcon": {
+          "height": 16,
+          "right": 1172.3
+        },
+        "headerPaddingRight": "138px",
+        "headerPadLeft": "24px"
+      }
+    },
+    {
+      "id": "E-09",
+      "name": "桌面端运行期控制台 0 错误、无未捕获异常",
+      "pass": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ],
+  "evidence": {
+    "accountTokenPresent": true,
+    "openExternalDryRun": {
+      "opened": true,
+      "dryRun": true,
+      "url": "https://example.com/"
+    }
+  },
+  "fatal": null,
+  "runtimeErrors": [],
+  "finishedAt": "2026-12-19T07:50:01.615Z",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": [],
+    "fatal": null
+  }
+}

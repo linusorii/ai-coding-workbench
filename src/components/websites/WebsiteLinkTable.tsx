@@ -40,7 +40,7 @@ import {
  *
  * 表头：`# | 登录状态 | 名称 | 网站链接 | 账号密码 | 操作`
  *  · 登录状态 / 名称 / 网站链接：双击或 Enter/F2 打开居中编辑弹窗，自动保存；
- *  · 网站链接：单行显示，悬停出现下划线，点击直接在默认浏览器打开；
+ *  · 网站链接：单行显示，悬停出现下划线，点击与操作列「打开网站 → 直接打开」同一逻辑（全屏内嵌浏览）；
  *  · 账号密码：双击打开独立的凭据管理弹窗（单元格永不显示明文密码）；
  *  · 操作：打开网站（直接打开 / 在默认浏览器中打开）+ 更多（详情 / 编辑 / 删除）；
  *  · 所有数据卡片内容单行显示；列宽全部可收缩（minmax(0, …)），不出现横向滚动条；
@@ -273,9 +273,9 @@ export function WebsiteLinkTable({
                           onClick={(event) => {
                             event.preventDefault();
                             event.stopPropagation();
-                            // 双击时第二次 click 不再重复打开外部浏览器
+                            // 双击时第二次 click 不再重复触发；与「打开网站 → 直接打开」共用内嵌浏览入口
                             if (event.detail > 1) return;
-                            onOpenExternal(link);
+                            onOpenEmbedded(link);
                           }}
                           onDoubleClick={(event) => event.stopPropagation()}
                           className="block truncate text-[12px] leading-5 text-ink-2 underline-offset-2 hover:text-ink-1 hover:underline"

@@ -844,18 +844,19 @@ try {
   await sleep(260);
   const hoverDecoration = await evJson(`getComputedStyle(document.querySelector('[data-link-url="${firstLink.id}"]')).textDecorationLine`);
   await mouseClick(linkRect.x, linkRect.y);
-  await sleep(300);
-  const linkOpen = await evJson(`({ opened: window.__linkOpened, editor: !!document.querySelector('[data-website-cell-editor]') })`);
+  await waitFor(() => ev(`(document.querySelector('[data-sonner-toaster]')?.innerText || '').includes('内嵌浏览需要桌面客户端')`), 4000, 100, '浏览器宿主点击链接提示需桌面客户端');
+  await sleep(200);
+  const linkOpen = await evJson(`({ opened: window.__linkOpened, editor: !!document.querySelector('[data-website-cell-editor]'), browser: !!document.querySelector('[data-website-browser]'), toast: document.querySelector('[data-sonner-toaster]')?.innerText || '' })`);
   assert('T-08', '网站链接：非法协议报错并阻止关闭；无协议自动补 https:// 并落库显示', (
     Math.abs(urlEditor.width - 880) <= 1 && urlErr === '请输入以 http:// 或 https:// 开头的有效网址' &&
     stillOpenAfterInvalid && urlCellText === 'https://example.com/'
   ), { urlEditor, urlErr, stillOpenAfterInvalid, urlCellText });
-  assert('T-08b', '网站链接列：地址单行显示、悬停出现下划线、点击直接在默认浏览器打开一次且不打开编辑弹窗', (
+  assert('T-08b', '网站链接列：地址单行显示、悬停出现下划线、点击与「打开网站 → 直接打开」同一内嵌全屏逻辑（浏览器宿主提示需桌面客户端，不打开外部浏览器、不打开编辑弹窗）', (
     linkStyle.text === 'https://example.com/' && linkStyle.whiteSpace === 'nowrap' && linkStyle.textOverflow === 'ellipsis' &&
     linkStyle.overflow === 'hidden' && linkStyle.singleLine === true && linkStyle.cursor === 'pointer' &&
     !linkStyle.decoration.includes('underline') && hoverDecoration.includes('underline') &&
-    linkOpen.opened.length === 1 && linkOpen.opened[0][0] === 'https://example.com/' &&
-    /noopener/.test(String(linkOpen.opened[0][2] || '')) && linkOpen.editor === false
+    linkOpen.opened.length === 0 && linkOpen.editor === false && linkOpen.browser === false &&
+    linkOpen.toast.includes('内嵌浏览需要桌面客户端')
   ), { linkStyle, hoverDecoration, linkOpen });
 
   // 账号密码管理
@@ -1149,8 +1150,9 @@ try {
   ), pHeader);
 
   const promptBefore = (await api(`/projects/${PROJECT_ID}/prompts`)).body[0];
-  await evJson(`(() => { const row = document.querySelector('[data-prompt-row]'); const btn = [...row.querySelectorAll('button')].find((b) => b.textContent.includes('更多')); btn.click(); return true; })()`);
-  await sleep(250);
+  await click('[data-prompt-row] [data-prompt-more]');
+  await waitFor(() => ev(`!!document.querySelector('[role="menu"]')`), 3000, 80, '提示词更多菜单展开');
+  await sleep(180);
   const pMenu = await evJson(`[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((b) => ({ text: b.textContent.trim(), action: b.getAttribute('data-prompt-action') }))`);
   await click('[data-prompt-action="detail"]');
   await waitFor(() => ev(`!!document.querySelector('[role="dialog"][aria-label="提示词详情"]')`), 4000, 100, '提示词详情弹窗');
@@ -1158,8 +1160,9 @@ try {
   const pDetailText = await evJson(`document.querySelector('[role="dialog"][aria-label="提示词详情"]')?.innerText || ''`);
   await click('[role="dialog"][aria-label="提示词详情"] button[aria-label="关闭"]');
   await sleep(250);
-  await evJson(`(() => { const row = document.querySelector('[data-prompt-row]'); const btn = [...row.querySelectorAll('button')].find((b) => b.textContent.includes('更多')); btn.click(); return true; })()`);
-  await sleep(250);
+  await click('[data-prompt-row] [data-prompt-more]');
+  await waitFor(() => ev(`!!document.querySelector('[role="menu"]')`), 3000, 80, '提示词更多菜单展开');
+  await sleep(180);
   await click('[data-prompt-action="edit"]');
   await waitFor(() => ev(`!!document.querySelector('[data-prompt-edit-dialog]')`), 6000, 120, '编辑提示词弹窗');
   await sleep(400);

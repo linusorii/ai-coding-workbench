@@ -168,12 +168,16 @@ export function WebsiteBrowserDialog({
 
   return createPortal(
     <div data-website-browser="" className="fixed inset-0 z-[100] flex flex-col bg-canvas">
-      {/* 顶栏铺满窗口顶部（覆盖原生窗口按钮所在区域）：Windows/Linux 右侧、macOS 左侧预留系统按钮宽度，
-          整条可拖动，按钮组 no-drag；左侧只留小号 Logo + 名称/状态，不显示网址。 */}
+      {/* 顶栏高度与系统页面顶栏一致（h-16 = 64px）；铺满窗口顶部并预留原生窗口按钮区域
+          （Windows/Linux 右 138px、macOS 左 72px），整条可拖动，按钮组 no-drag；左侧只留小号 Logo + 名称/状态，不显示网址。 */}
       <header
         className={cn(
-          'app-drag-region themed flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3',
-          desktop && (isMac ? 'pl-[72px]' : 'pr-[138px]'),
+          'app-drag-region themed flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface',
+          desktop
+            ? isMac
+              ? 'pl-[72px] pr-3 sm:pr-4 lg:pr-6'
+              : 'pl-3 pr-[138px] sm:pl-4 lg:pl-6'
+            : 'px-3 sm:px-4 lg:px-6',
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -235,6 +239,13 @@ export function WebsiteBrowserDialog({
             <X size={16} />
           </button>
         </div>
+        {desktop && !isMac ? (
+          <span
+            aria-hidden
+            data-browser-caption-divider=""
+            className="ml-1 h-4 w-px shrink-0 bg-line"
+          />
+        ) : null}
       </header>
 
       <div ref={viewportRef} data-website-viewport="" className="relative min-h-0 flex-1 bg-surface-2">

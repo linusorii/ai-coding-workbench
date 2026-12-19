@@ -10,13 +10,13 @@ import {
 import { createPortal } from 'react-dom';
 import {
   Check,
-  ChevronDown,
   Copy,
-  Eye,
   GripVertical,
+  Info,
   Loader2,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
@@ -53,6 +53,13 @@ const RichTextEditor = lazy(() =>
 );
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
@@ -103,11 +110,11 @@ const COLUMN_MAP = Object.fromEntries(COLUMNS.map((column) => [column.key, colum
  * 列宽模板（不含已移除的编号列）：
  *   · 状态 88px；
  *   · 模块 150px（原 224px 减少约三分之一）；
- *   · 提示词内容 / 提炼总结按约 5.3:1 瓜分剩余宽度（提炼总结保持约 110px，约基线 1/3），下限为 0 以免窄窗口出现横向滚动条；
- *   · 使用工具 / 使用模型固定 100 / 112px，操作 136px。
+ *   · 提示词内容 / 提炼总结按约 6.2:1 瓜分剩余宽度（提炼总结保持约 110px，约基线 1/3），下限为 0 以免窄窗口出现横向滚动条；
+ *   · 使用工具 / 使用模型固定 100 / 112px；操作列 45px（原 136px 的三分之一，仅容纳三点的更多操作按钮）。
  * # 列必须固定宽度：fit-content 会按各容器自己的内容计算，表头与数据行会错位。
  */
-const GRID = '40px 88px 150px minmax(0, 5.3fr) minmax(0, 1fr) 100px 112px 136px';
+const GRID = '40px 88px 150px minmax(0, 6.2fr) minmax(0, 1fr) 100px 112px 45px';
 const CELL_PAD_Y = 10;
 /** 单元格编辑弹窗的基准宽度；模块 / 状态 / 使用工具 / 使用模型取其三分之一（紧凑单字段） */
 const PANEL_WIDTH = 880;
@@ -229,49 +236,24 @@ interface RowActionsProps {
   onDelete: () => Promise<void>;
 }
 
-interface PanelState {
-  left: number;
-  top: number;
-}
-
 function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<PanelState | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const MENU_WIDTH = 148;
-
-  const openMenu = (): void => {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const left = Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - 8 - MENU_WIDTH));
-    const top = Math.min(rect.bottom + 4, window.innerHeight - 8 - 132);
-    setMenuPos({ left, top });
-    setMenuOpen(true);
-  };
-
-  const closeAll = (): void => {
-    setMenuOpen(false);
-    setMenuPos(null);
-    setConfirmOpen(false);
-  };
-
   useEffect(() => {
-    if (!menuOpen && !confirmOpen) return;
+    if (!confirmOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeAll();
+      if (event.key === 'Escape') setConfirmOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen, confirmOpen]);
+  }, [confirmOpen]);
 
   const confirmDelete = async (): Promise<void> => {
     setDeleting(true);
     try {
       await onDelete();
-      closeAll();
+      setConfirmOpen(false);
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : tr('删除失败'));
     } finally {
@@ -280,76 +262,34 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
   };
 
   return (
-    <div className="flex items-start justify-end px-2 pb-2.5 pt-[6px]">
-      <button
-        ref={triggerRef}
-        type="button"
-        data-prompt-more={prompt.id}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onClick={() => (menuOpen ? closeAll() : openMenu())}
-        className={cn(
-          'inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[12px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1',
-          menuOpen && 'bg-surface-2 text-ink-1',
-        )}
-      >
-        {tr('更多')}<ChevronDown size={13} />
-      </button>
-
-      {menuOpen && menuPos
-        ? createPortal(
-            <>
-              <div className="fixed inset-0 z-[70]" onClick={closeAll} />
-              <div
-                role="menu"
-                className="fixed z-[71] rounded-xl border border-line bg-surface py-1.5 shadow-pop"
-                style={{ left: menuPos.left, top: menuPos.top, width: MENU_WIDTH }}
-                onClick={stop}
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-prompt-action="detail"
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onDetail();
-                  }}
-                >
-                  <Eye size={13} /> {tr('详情')}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-prompt-action="edit"
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onEdit();
-                  }}
-                >
-                  <Pencil size={13} /> {tr('编辑')}
-                </button>
-                <div className="my-1 h-px bg-line" role="separator" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-prompt-action="delete"
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger-soft"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setMenuOpen(false);
-                    setMenuPos(null);
-                    setConfirmOpen(true);
-                  }}
-                >
-                  <Trash2 size={13} /> {tr('删除')}
-                </button>
-              </div>
-            </>,
-            document.body,
-          )
-        : null}
+    <>
+      <div className="flex items-start justify-end px-2 pb-2.5 pt-[6px]">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              data-prompt-more={prompt.id}
+              aria-label={tr('更多操作')}
+              title={tr('更多操作')}
+              className="grid h-7 w-7 place-items-center rounded-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
+            >
+              <MoreHorizontal size={15} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-36">
+            <DropdownMenuItem data-prompt-action="detail" onSelect={() => onDetail()}>
+              <Info size={14} className="mr-2" /> {tr('详情')}
+            </DropdownMenuItem>
+            <DropdownMenuItem data-prompt-action="edit" onSelect={() => onEdit()}>
+              <Pencil size={14} className="mr-2" /> {tr('编辑')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem data-prompt-action="delete" variant="destructive" onSelect={() => setConfirmOpen(true)}>
+              <Trash2 size={14} className="mr-2" /> {tr('删除')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       {confirmOpen
         ? createPortal(
@@ -395,7 +335,7 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
             document.body,
           )
         : null}
-    </div>
+    </>
   );
 }
 

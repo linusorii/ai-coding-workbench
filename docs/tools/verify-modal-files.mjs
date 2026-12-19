@@ -592,7 +592,10 @@ try {
     const pos = await evJson(`(() => {
       const row = document.querySelector('[data-prompt-row="${id}"]');
       if (!row) return null;
-      const btn = [...row.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === ${JSON.stringify(text)});
+      const want = ${JSON.stringify(text)};
+      const btn = want === '更多' || want === 'More'
+        ? row.querySelector('[data-prompt-more]')
+        : [...row.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === want);
       if (!btn) return null;
       btn.scrollIntoView({ block: 'center', inline: 'center' });
       const r = btn.getBoundingClientRect();
@@ -605,7 +608,7 @@ try {
   await sleep(150);
   await rowAction(tempPrompt.id, '更多');
   await sleep(180);
-  await click('button[role="menuitem"]', { text: '编辑' });
+  await click('[data-prompt-action="edit"]');
   await waitFor(() => ev(`!!document.querySelector('[role="dialog"][data-slot="dialog-content"]:not([data-cell-editor])')`), 6000, 100, '整条编辑弹窗');
   await sleep(280);
   const editRect = await measureCenter('[role="dialog"][data-slot="dialog-content"]:not([data-cell-editor])');
@@ -616,7 +619,7 @@ try {
   // 行操作删除确认弹窗居中（取消）
   await rowAction(tempPrompt.id, '更多');
   await sleep(180);
-  await click('button[role="menuitem"]', { text: '删除' });
+  await click('[data-prompt-action="delete"]');
   await waitFor(() => ev(`!!document.querySelector('[role="dialog"][aria-label="确认删除提示词"]')`), 5000, 100, '删除确认弹窗');
   await sleep(320);
   const deleteConfirmRect = await measureCenter('[role="dialog"][aria-label="确认删除提示词"]');
