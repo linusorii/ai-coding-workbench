@@ -7,24 +7,26 @@
       "ok": true,
       "detail": {
         "status": 200,
-        "hasToken": true
+        "hasToken": true,
+        "name": "owner"
       }
     },
     {
       "id": "S-01",
-      "desc": "共享记事本弹窗出现云端账号登录条（桌面端专属）",
+      "desc": "客户端共享弹窗没有任何登录入口，也没有身份错误提示（进工作台即视为已登录）",
       "ok": true,
       "detail": {
-        "text": "分享到共享池需要登录云端账号，其它数据仍保存在本机 登录云端账号",
-        "hasLogin": true
+        "hasLoginBar": false,
+        "hasLoginButton": false,
+        "text": "共享记事本 · 0 平台审核通过后展示；内容为分享时的快照，只读不可修改。每小时自动更新，也可手动同步云端数据。 同步中… 正在同步共享记事本… 在全局记事本或项目记事本的操作菜单中点击「分享到共享记事本」，平台审核通过后会出现在这里。"
       }
     },
     {
       "id": "S-02",
-      "desc": "用线上账号（手机号+密码）登录成功，登录条显示账号",
+      "desc": "验收前置：云端管理员会话可用（仅验收读取后台，客户端不登录）",
       "ok": true,
       "detail": {
-        "text": "云端共享账号：平台管理员 退出"
+        "hasToken": true
       }
     },
     {
@@ -34,10 +36,10 @@
       "detail": {
         "opened": true,
         "toastText": "已提交分享，平台审核通过后将在共享记事本中展示",
-        "adminCount": 2,
+        "adminCount": 1,
         "created": [
           {
-            "code": "SN-0007",
+            "code": "SN-0013",
             "name": "云端账号地址信息",
             "review": "pending"
           }
@@ -46,6 +48,199 @@
           "status": 200,
           "count": 2
         }
+      }
+    },
+    {
+      "id": "S-03b",
+      "desc": "云端存在与本地账号对应的设备影子账号（provider=device、普通租户，不是管理员），用户无需登录",
+      "ok": true,
+      "detail": {
+        "localName": "owner",
+        "mine": [
+          {
+            "id": 3,
+            "owner_id": "dev_0acaaed006c00f56",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T19:41:53.509Z",
+            "updated_at": "2026-12-20T20:12:36.677Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 4,
+            "owner_id": "dev_9cc5cee145f98314",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T19:47:01.653Z",
+            "updated_at": "2026-12-20T20:12:37.015Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 5,
+            "owner_id": "dev_b978446809b14ce4",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T19:48:10.711Z",
+            "updated_at": "2026-12-20T20:12:37.196Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 6,
+            "owner_id": "dev_afe0b474db3c283c",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T19:49:23.268Z",
+            "updated_at": "2026-12-20T20:12:37.417Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 7,
+            "owner_id": "dev_ba8a438077ae727f",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:01:55.314Z",
+            "updated_at": "2026-12-20T20:12:37.728Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 8,
+            "owner_id": "dev_a35d6d614047131c",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:03:25.505Z",
+            "updated_at": "2026-12-20T20:12:37.917Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 9,
+            "owner_id": "dev_5ba5853cf4914356",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:04:19.830Z",
+            "updated_at": "2026-12-20T20:12:38.107Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 14,
+            "owner_id": "dev_2b0c501a4c1f3511",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:09:47.075Z",
+            "updated_at": "2026-12-20T20:12:38.341Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 15,
+            "owner_id": "dev_029c5201b2577d01",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:10:10.616Z",
+            "updated_at": "2026-12-20T20:12:38.550Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 17,
+            "owner_id": "dev_6ee87134f4334b20",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "disabled",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:12:25.404Z",
+            "updated_at": "2026-12-20T20:12:38.759Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 18,
+            "owner_id": "dev_a9c663e110e44093",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "active",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:13:45.352Z",
+            "updated_at": "2026-12-20T20:13:45.352Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 19,
+            "owner_id": "dev_fb7590916e6d6bfb",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "active",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:16:10.935Z",
+            "updated_at": "2026-12-20T20:16:10.935Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          },
+          {
+            "id": 20,
+            "owner_id": "dev_194e720173784221",
+            "email": null,
+            "display_name": "owner",
+            "tenant_status": "active",
+            "account_type": "tenant",
+            "created_at": "2026-12-20T20:19:59.657Z",
+            "updated_at": "2026-12-20T20:19:59.657Z",
+            "provider": "device",
+            "project_count": 0,
+            "prompt_count": 0,
+            "projects": []
+          }
+        ],
+        "total": 19
       }
     },
     {
@@ -71,7 +266,7 @@
       "ok": true,
       "detail": {
         "synced": {
-          "text": "云端账号地址信息 用户分享 项目记事本 业务系统（员工用） 植物组培工厂管理系统 v2 https://tcsmarter-d9g45k8ym90bba628-"
+          "text": "云端账号地址信息"
         }
       }
     },
@@ -90,17 +285,56 @@
           "count": 3
         }
       }
+    },
+    {
+      "id": "S-09",
+      "desc": "共享记事本卡片与全局记事本同款：仅标题 + 更多操作下拉（无查看按钮/来源标签/摘要/code 行）",
+      "ok": true,
+      "detail": {
+        "buttonCount": 2,
+        "titleText": "云端账号地址信息",
+        "hasMore": true,
+        "hasSourceTag": false,
+        "text": "云端账号地址信息",
+        "fontSize": "12px",
+        "height": 33,
+        "radius": "7px"
+      }
+    },
+    {
+      "id": "S-08",
+      "desc": "刷新（模拟重启）后无需任何登录：会话仍在、无登录入口、同步可用",
+      "ok": true,
+      "detail": {
+        "tokenBeforeReload": true,
+        "afterReload": {
+          "hasLoginBar": false,
+          "hasLoginButton": false,
+          "hasToken": true,
+          "text": "共享记事本 · 1 平台审核通过后展示；内容为分享时的快照，只读不可修改。每小时自动更新，也可手动同步云端数据。 2026-12-20 12:20 同步云端数据 云端账号地址信息"
+        },
+        "syncedAfterReload": true
+      }
     }
   ],
   "evidence": {
-    "cloudToken": "905cbd7adb3d922b4e9f6173dcdd6a5216ccaec0e33a846d",
+    "bar": {
+      "hasLoginBar": false,
+      "hasLoginButton": false,
+      "text": "共享记事本 · 0 平台审核通过后展示；内容为分享时的快照，只读不可修改。每小时自动更新，也可手动同步云端数据。 同步中… 正在同步共享记事本… 在全局记事本或项目记事本的操作菜单中点击「分享到共享记事本」，平台审核通过后会出现在这里。"
+    },
+    "cloudToken": "2dd473147dfa4868cfefe95c11b5575a579a0363e13a5e07",
+    "before": {
+      "deviceAccounts": 19,
+      "sharedRows": 0
+    },
     "share": {
       "opened": true,
       "toastText": "已提交分享，平台审核通过后将在共享记事本中展示",
-      "adminCount": 2,
+      "adminCount": 1,
       "created": [
         {
-          "code": "SN-0007",
+          "code": "SN-0013",
           "name": "云端账号地址信息",
           "review": "pending"
         }
@@ -110,6 +344,208 @@
         "count": 2
       }
     },
+    "deviceAccounts": {
+      "before": 19,
+      "after": 19,
+      "sample": {
+        "id": 20,
+        "owner_id": "dev_194e720173784221",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "active",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:19:59.657Z",
+        "updated_at": "2026-12-20T20:19:59.657Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      }
+    },
+    "deviceAccountMine": [
+      {
+        "id": 3,
+        "owner_id": "dev_0acaaed006c00f56",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T19:41:53.509Z",
+        "updated_at": "2026-12-20T20:12:36.677Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 4,
+        "owner_id": "dev_9cc5cee145f98314",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T19:47:01.653Z",
+        "updated_at": "2026-12-20T20:12:37.015Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 5,
+        "owner_id": "dev_b978446809b14ce4",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T19:48:10.711Z",
+        "updated_at": "2026-12-20T20:12:37.196Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 6,
+        "owner_id": "dev_afe0b474db3c283c",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T19:49:23.268Z",
+        "updated_at": "2026-12-20T20:12:37.417Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 7,
+        "owner_id": "dev_ba8a438077ae727f",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:01:55.314Z",
+        "updated_at": "2026-12-20T20:12:37.728Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 8,
+        "owner_id": "dev_a35d6d614047131c",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:03:25.505Z",
+        "updated_at": "2026-12-20T20:12:37.917Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 9,
+        "owner_id": "dev_5ba5853cf4914356",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:04:19.830Z",
+        "updated_at": "2026-12-20T20:12:38.107Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 14,
+        "owner_id": "dev_2b0c501a4c1f3511",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:09:47.075Z",
+        "updated_at": "2026-12-20T20:12:38.341Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 15,
+        "owner_id": "dev_029c5201b2577d01",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:10:10.616Z",
+        "updated_at": "2026-12-20T20:12:38.550Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 17,
+        "owner_id": "dev_6ee87134f4334b20",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "disabled",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:12:25.404Z",
+        "updated_at": "2026-12-20T20:12:38.759Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 18,
+        "owner_id": "dev_a9c663e110e44093",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "active",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:13:45.352Z",
+        "updated_at": "2026-12-20T20:13:45.352Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 19,
+        "owner_id": "dev_fb7590916e6d6bfb",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "active",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:16:10.935Z",
+        "updated_at": "2026-12-20T20:16:10.935Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      },
+      {
+        "id": 20,
+        "owner_id": "dev_194e720173784221",
+        "email": null,
+        "display_name": "owner",
+        "tenant_status": "active",
+        "account_type": "tenant",
+        "created_at": "2026-12-20T20:19:59.657Z",
+        "updated_at": "2026-12-20T20:19:59.657Z",
+        "provider": "device",
+        "project_count": 0,
+        "prompt_count": 0,
+        "projects": []
+      }
+    ],
     "saveClick": {
       "menuOpened": true,
       "saveClicked": true
@@ -125,16 +561,90 @@
         "count": 3
       }
     },
+    "cardStyle": {
+      "buttonCount": 2,
+      "titleText": "云端账号地址信息",
+      "hasMore": true,
+      "hasSourceTag": false,
+      "text": "云端账号地址信息",
+      "fontSize": "12px",
+      "height": 33,
+      "radius": "7px"
+    },
+    "reload": {
+      "tokenBeforeReload": true,
+      "afterReload": {
+        "hasLoginBar": false,
+        "hasLoginButton": false,
+        "hasToken": true,
+        "text": "共享记事本 · 1 平台审核通过后展示；内容为分享时的快照，只读不可修改。每小时自动更新，也可手动同步云端数据。 2026-12-20 12:20 同步云端数据 云端账号地址信息"
+      },
+      "syncedAfterReload": true
+    },
     "cleaned": {
-      "shared": "SN-0007"
-    }
+      "shared": "SN-0013"
+    },
+    "disabledDevice": [
+      {
+        "id": "dev_0acaaed006c00f56",
+        "status": 200
+      },
+      {
+        "id": "dev_9cc5cee145f98314",
+        "status": 200
+      },
+      {
+        "id": "dev_b978446809b14ce4",
+        "status": 200
+      },
+      {
+        "id": "dev_afe0b474db3c283c",
+        "status": 200
+      },
+      {
+        "id": "dev_ba8a438077ae727f",
+        "status": 200
+      },
+      {
+        "id": "dev_a35d6d614047131c",
+        "status": 200
+      },
+      {
+        "id": "dev_5ba5853cf4914356",
+        "status": 200
+      },
+      {
+        "id": "dev_2b0c501a4c1f3511",
+        "status": 200
+      },
+      {
+        "id": "dev_029c5201b2577d01",
+        "status": 200
+      },
+      {
+        "id": "dev_6ee87134f4334b20",
+        "status": 200
+      },
+      {
+        "id": "dev_a9c663e110e44093",
+        "status": 200
+      },
+      {
+        "id": "dev_fb7590916e6d6bfb",
+        "status": 200
+      },
+      {
+        "id": "dev_194e720173784221",
+        "status": 200
+      }
+    ]
   },
   "fatal": null,
   "summary": {
-    "total": 8,
-    "passed": 8,
+    "total": 11,
+    "passed": 11,
     "failed": 0,
     "fatal": false
   },
-  "logsTail": "\r\n[40104:1220/103942.445:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9398/devtools/browser/ca450616-e5e6-4e85-a45d-231bca49371d\r\n"
+  "logsTail": "\r\n[51564:1220/121954.409:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9398/devtools/browser/a4dd0d0e-16af-4ea2-af6f-62e83d936468\r\n"
 }
