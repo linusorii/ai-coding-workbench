@@ -4,8 +4,11 @@
  * 验的是用户明确的产品边界：只有共享记事本 / 共享网站链接上云，其余数据留在本机。
  *   S-01 共享记事本弹窗出现云端账号登录条（桌面端才有）
  *   S-02 用线上账号（手机号+密码）登录成功，登录条显示账号名
- *   S-03 从本地记事本菜单分享 → 线上后台出现一条 pending 快照（归属该账号）
+ *   S-03 从本地记事本菜单分享 → 线上后台**新增**一条 pending 快照（按分享前后差集精确锁定）
  *   S-04 全流程无渲染进程异常
+ *   S-05 线上后台审核通过（approved）
+ *   S-06 客户端同步后，共享记事本弹窗出现该条（数据来自线上共享池）
+ *   S-07 「保存到我的全局记事本」把云端内容落到本地库（本地记事本 +1）
  *
  * 用法：node docs/tools/verify-desktop-shared-cloud.mjs
  */
@@ -76,6 +79,25 @@ const waitFor = async (fn, timeout, step, label) => {
     await sleep(step);
   }
 };
+/**
+ * 真实鼠标点击（CDP Input）：Radix 的 DropdownMenuTrigger 监听 pointerdown，
+ * `element.click()` 只派发 click，菜单不会打开——必须走真实指针事件链。
+ */
+const clickAt = async (selector) => {
+  const box = await ev(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+  })()`);
+  if (!box) return false;
+  const base = { x: box.x, y: box.y, button: 'left', buttons: 1, clickCount: 1 };
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...base });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...base, buttons: 0 });
+  return true;
+};
 
 const cloud = async (path, init = {}) => {
   const token = results.evidence.cloudToken;
@@ -87,6 +109,7 @@ const cloud = async (path, init = {}) => {
   return { status: res.status, body: await res.json().catch(() => null) };
 };
 
+let snapshot = null;
 try {
   await waitFor(
     async () => (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()).find((t) => t.type === 'page') ?? null,
@@ -175,6 +198,18 @@ try {
     return true;
   })()`);
   await waitFor(() => ev(`!!document.querySelector('[data-notebook-action="share"]')`), 6000, 150, '记事本分享菜单项');
+  /* 分享前记录线上后台已有 id 与本地全局记事本数量：分享后按差集精确锁定本次新增，不受历史数据干扰 */
+  const beforeRows = await cloud('/api/admin/shared-notebooks');
+  const beforeIds = new Set((Array.isArray(beforeRows.body) ? beforeRows.body : []).map((row) => row.id));
+  /* 本地全局记事本计数：必须带账号会话头，裸 fetch 会 401 而读成 0 */
+  const countLocalNotes =
+    `(async () => {
+      const res = await fetch('/api/notebooks/global', { headers: { 'x-pd-account': localStorage.getItem('promptdesk-account-token') || '' } });
+      if (!res.ok) return { status: res.status, count: null };
+      const rows = await res.json().catch(() => null);
+      return { status: res.status, count: Array.isArray(rows) ? rows.length : null };
+    })()`;
+  const localNotesBefore = await ev(countLocalNotes);
   await ev(`document.querySelector('[data-notebook-action="share"]')?.click()`);
   const toastText = await waitFor(
     async () => ev(`(() => { const t = document.querySelector('[data-sonner-toast]'); return t ? t.innerText.replace(/\\s+/g, ' ').trim() : null; })()`),
@@ -184,20 +219,98 @@ try {
   );
   const adminList = await cloud('/api/admin/shared-notebooks');
   const rows = Array.isArray(adminList.body) ? adminList.body : [];
-  const mine = rows.filter((row) => row.source_owner_email === undefined ? false : true);
-  const newest = rows.find((row) => String(row.name ?? '').length > 0 && row.review_status === 'pending');
-  results.evidence.share = { opened, toastText, adminCount: rows.length, newest: newest ? { code: newest.code, name: newest.name, review: newest.review_status } : null };
-  assert('S-03', '本地记事本分享后，线上后台出现待审核快照（code/名称/状态）', Boolean(newest) && toastText.includes('已提交分享'), results.evidence.share);
+  const created = rows.filter((row) => !beforeIds.has(row.id));
+  snapshot = created[0] ?? null;
+  results.evidence.share = {
+    opened,
+    toastText,
+    adminCount: rows.length,
+    created: created.map((row) => ({ code: row.code, name: row.name, review: row.review_status })),
+    localNotesBefore,
+  };
+  assert(
+    'S-03',
+    '本地记事本分享后，线上后台新增一条待审核快照（code/名称/状态）',
+    Boolean(snapshot) && snapshot.review_status === 'pending' && toastText.includes('已提交分享'),
+    results.evidence.share,
+  );
   assert('S-04', '全流程无渲染进程异常', pageErrors.length === 0, { pageErrors });
 
-  if (newest?.id) {
-    await cloud(`/api/admin/shared-notebooks/${newest.id}`, { method: 'PATCH', body: JSON.stringify({ review_status: 'deleted' }) });
-    results.evidence.cleaned = newest.code;
+  /* S-05：线上后台审核通过 */
+  const approved = snapshot
+    ? await cloud(`/api/admin/shared-notebooks/${snapshot.id}`, { method: 'PATCH', body: JSON.stringify({ review_status: 'approved' }) })
+    : { status: 0, body: null };
+  assert(
+    'S-05',
+    '线上后台把该快照审核通过（approved）',
+    approved.status === 200 && approved.body?.review_status === 'approved',
+    { status: approved.status, review: approved.body?.review_status },
+  );
+
+  /* S-06：客户端回到工作台 → 打开共享记事本 → 同步 → 出现该条 */
+  await ev(`location.href = '/projects'`);
+  await waitFor(() => ev(`!!document.querySelector('[data-shared-notebooks-trigger]')`), 30000, 400, '顶栏共享记事本入口');
+  await sleep(700);
+  await ev(`document.querySelector('[data-shared-notebooks-trigger]')?.click()`);
+  await waitFor(() => ev(`!!document.querySelector('[data-shared-sync-button]')`), 10000, 200, '共享弹窗同步按钮');
+  await ev(`document.querySelector('[data-shared-sync-button]')?.click()`);
+  const synced = await waitFor(
+    async () =>
+      ev(`(() => {
+        const card = document.querySelector('[data-shared-notebook-card="${snapshot?.id ?? ''}"]');
+        return card ? { text: card.innerText.replace(/\\s+/g, ' ').trim().slice(0, 80) } : null;
+      })()`),
+    35000,
+    400,
+    '共享记事本同步出现',
+  ).catch(() => null);
+  assert('S-06', '客户端同步后，共享记事本弹窗出现该条（数据来自线上共享池）', Boolean(synced), { synced });
+
+  /* S-07：保存到我的全局记事本 → 本地库新增一条 */
+  let localNotesAfter = null;
+  if (synced) {
+    const menuOpened = await clickAt(`[data-shared-notebook-more="${snapshot.id}"]`);
+    await waitFor(() => ev(`!!document.querySelector('[data-shared-notebook-action="save"]')`), 8000, 150, '保存到我的菜单项');
+    const saveClicked = await clickAt('[data-shared-notebook-action="save"]');
+    results.evidence.saveClick = { menuOpened, saveClicked };
+    const saveToast = await waitFor(
+      async () =>
+        ev(`(() => {
+          const texts = [...document.querySelectorAll('[data-sonner-toast]')].map((el) => el.innerText.replace(/\\s+/g, ' ').trim());
+          return texts.find((text) => text.includes('已保存到我的全局记事本')) ?? null;
+        })()`),
+      20000,
+      300,
+      '保存结果提示',
+    ).catch(() => null);
+    const after = await ev(countLocalNotes);
+    localNotesAfter = { saveToast, status: after.status, count: after.count };
   }
+  results.evidence.save = { localNotesBefore, localNotesAfter };
+  assert(
+    'S-07',
+    '「保存到我的全局记事本」把云端内容落到本地库（本地记事本数量 +1）',
+    Boolean(localNotesAfter?.saveToast) &&
+      typeof localNotesAfter?.count === 'number' &&
+      typeof localNotesBefore?.count === 'number' &&
+      localNotesAfter.count === localNotesBefore.count + 1,
+    results.evidence.save,
+  );
+
+
 } catch (error) {
   results.fatal = error instanceof Error ? error.stack ?? error.message : String(error);
   console.error('FATAL', results.fatal);
 } finally {
+  /* 线上共享池收尾：软删本次验收产生的快照（异常时也执行） */
+  if (snapshot?.id) {
+    try {
+      await cloud(`/api/admin/shared-notebooks/${snapshot.id}`, { method: 'PATCH', body: JSON.stringify({ review_status: 'deleted' }) });
+      results.evidence.cleaned = { shared: snapshot.code };
+    } catch (error) {
+      results.evidence.cleanFailed = String(error).slice(0, 160);
+    }
+  }
   try { ws?.close(); } catch {}
   try { child.kill('SIGKILL'); } catch {}
 }

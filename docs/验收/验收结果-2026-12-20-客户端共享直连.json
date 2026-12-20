@@ -1,0 +1,140 @@
+{
+  "suite": "desktop-shared-cloud",
+  "assertions": [
+    {
+      "id": "S-00",
+      "desc": "桌面客户端本地账号登录后进入工作台",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hasToken": true
+      }
+    },
+    {
+      "id": "S-01",
+      "desc": "共享记事本弹窗出现云端账号登录条（桌面端专属）",
+      "ok": true,
+      "detail": {
+        "text": "分享到共享池需要登录云端账号，其它数据仍保存在本机 登录云端账号",
+        "hasLogin": true
+      }
+    },
+    {
+      "id": "S-02",
+      "desc": "用线上账号（手机号+密码）登录成功，登录条显示账号",
+      "ok": true,
+      "detail": {
+        "text": "云端共享账号：平台管理员 退出"
+      }
+    },
+    {
+      "id": "S-03",
+      "desc": "本地记事本分享后，线上后台新增一条待审核快照（code/名称/状态）",
+      "ok": true,
+      "detail": {
+        "opened": true,
+        "toastText": "已提交分享，平台审核通过后将在共享记事本中展示",
+        "adminCount": 2,
+        "created": [
+          {
+            "code": "SN-0007",
+            "name": "云端账号地址信息",
+            "review": "pending"
+          }
+        ],
+        "localNotesBefore": {
+          "status": 200,
+          "count": 2
+        }
+      }
+    },
+    {
+      "id": "S-04",
+      "desc": "全流程无渲染进程异常",
+      "ok": true,
+      "detail": {
+        "pageErrors": []
+      }
+    },
+    {
+      "id": "S-05",
+      "desc": "线上后台把该快照审核通过（approved）",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "review": "approved"
+      }
+    },
+    {
+      "id": "S-06",
+      "desc": "客户端同步后，共享记事本弹窗出现该条（数据来自线上共享池）",
+      "ok": true,
+      "detail": {
+        "synced": {
+          "text": "云端账号地址信息 用户分享 项目记事本 业务系统（员工用） 植物组培工厂管理系统 v2 https://tcsmarter-d9g45k8ym90bba628-"
+        }
+      }
+    },
+    {
+      "id": "S-07",
+      "desc": "「保存到我的全局记事本」把云端内容落到本地库（本地记事本数量 +1）",
+      "ok": true,
+      "detail": {
+        "localNotesBefore": {
+          "status": 200,
+          "count": 2
+        },
+        "localNotesAfter": {
+          "saveToast": "已保存到我的全局记事本",
+          "status": 200,
+          "count": 3
+        }
+      }
+    }
+  ],
+  "evidence": {
+    "cloudToken": "905cbd7adb3d922b4e9f6173dcdd6a5216ccaec0e33a846d",
+    "share": {
+      "opened": true,
+      "toastText": "已提交分享，平台审核通过后将在共享记事本中展示",
+      "adminCount": 2,
+      "created": [
+        {
+          "code": "SN-0007",
+          "name": "云端账号地址信息",
+          "review": "pending"
+        }
+      ],
+      "localNotesBefore": {
+        "status": 200,
+        "count": 2
+      }
+    },
+    "saveClick": {
+      "menuOpened": true,
+      "saveClicked": true
+    },
+    "save": {
+      "localNotesBefore": {
+        "status": 200,
+        "count": 2
+      },
+      "localNotesAfter": {
+        "saveToast": "已保存到我的全局记事本",
+        "status": 200,
+        "count": 3
+      }
+    },
+    "cleaned": {
+      "shared": "SN-0007"
+    }
+  },
+  "fatal": null,
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "fatal": false
+  },
+  "logsTail": "\r\n[40104:1220/103942.445:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9398/devtools/browser/ca450616-e5e6-4e85-a45d-231bca49371d\r\n"
+}
