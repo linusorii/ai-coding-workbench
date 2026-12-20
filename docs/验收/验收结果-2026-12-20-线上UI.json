@@ -1,0 +1,142 @@
+{
+  "suite": "online-ui",
+  "base": "https://promptdesk-56215.app.workbuddy.host",
+  "assertions": [
+    {
+      "id": "O-01",
+      "desc": "线上 /admin 可打开且不是托管层错误页",
+      "ok": true,
+      "detail": {
+        "href": "https://promptdesk-56215.app.workbuddy.host/admin?sharecode=UPK3TDTJT7",
+        "path": "/admin",
+        "title": "AI创作工作栈 — AI创作资源管理",
+        "body": ""
+      }
+    },
+    {
+      "id": "O-02",
+      "desc": "未登录访问 /admin 落到独立手机号+密码登录页",
+      "ok": true,
+      "detail": {
+        "path": "/admin/login",
+        "hasPhone": true,
+        "title": "AI创作工作栈-管理后台"
+      }
+    },
+    {
+      "id": "O-03",
+      "desc": "浏览器标签标题为「AI创作工作栈-管理后台」",
+      "ok": true,
+      "detail": {
+        "title": "AI创作工作栈-管理后台"
+      }
+    },
+    {
+      "id": "O-04",
+      "desc": "手机号+密码登录后进入后台首屏",
+      "ok": true,
+      "detail": {
+        "path": "/admin",
+        "error": ""
+      }
+    },
+    {
+      "id": "O-05",
+      "desc": "后台标题仍为「AI创作工作栈-管理后台」",
+      "ok": true,
+      "detail": {
+        "title": "AI创作工作栈-管理后台"
+      }
+    },
+    {
+      "id": "O-06",
+      "desc": "侧栏 5 项且含「创作项目」",
+      "ok": true,
+      "detail": {
+        "nav": [
+          "运营概览",
+          "用户账号",
+          "创作项目",
+          "共享记事本",
+          "共享网站链接"
+        ]
+      }
+    },
+    {
+      "id": "O-07",
+      "desc": "首屏数据真正渲染完成（概览表格已有行，且不再显示「加载中…」）",
+      "ok": true,
+      "detail": {
+        "rows": 1,
+        "loading": false
+      }
+    },
+    {
+      "id": "O-08",
+      "desc": "「创作项目」可进入且当前项高亮",
+      "ok": true,
+      "detail": {
+        "path": "/admin/projects",
+        "active": [
+          "创作项目"
+        ],
+        "rows": 14,
+        "body": "提\nAI创作工作栈\n平台总后台\n运营概览\n用户账号\n创作项目\n共享记事本\n共享网站链接\n账号统计 · 共享内容审核\n平台总后台 / 创作项目\n· 共享内容需审核通过后对用户端可见\n工作台\n平\n平台管理员\n创作项目\n按账号查看每个创作项目有多少条提示词。平台侧只读数量，不查看、不编辑具体内容。\n项目总数：14\n提示词总数：17\n项目\t所属账号\t提示词数量\t创建时间\t更新时间\n\nWeb Audio API代码播放器\n#15\n\t\n平台管理员\nlinusorii@gmail.com\n\t2\t2026-10-23 01:03\t2026-10-23 01:03\n\noriicon\n#14\n\t\n平台管理员\nli"
+      }
+    },
+    {
+      "id": "O-09",
+      "desc": "项目列表有数据（至少 1 行）",
+      "ok": true,
+      "detail": {
+        "rows": 14
+      }
+    }
+  ],
+  "fatal": null,
+  "evidence": {
+    "boot": {
+      "href": "https://promptdesk-56215.app.workbuddy.host/admin?sharecode=UPK3TDTJT7",
+      "path": "/admin",
+      "title": "AI创作工作栈 — AI创作资源管理",
+      "body": ""
+    },
+    "home": {
+      "path": "/admin",
+      "title": "AI创作工作栈-管理后台",
+      "nav": [
+        "运营概览",
+        "用户账号",
+        "创作项目",
+        "共享记事本",
+        "共享网站链接"
+      ],
+      "active": [
+        "运营概览"
+      ],
+      "rows": 1,
+      "loading": false,
+      "body": "提\nAI创作工作栈\n平台总后台\n运营概览\n用户账号\n创作项目\n共享记事本\n共享网站链接\n账号统计 · 共享内容审核\n平台总后台 / 运营概览\n· 共享内容需审核通过后对用户端可见\n工作台\n平\n平台管理员\n运营概览\n平台侧的用户账号与项目规模统计。数字直接来自当前账号数据，按当前时刻统计。\n用户账号\n账号总数\n1\n近 7 日新增账号\n1\n已停用账号\n0\n项目总数\n14\n提示词总数\n17\n最近注册的账号\n全部\n账号\t状态\t项目\t注册时间\n\n平台管理员\nlinusorii@gmail.com\n\t正常\t14\t2026-12-20 08:26\n管理员操作记录\n暂无平台操作",
+      "error": ""
+    },
+    "projects": {
+      "path": "/admin/projects",
+      "active": [
+        "创作项目"
+      ],
+      "rows": 14,
+      "body": "提\nAI创作工作栈\n平台总后台\n运营概览\n用户账号\n创作项目\n共享记事本\n共享网站链接\n账号统计 · 共享内容审核\n平台总后台 / 创作项目\n· 共享内容需审核通过后对用户端可见\n工作台\n平\n平台管理员\n创作项目\n按账号查看每个创作项目有多少条提示词。平台侧只读数量，不查看、不编辑具体内容。\n项目总数：14\n提示词总数：17\n项目\t所属账号\t提示词数量\t创建时间\t更新时间\n\nWeb Audio API代码播放器\n#15\n\t\n平台管理员\nlinusorii@gmail.com\n\t2\t2026-10-23 01:03\t2026-10-23 01:03\n\noriicon\n#14\n\t\n平台管理员\nli"
+    }
+  },
+  "screenshots": {
+    "loginShot": "D:\\my_projects\\ashboard01\\docs\\验收\\线上-01-后台登录页.png",
+    "homeShot": "D:\\my_projects\\ashboard01\\docs\\验收\\线上-02-后台首屏.png",
+    "projectsShot": "D:\\my_projects\\ashboard01\\docs\\验收\\线上-03-创作项目.png"
+  },
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "fatal": false
+  }
+}

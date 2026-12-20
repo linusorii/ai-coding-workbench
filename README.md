@@ -356,9 +356,14 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 部署
 
+**线上地址**：<https://promptdesk-56215.app.workbuddy.host/?sharecode=UPK3TDTJT7>（总后台 `/admin`）
+
 线上实例跑的是**同一套宿主**，只是运行形态不同（见 `server/local-server.mjs` 的 `publicMode`）：页面公开、数据由账号会话与 owner 隔离保护，`/host/*`（桌面原生能力）关闭。
 
-- **应用**：`wbapp_R02ysNJWC26WbRQyuQ6kHr`（名称「AI创作工作栈」），云服务 endpoint `https://promptdesk-76162.app.workbuddy.host`；前端凭据唯一来源 `src/cloud/config.ts` 的 `publicConfig`。
+- **站点应用**：`wbapp_S91GeKFC3fPJfpU9y72Xn6`（域名 `promptdesk-56215`）。
+- **发布目录**：`D:/my_projects/ai-coding-workbench-online`（本目录 `ashboard01` 已被平台绑定到另一个账号的旧应用，发布恒报 `SITES_ACCOUNT_MISMATCH`，故用独立副本发布）。
+  - 副本由 `node scripts/publish-copy.mjs` 生成：只带运行所需源码（排除 `node_modules`/`dist`/`release`/`desktop/.release`/`data`/`docs`/`.workbuddy`）。
+  - 改了源码要**重新生成副本**再发布，不要直接改副本（两份会漂移）。
 - **运行时**：`scripts/production.mjs`（`dist` 缺失才构建）→ `server/public-server.mjs`（首启写入 `server/seed/db.seed.json`，数据落在 `PD_HOME/data/db.json`）。
 - **启动命令**（平台 `startCmd` 单条，不依赖 shell）：
 
@@ -370,7 +375,7 @@ node scripts/production.mjs
 之所以用 Node 入口而不是 `npm run build && node …`：平台的 `startCmd` **不经过 shell 展开**，`&&` 不会被解释成两条命令；`scripts/serve.mjs`（`vite preview` 静态服务）只在「纯静态 + 云端数据库」形态下使用，不带后端 API。
 
 - **初始数据**：`server/seed/db.seed.json` 由 `node scripts/build-cloud-seed.mjs` 生成（内置管理员拥有 14 个种子项目），仅在数据目录为空时写入，不覆盖已有数据。
-- **发布约束**：该目录此前发布到过另一个 WorkBuddy 账号的应用，`workbuddy_sites_deploy` 会返回 `SITES_ACCOUNT_MISMATCH`（`retryable:false`）；绑定记录在平台侧，本地删除 `.wbapp_*.genie` / `applications.yaml` 无效。必须在创建该应用的账号下发布，或把项目放到未被绑定的新目录再发布。
+- **云服务与站点是两个应用**：云服务激活在 `wbapp_R02ysNJWC26WbRQyuQ6kHr`（`promptdesk-76162`，未参与当前线上实例），`src/cloud/config.ts` 指向它。线上跑本地模式，不读该配置；切 `LOCAL_MODE=false` 前必须先把两者统一（见 `config.ts` 注释）。
 
 `base` 必须是 `/`：相对 `./` 在 `/projects/1` 这类深层路由刷新时会把 assets 解析到 `/projects/assets`，直接 404。
 

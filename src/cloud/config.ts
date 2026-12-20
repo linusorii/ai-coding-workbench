@@ -9,6 +9,12 @@ import type { Database } from './schema';
  * 与数据库密钥始终留在服务端。
  *
  * 不在其它任何文件里再写一份 endpoint / publishableKey —— 换环境时只改这里。
+ *
+ * ⚠️ 应用身份现状（2026-12-20）：这里指向**云服务应用** `wbapp_R02ysNJWC26WbRQyuQ6kHr`，
+ * 而线上站点跑在**另一个应用** `wbapp_S91GeKFC3fPJfpU9y72Xn6`（`promptdesk-56215`）。
+ * 线上实例使用本地模式，不读本文件，所以当前没有影响；但切 `LOCAL_MODE = false` 之前
+ * 必须先把两者统一（为站点应用启用云服务并把这里换成它的 publicConfig），
+ * 否则云服务的 Origin 校验会拒绝来自站点域名的请求。
  */
 export const publicConfig = {
   endpoint: 'https://promptdesk-76162.app.workbuddy.host',
