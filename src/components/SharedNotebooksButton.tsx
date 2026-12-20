@@ -25,6 +25,9 @@ import { useI18n, usePhrase } from '@/lib/i18n';
 import { richToText } from '@/lib/richtext';
 import { sharedSourceLabel } from '@/lib/sharedContent';
 import { useSharedResource } from '@/lib/sharedSync';
+import { isDesktopClient } from '@/lib/surface';
+import { createGlobalNotebook, updateNotebookContent } from '@/cloud/data';
+import { SharedCloudLoginBar } from '@/components/shared/SharedCloudLoginBar';
 
 /**
  * 顶栏「共享记事本」按钮与弹窗：
@@ -66,7 +69,13 @@ export function SharedNotebooksButton() {
   const saveToMine = async (item: SharedNotebook): Promise<void> => {
     setSavingId(item.id);
     try {
-      await saveSharedNotebookToGlobal(item.id);
+      if (isDesktopClient()) {
+        /* 桌面客户端的本地库没有这条共享记录，用快照内容在本地新建一个全局记事本 */
+        const created = await createGlobalNotebook(item.name || tr('共享记事本'));
+        await updateNotebookContent(created.id, item.content ?? '');
+      } else {
+        await saveSharedNotebookToGlobal(item.id);
+      }
       await queryClient.invalidateQueries({ queryKey: ['notebooks'] });
       toast.success(tr('已保存到我的全局记事本'));
     } catch (cause) {
@@ -107,6 +116,7 @@ export function SharedNotebooksButton() {
           className="overflow-hidden p-0"
         >
           <div className="flex flex-col" style={{ height: 'min(60vh, calc(100vh - 140px))' }}>
+            {isDesktopClient() ? <SharedCloudLoginBar onSignedIn={() => void manualSync()} /> : null}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-3 py-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-1">

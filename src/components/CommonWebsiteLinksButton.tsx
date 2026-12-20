@@ -25,6 +25,8 @@ import { descRowNumber, withDescSortOrder } from '@/lib/sortOrder';
 import { useI18n, usePhrase } from '@/lib/i18n';
 import { openWebsiteInDefaultBrowser } from '@/lib/websiteBrowser';
 import { websiteLoginStatusLabel } from '@/lib/websiteMeta';
+import { publishSharedWebsiteLink } from '@/lib/sharedCloud';
+import { isDesktopClient } from '@/lib/surface';
 
 /**
  * 顶栏「常用网站链接」按钮与弹窗：
@@ -129,7 +131,11 @@ export function CommonWebsiteLinksButton() {
   };
 
   const share = (link: WebsiteLink): void => {
-    void shareWebsiteLink(link.id)
+    /* 共享池在云端：桌面客户端提交名称+网址快照（不含账号密码），浏览器提交本站链接 id */
+    const task = isDesktopClient()
+      ? publishSharedWebsiteLink({ name: link.name ?? null, url: link.url ?? '', linkId: link.id })
+      : shareWebsiteLink(link.id);
+    void task
       .then(() => {
         toast.success(tr('已提交分享，平台审核通过后将在共享网站链接中展示'));
       })

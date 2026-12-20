@@ -43,6 +43,8 @@ import { normalizeRich, toEditorHtml } from '@/lib/richtext';
 import { isAttachmentPreviewActive } from '@/components/editor/attachmentPreviewState';
 import { cn } from '@/lib/utils';
 import { usePhrase, tr } from '@/lib/i18n';
+import { publishSharedNotebook } from '@/lib/sharedCloud';
+import { isDesktopClient } from '@/lib/surface';
 
 const RichTextEditor = lazy(() =>
   import('@/components/editor/RichTextEditor').then((m) => ({ default: m.RichTextEditor })),
@@ -329,7 +331,19 @@ export function NotebooksBar({
                             className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
                             onClick={() => {
                               setMenuId(null);
-                              void shareNotebook(notebook.id)
+                              /* 共享池在云端：桌面客户端提交自包含快照，浏览器提交本站记事本 id */
+                              const task = isDesktopClient()
+                                ? publishSharedNotebook({
+                                    name: notebook.name,
+                                    content: notebook.content ?? '',
+                                    scope: notebook.project_id ? 'project' : 'global',
+                                    context: isGlobal ? tr('全局记事本') : tr('项目记事本'),
+                                    notebookId: notebook.id,
+                                    projectId: notebook.project_id ?? null,
+                                    updatedAt: notebook.updated_at,
+                                  })
+                                : shareNotebook(notebook.id);
+                              void task
                                 .then(() => {
                                   toast.success(tr('已提交分享，平台审核通过后将在共享记事本中展示'));
                                 })

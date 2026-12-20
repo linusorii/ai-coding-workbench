@@ -19,6 +19,8 @@ import { errorText } from '@/lib/native';
 import { openWebsiteInDefaultBrowser } from '@/lib/websiteBrowser';
 import { tr } from '@/lib/i18n';
 import { websiteLoginStatusLabel } from '@/lib/websiteMeta';
+import { publishSharedWebsiteLink } from '@/lib/sharedCloud';
+import { isDesktopClient } from '@/lib/surface';
 
 /**
  * 网站链接集合详情 —— 网站链接工作台（与项目详情同构）。
@@ -158,7 +160,11 @@ export default function WebsiteCollectionDetail() {
   };
 
   const share = (link: WebsiteLink): void => {
-    void shareWebsiteLink(link.id)
+    /* 共享池在云端：桌面客户端提交名称+网址快照（不含账号密码），浏览器提交本站链接 id */
+    const task = isDesktopClient()
+      ? publishSharedWebsiteLink({ name: link.name ?? null, url: link.url ?? '', linkId: link.id })
+      : shareWebsiteLink(link.id);
+    void task
       .then(() => {
         toast.success(tr('已提交分享，平台审核通过后将在共享网站链接中展示'));
       })

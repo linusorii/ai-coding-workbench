@@ -4,5 +4,9 @@
   "slug": "ai-creation-workstack",
   "appId": "dev.promptdesk.app",
   "storageName": "PromptDesk",
-  "executableName": "promptdesk"
+  "executableName": "promptdesk",
+  "cloud": {
+    "baseUrl": "https://promptdesk-56215.app.workbuddy.host",
+    "shareCode": "UPK3TDTJT7"
+  }
 }

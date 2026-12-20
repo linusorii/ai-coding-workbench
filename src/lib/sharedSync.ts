@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { syncSharedNotebooks, syncSharedWebsiteLinks } from '@/cloud/data';
+import { syncSharedNotebooksRemote, syncSharedWebsiteLinksRemote } from './sharedCloud';
+import { isDesktopClient } from './surface';
 import type {
   SharedNotebook,
   SharedSyncResult,
@@ -51,9 +53,14 @@ interface CachePayload<T> {
 
 type SyncFn = (since: string | null) => Promise<SharedSyncResult<SharedNotebook> | SharedSyncResult<SharedWebsiteLink>>;
 
+/**
+ * 同步来源按运行表面分派：
+ *   · 浏览器（线上站点）：连本站的共享同步接口（后台与本页同库）；
+ *   · 桌面客户端：连线上实例（共享池在云端，本地库不含共享数据）。
+ */
 const SYNC_CALL: Record<SharedKind, SyncFn> = {
-  notebooks: (since) => syncSharedNotebooks(since),
-  websiteLinks: (since) => syncSharedWebsiteLinks(since),
+  notebooks: (since) => (isDesktopClient() ? syncSharedNotebooksRemote(since) : syncSharedNotebooks(since)),
+  websiteLinks: (since) => (isDesktopClient() ? syncSharedWebsiteLinksRemote(since) : syncSharedWebsiteLinks(since)),
 };
 
 const EMPTY_STATE: SharedState<never> = {

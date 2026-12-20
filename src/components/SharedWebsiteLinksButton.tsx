@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/cloud/auth';
 import { saveSharedWebsiteLinkToCommon } from '@/cloud/data';
 import type { SharedWebsiteLink, WebsiteLink } from '@/cloud/types';
+import { SharedCloudLoginBar } from '@/components/shared/SharedCloudLoginBar';
 import { WebsiteBrowserDialog } from '@/components/websites/WebsiteBrowserDialog';
 import {
   SHARED_WEBSITE_LINK_GRID,
@@ -37,6 +38,8 @@ import { errorText } from '@/lib/native';
 import { openWebsiteInDefaultBrowser } from '@/lib/websiteBrowser';
 import { validWebsiteUrl, websiteLinkDisplayName } from '@/lib/websiteMeta';
 import { cn } from '@/lib/utils';
+import { isDesktopClient } from '@/lib/surface';
+import { createCommonWebsiteLink, updateWebsiteLink } from '@/cloud/data';
 
 /**
  * 顶栏「共享网站链接」按钮与弹窗：
@@ -91,7 +94,13 @@ export function SharedWebsiteLinksButton() {
   const saveToMine = async (item: SharedWebsiteLink): Promise<void> => {
     setSavingId(item.id);
     try {
-      await saveSharedWebsiteLinkToCommon(item.id);
+      if (isDesktopClient()) {
+        /* 桌面客户端：用快照在本地新建常用链接（名称 + 网址；凭据留空，凭据只属于个人链接） */
+        const created = await createCommonWebsiteLink(1);
+        await updateWebsiteLink(created.id, { name: item.name ?? null, url: item.url ?? '' });
+      } else {
+        await saveSharedWebsiteLinkToCommon(item.id);
+      }
       await queryClient.invalidateQueries({ queryKey: ['common-website-links'] });
       toast.success(tr('已保存到我的常用网站链接'));
     } catch (cause) {
@@ -171,6 +180,7 @@ export function SharedWebsiteLinksButton() {
           className="overflow-hidden p-0"
         >
           <div className="flex max-h-[min(640px,calc(100vh-140px))] flex-col">
+            {isDesktopClient() ? <SharedCloudLoginBar onSignedIn={() => void manualSync()} /> : null}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-4 py-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-1">
