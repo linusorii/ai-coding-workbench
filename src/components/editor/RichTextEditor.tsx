@@ -13,7 +13,9 @@ import type { EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Image from '@tiptap/extension-image';
+import { TableKit } from '@tiptap/extension-table';
 import { Attachment } from './attachment';
+import { TableMenu } from './TableMenu';
 import { useAttachmentPreview } from './useAttachmentPreview';
 import { toast } from 'sonner';
 import {
@@ -51,10 +53,12 @@ import { tr } from '@/lib/i18n';
 /**
  * 提示词富文本编辑器（Tiptap + shadcn 按钮）。
  *
- * 只做提示词真正需要的格式：加粗 / 斜体 / 删除线 / 行内代码 / 列表 / 引用 / 撤销，
+ * 只做提示词真正需要的格式：加粗 / 斜体 / 删除线 / 行内代码 / 列表 / 引用 / 表格 / 撤销，
  * 外加粘贴或拖入的截图与文件：统一上传到项目专属文件夹后，正文里只插入一个
  * 附件标签（文件名+后缀的链接），hover / 点击预览由 useAttachmentPreview 统一负责。
- * 不引入标题层级、颜色——提示词会被复制进各种 AI 工具，格式越简单越不容易变形。
+ * 不引入颜色——提示词会被复制进各种 AI 工具，格式越简单越不容易变形。
+ * 表格用于承载对照类内容（方案对比、参数表）：结构化粘贴保留为表格节点，
+ * 工具栏提供插入与增删行列 / 合并拆分 / 表头切换 / 删除表格。
  *
  * `initialHtml` 只在挂载时读取；切换编辑对象由调用方用 `key` 强制重挂载，
  * 从而避免"受控编辑器把光标顶回开头"这类问题。
@@ -115,6 +119,11 @@ function filesFrom(data: DataTransfer | null): File[] {
 /** 剪贴板 HTML 里是否含内联 base64 图片（本应用复制出的图片、或其它网页的内联图） */
 function hasInlineImages(html: string): boolean {
   return /<img\b[^>]*\bsrc\s*=\s*["']?data:image\//i.test(html);
+}
+
+/** 剪贴板 HTML 里是否含表格（网页 / Word / Excel / 本应用复制出的内容） */
+function hasHtmlTable(html: string): boolean {
+  return /<table[\s>]/i.test(html);
 }
 
 /** 附件节点属性：正文只存引用，元数据全部来自 prompt_files */
@@ -183,6 +192,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false }),
       Placeholder.configure({ placeholder: placeholder ?? '' }),
       Image.configure({ allowBase64: true, inline: false }),
+      // 表格：不启用列宽拖拽手柄，列宽由内容自适应（存库只保留表格结构与合并属性）
+      TableKit.configure({ table: { resizable: false } }),
       Attachment,
     ],
     content: initialHtml,
@@ -194,13 +205,16 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         style: `min-height: ${minHeight}px`,
       },
       /**
-       * 粘贴：三种来源按「信息完整度」排序，先完整后部分。
+       * 粘贴：四种来源按「信息完整度」排序，先完整后部分。
        *
        * 1. 剪贴板 HTML 含内联 base64 图片（本应用复制出的内容、或其它网页的内联图）：
        *    先物化为附件再插入。这类剪贴板往往同时带一张位图 Files（系统位图通道），
        *    若先走 Files 会只剩一张图、丢掉文字与其余图片——所以 HTML 优先。
-       * 2. 纯文件（系统截图 / 资源管理器复制的文件）：上传为附件。
-       * 3. 其余交回 Tiptap 默认解析。
+       * 2. 剪贴板 HTML 含表格（网页 / Word / Excel / 本应用复制的表格）：交回 Tiptap 默认
+       *    解析为表格节点。Excel / Word 的剪贴板常同时带一张位图预览（Files），
+       *    若先走 Files 会把整张表换成一张图片——所以表格也优先于 Files。
+       * 3. 纯文件（系统截图 / 资源管理器复制的文件）：上传为附件。
+       * 4. 其余交回 Tiptap 默认解析。
        */
       handlePaste: (_view, event) => {
         const html = event.clipboardData?.getData('text/html') ?? '';
@@ -209,6 +223,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
           void insertInlineImages(html);
           return true;
         }
+        if (hasHtmlTable(html)) return false;
         const files = filesFrom(event.clipboardData);
         if (files.length) {
           event.preventDefault();
@@ -361,6 +376,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
    */
   const onWrapperPaste = (event: ReactClipboardEvent<HTMLDivElement>): void => {
     if (event.defaultPrevented) return;
+    if (hasHtmlTable(event.clipboardData?.getData('text/html') ?? '')) return;
     const files = filesFrom(event.clipboardData);
     if (!files.length) return;
     event.preventDefault();
@@ -442,6 +458,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
           () => editor.chain().focus().toggleBlockquote().run(),
           <Quote size={14} />,
         )}
+        <TableMenu editor={editor} />
         <Separator orientation="vertical" className="mx-1 h-4" />
         {tool(
           tr('清除格式'),

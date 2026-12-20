@@ -203,7 +203,7 @@ function PromptForm({
               promptId={prompt.id}
               projectId={prompt.project_id}
               initialHtml={toEditorHtml(content)}
-              placeholder={tr('粘贴完整提示词，支持加粗、列表、代码')}
+              placeholder={tr('粘贴完整提示词，支持加粗、列表、代码、表格')}
               minHeight={260}
               onChange={setContent}
               onBusyChange={trackBusy}

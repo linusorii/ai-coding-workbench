@@ -105,7 +105,7 @@ function stripEditorArtifacts(holder: HTMLElement): void {
  */
 function selectionText(root: HTMLElement): string {
   let out = '';
-  const walk = (node: Node): void => {
+  const walk = (node: Node, inCell: boolean): void => {
     if (node.nodeType === Node.TEXT_NODE) {
       out += node.nodeValue ?? '';
       return;
@@ -128,11 +128,22 @@ function selectionText(root: HTMLElement): string {
       out += kind === 'image' ? (name ? `[图片: ${name}]` : '[图片]') : name;
       return;
     }
-    for (const child of Array.from(element.childNodes)) walk(child);
-    if (BLOCK_TAGS.has(tag)) out += '\n';
+    const insideCell = inCell || tag === 'TD' || tag === 'TH';
+    for (const child of Array.from(element.childNodes)) walk(child, insideCell);
+    if (tag === 'TD' || tag === 'TH') {
+      out += '\t';
+      return;
+    }
+    // 单元格内段落用空格分隔（不能换行，否则会打断「行=换行、列=Tab」的表格文本结构）
+    if (BLOCK_TAGS.has(tag)) out += inCell ? ' ' : '\n';
   };
-  for (const child of Array.from(root.childNodes)) walk(child);
-  return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  for (const child of Array.from(root.childNodes)) walk(child, false);
+  return out
+    .replace(/[ \t]+\t/g, '\t')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\t+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function snapshotFromHolder(holder: HTMLElement): RichSelectionSnapshot | null {

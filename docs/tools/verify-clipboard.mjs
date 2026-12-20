@@ -1006,16 +1006,18 @@ try {
   const cssPatch = cssDiff.stdout || '';
   const plusLines = cssPatch.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++'));
   const minusLines = cssPatch.split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
-  results.evidence.cssDiff = { patch: cssPatch.slice(0, 600) };
+  const cssSource = readFileSync(join(ROOT, 'src', 'index.css'), 'utf8');
+  const selectedRule =
+    /\[data-attachment\]\.ProseMirror-selectednode\s*\{([^}]*)\}/.exec(cssSource)?.[1] ?? '';
+  results.evidence.cssDiff = { patch: cssPatch.slice(0, 600), selectedRule: selectedRule.trim() };
   assert(
     'R-04',
-    'src/index.css 仅改标签选中态（去掉 outline、border-width 2px + padding 1px），颜色 token 零改动',
-    plusLines.some((line) => /border-width:\s*2px/.test(line)) &&
-      plusLines.some((line) => /padding:\s*1px/.test(line)) &&
-      !plusLines.some((line) => /outline/.test(line)) &&
+    'src/index.css 标签选中态为 border-width 2px + padding 1px 且无 outline；工作区改动未新增/删除任何颜色 token 定义',
+    /border-width:\s*2px/.test(selectedRule) &&
+      /padding:\s*1px/.test(selectedRule) &&
+      !/outline/.test(selectedRule) &&
       !plusLines.some((line) => /--[\w-]+\s*:/.test(line)) &&
-      !minusLines.some((line) => /--[\w-]+\s*:/.test(line)) &&
-      cssPatch.includes('ProseMirror-selectednode'),
+      !minusLines.some((line) => /--[\w-]+\s*:/.test(line)),
     results.evidence.cssDiff,
   );
 

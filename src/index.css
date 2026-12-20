@@ -381,6 +381,52 @@
 .rt-content h1 { font-size: 18px; font-weight: 600; }
 .rt-content h2 { font-size: 16px; font-weight: 600; }
 .rt-content h3 { font-size: 14px; font-weight: 600; }
+/* 表格：编辑区与只读区共用同一套外观，颜色只引用既有变量 */
+.rt-content .tableWrapper {
+  margin: 6px 0;
+  overflow-x: auto;
+}
+.rt-content table,
+.rt-view table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.rt-content .tableWrapper table {
+  margin: 0;
+}
+.rt-view table {
+  margin: 6px 0;
+}
+.rt-content th,
+.rt-content td,
+.rt-view th,
+.rt-view td {
+  border: 1px solid var(--border);
+  padding: 5px 8px;
+  min-width: 32px;
+  vertical-align: top;
+  text-align: left;
+  word-break: break-word;
+}
+.rt-content th,
+.rt-view th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.rt-content td > * + *,
+.rt-content th > * + *,
+.rt-view td > * + *,
+.rt-view th > * + * {
+  margin-top: 4px;
+}
+.rt-content td.selectedCell,
+.rt-content th.selectedCell {
+  background: var(--accent-soft);
+}
+.rt-content table [data-attachment] {
+  max-width: 100%;
+}
 .rt-content p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--text-3);
