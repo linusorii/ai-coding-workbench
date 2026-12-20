@@ -356,21 +356,21 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 部署
 
-- **前端**：发布到 WorkBuddy 托管（同一个应用 `wbapp_NrYNXZWLGZywKo9qioYAp1`），
-  分享链接 <https://promptdesk-44591.app.workbuddy.host/>。
-- **后端**：WorkBuddy 云服务（数据库 / 认证 / RPC），与前端同域，无需另外部署；
-  表与函数（`profiles` / `projects` / `prompt_files` / `prompt_groups`、`arrange_projects` 等）随迁移脚本已经生效。
+线上实例跑的是**同一套宿主**，只是运行形态不同（见 `server/local-server.mjs` 的 `publicMode`）：页面公开、数据由账号会话与 owner 隔离保护，`/host/*`（桌面原生能力）关闭。
 
-云端启动命令：
+- **应用**：`wbapp_R02ysNJWC26WbRQyuQ6kHr`（名称「AI创作工作栈」），云服务 endpoint `https://promptdesk-76162.app.workbuddy.host`；前端凭据唯一来源 `src/cloud/config.ts` 的 `publicConfig`。
+- **运行时**：`scripts/production.mjs`（`dist` 缺失才构建）→ `server/public-server.mjs`（首启写入 `server/seed/db.seed.json`，数据落在 `PD_HOME/data/db.json`）。
+- **启动命令**（平台 `startCmd` 单条，不依赖 shell）：
 
 ```
-npm install --include=dev
-npm run build && node scripts/serve.mjs
+npm install --no-audit --no-fund --include=dev
+node scripts/production.mjs
 ```
 
-为什么需要 `scripts/serve.mjs`：平台的 startCmd **不经过 shell 展开**，
-`--port $PORT` 会退化成没有值的 `--port` 直接报错；而 `vite.config.ts` 的端口回退是本地用的 42433。
-这个脚本优先读 `PORT`、否则退回 3000，再显式传给 `vite preview`。
+之所以用 Node 入口而不是 `npm run build && node …`：平台的 `startCmd` **不经过 shell 展开**，`&&` 不会被解释成两条命令；`scripts/serve.mjs`（`vite preview` 静态服务）只在「纯静态 + 云端数据库」形态下使用，不带后端 API。
+
+- **初始数据**：`server/seed/db.seed.json` 由 `node scripts/build-cloud-seed.mjs` 生成（内置管理员拥有 14 个种子项目），仅在数据目录为空时写入，不覆盖已有数据。
+- **发布约束**：该目录此前发布到过另一个 WorkBuddy 账号的应用，`workbuddy_sites_deploy` 会返回 `SITES_ACCOUNT_MISMATCH`（`retryable:false`）；绑定记录在平台侧，本地删除 `.wbapp_*.genie` / `applications.yaml` 无效。必须在创建该应用的账号下发布，或把项目放到未被绑定的新目录再发布。
 
 `base` 必须是 `/`：相对 `./` 在 `/projects/1` 这类深层路由刷新时会把 assets 解析到 `/projects/assets`，直接 404。
 

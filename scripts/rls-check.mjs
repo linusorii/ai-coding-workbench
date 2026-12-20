@@ -8,7 +8,8 @@
  *
  * 用法：
  *   1) 另开一个终端跑 `npm run dev`（vite 42433 + 本地数据服务 42435）
- *   2) node scripts/rls-check.mjs
+ *   2) 提供测试凭据（不再内置任何默认值：账号、密码、他人 uid 全部由环境变量传入）
+ *        RLS_A_EMAIL=... RLS_A_PASSWORD=... RLS_OTHER_UID=... node scripts/rls-check.mjs
  *   3) 可选：提供第二个租户凭据跑"双身份隔离"用例
  *        RLS_B_EMAIL=... RLS_B_PASSWORD=... node scripts/rls-check.mjs
  *
@@ -20,12 +21,20 @@ import { writeFileSync } from 'node:fs';
 
 const PORT = Number(process.env.CDP_PORT ?? 9691);
 const BASE = process.env.RLS_BASE ?? 'http://127.0.0.1:42433';
-const EMAIL_A = process.env.RLS_A_EMAIL ?? 'amti6552@agent.qq.com';
-const PASSWORD_A = process.env.RLS_A_PASSWORD ?? 'Promptdesk2026';
+const EMAIL_A = process.env.RLS_A_EMAIL ?? '';
+const PASSWORD_A = process.env.RLS_A_PASSWORD ?? '';
 const EMAIL_B = process.env.RLS_B_EMAIL ?? '';
 const PASSWORD_B = process.env.RLS_B_PASSWORD ?? '';
-/** 用于"越权写"用例：把它当作"别人的 uid"（这里用另一个已知租户的 id） */
-const OTHER_UID = process.env.RLS_OTHER_UID ?? '2112866301125861376';
+/** 用于"越权写"用例：把它当作"别人的 uid"（由调用方传入，不写死任何租户 id） */
+const OTHER_UID = process.env.RLS_OTHER_UID ?? '';
+
+if (!EMAIL_A || !PASSWORD_A || !OTHER_UID) {
+  console.error(
+    '缺少测试凭据：需要 RLS_A_EMAIL / RLS_A_PASSWORD / RLS_OTHER_UID；' +
+      '仓库不再内置任何测试账号或租户 id（旧应用凭据已全部移除）。',
+  );
+  process.exit(1);
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [

@@ -10,13 +10,15 @@
  *   · `/host/invoke` 原生能力通道（server/host-api.mjs，预加载桥 window.promptdeskNative 调用）
  *   · 其它路径       `dist/` 静态产物（SPA fallback 到 index.html）
  *
- * 客户端约束：
- *   · 只监听 127.0.0.1；首选端口 42433，被其它程序占用时顺延；
- *   · 启动生成一次性密钥：入口 `/?key=<key>` 校验后下发 HttpOnly + SameSite=Strict 会话 Cookie 并 302 去掉 key，
- *     之后同源请求凭 Cookie 访问；脚本 / 工具可用 `x-pd-key` 请求头；
- *   · 拒绝非回环 Host、跨源 Origin 与 cross-site 请求；不再下发通配 CORS；
- *   · 单实例：runtime.json 指向的旧实例健康时，只打开入口并退出（桌面壳用 Electron 单实例锁，不走这条）；
- *   · 启动后自动打开默认浏览器（PD_NO_BROWSER=1 可关闭，供测试）。
+ * 两种运行形态（同一套实现，靠 `publicMode` 区分，不复制逻辑）：
+ *   · 客户端形态（默认）——只监听 127.0.0.1；启动生成一次性密钥，入口 `/?key=<key>` 换 HttpOnly 会话
+ *     Cookie，之后同源请求凭 Cookie 访问，脚本可用 `x-pd-key` 头；拒绝非回环 Host / 跨源 Origin / 跨站请求；
+ *     单实例复用 runtime.json；原生能力通道 `/host/invoke` 可用。
+ *   · 云端托管形态（`publicMode`）——监听 0.0.0.0:$PORT，页面本身公开访问（不再需要启动密钥），
+ *     数据由账号会话（`x-pd-account`）与 owner 隔离保护；`/host/invoke` 是桌面专属能力，线上关闭。
+ *
+ * 客户端约束（仅客户端形态）：首选端口 42433，被其它程序占用时顺延；启动后自动打开默认浏览器
+ * （PD_NO_BROWSER=1 可关闭，供测试）。
  */
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -228,6 +230,7 @@ async function serveStatic(res, method, distDir, pathname) {
  *   原生文件对话框（Electron 桌面壳传入 `dialog.showSaveDialog/showOpenDialog`；独立宿主留空走系统命令）
  * @param {null | (() => void)} [options.onQuit] 页面调用 `client:quit` 时的回调（桌面壳传 `() => app.quit()`）
  * @param {boolean} [options.silent]        不打印启动日志（桌面壳自带日志策略）
+ * @param {boolean} [options.publicMode]    云端托管形态：监听 0.0.0.0:$PORT、页面公开、关闭原生能力通道
  * @returns {Promise<{ origin: string, port: number, entryUrl: string, reused: boolean, close: () => Promise<void> }>}
  */
 export async function startLocalHost(options = {}) {
@@ -237,6 +240,7 @@ export async function startLocalHost(options = {}) {
     dialogs = null,
     onQuit = null,
     silent = false,
+    publicMode = process.env.PD_PUBLIC === '1',
   } = options;
   const log = (...args) => {
     if (!silent) console.log(...args);
@@ -248,8 +252,8 @@ export async function startLocalHost(options = {}) {
     log(`[promptdesk] 已把仓库遗留数据复制到客户端数据目录：${migrated.to}`);
   }
 
-  /* 2. 单实例：已有健康实例则只打开新入口并退出（仅独立宿主模式） */
-  if (reuseExisting) {
+  /* 2. 单实例：已有健康实例则只打开新入口并退出（仅客户端形态；云端形态每个实例独立） */
+  if (reuseExisting && !publicMode) {
     const existing = await runningInstance();
     if (existing) {
       /* 一键启动（浏览器宿主）直接进入总后台；桌面壳不使用复用分支，仍加载工作台 */
@@ -272,26 +276,34 @@ export async function startLocalHost(options = {}) {
   await ensureLocalData();
 
   let hostApi = null;
-  let currentPort = PREFERRED_PORT;
+  /** 云端形态只认平台注入的单一端口，不做顺延（容器只暴露一个端口） */
+  const preferredPort = publicMode ? Number(process.env.PORT ?? 3000) : PREFERRED_PORT;
+  const portTries = publicMode ? 1 : MAX_PORT_TRIES;
+  let currentPort = preferredPort;
 
   const server = createServer((req, res) => {
     void (async () => {
       const port = server.address()?.port ?? currentPort;
-      const url = new URL(req.url ?? '/', `http://${HOST}:${port}`);
+      /* 客户端形态用固定回环地址；云端形态按请求 Host 解析（域名由平台分配，不在代码里写死） */
+      const base = publicMode ? `http://${req.headers.host ?? 'localhost'}` : `http://${HOST}:${port}`;
+      const url = new URL(req.url ?? '/', base);
       const pathname = url.pathname;
 
-      if (!loopbackHost(req.headers.host, port)) {
-        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('只接受本机回环地址访问');
-        return;
-      }
-      if (req.headers.origin && !sameOrigin(req.headers.origin, port)) {
-        sendJson(res, 403, { error: '拒绝跨源请求' });
-        return;
-      }
-      if (req.headers['sec-fetch-site'] === 'cross-site') {
-        sendJson(res, 403, { error: '拒绝跨站请求' });
-        return;
+      /* 本机限制只在客户端形态生效：云端实例就是给域名访问的，不能按回环判断 */
+      if (!publicMode) {
+        if (!loopbackHost(req.headers.host, port)) {
+          res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('只接受本机回环地址访问');
+          return;
+        }
+        if (req.headers.origin && !sameOrigin(req.headers.origin, port)) {
+          sendJson(res, 403, { error: '拒绝跨源请求' });
+          return;
+        }
+        if (req.headers['sec-fetch-site'] === 'cross-site') {
+          sendJson(res, 403, { error: '拒绝跨站请求' });
+          return;
+        }
       }
 
       // 健康检查是唯一无需启动密钥的接口（只返回应用标识与版本，供单实例探测）
@@ -300,7 +312,8 @@ export async function startLocalHost(options = {}) {
         return;
       }
 
-      if (!authorized(req, url)) {
+      /* 云端形态没有启动密钥：页面公开，数据由账号会话与 owner 隔离保护 */
+      if (!publicMode && !authorized(req, url)) {
         if (pathname.startsWith('/api/') || pathname.startsWith('/host/')) {
           sendJson(res, 401, { error: '未授权的本机请求：请通过桌面客户端或 一键启动.bat 打开 AI创作工作栈' });
         } else {
@@ -311,7 +324,7 @@ export async function startLocalHost(options = {}) {
       }
 
       // 入口带 key：换会话 Cookie 后 302 到去掉 key 的地址（key 不留在地址栏与历史记录里）
-      if (url.searchParams.has('key')) {
+      if (!publicMode && url.searchParams.has('key')) {
         const next = new URL(url);
         next.searchParams.delete('key');
         const location = `${next.pathname}${next.search}` || '/';
@@ -325,6 +338,11 @@ export async function startLocalHost(options = {}) {
       }
 
       if (pathname.startsWith('/host/')) {
+        /* 原生能力通道（导出备份到本地磁盘 / 文件管理器定位 / 退出客户端）是桌面专属：线上不暴露 */
+        if (publicMode) {
+          sendJson(res, 501, { ok: false, error: '线上实例不支持本机原生能力' });
+          return;
+        }
         if (!hostApi) {
           sendJson(res, 503, { ok: false, error: '宿主尚未就绪' });
           return;
@@ -348,10 +366,10 @@ export async function startLocalHost(options = {}) {
     });
   });
 
-  /* 4. 监听首选端口；被非本应用占用时顺延到下一个空闲端口 */
+  /* 4. 监听端口；客户端形态被非本应用占用时顺延，云端形态只绑定平台给定端口 */
   let listening = false;
-  for (let attempt = 0; attempt < MAX_PORT_TRIES; attempt += 1) {
-    const port = PREFERRED_PORT + attempt;
+  for (let attempt = 0; attempt < portTries; attempt += 1) {
+    const port = preferredPort + attempt;
     try {
       await new Promise((resolve, reject) => {
         const onError = (error) => {
@@ -364,7 +382,7 @@ export async function startLocalHost(options = {}) {
         };
         server.once('error', onError);
         server.once('listening', onListening);
-        server.listen(port, HOST);
+        server.listen(port, publicMode ? '0.0.0.0' : HOST);
       });
       currentPort = port;
       listening = true;
@@ -374,11 +392,17 @@ export async function startLocalHost(options = {}) {
       throw error;
     }
   }
-  if (!listening) throw new Error(`端口 ${PREFERRED_PORT}–${PREFERRED_PORT + MAX_PORT_TRIES - 1} 均被占用，无法启动客户端`);
+  if (!listening) {
+    throw new Error(
+      publicMode
+        ? `端口 ${preferredPort} 被占用，无法启动线上实例`
+        : `端口 ${preferredPort}–${preferredPort + portTries - 1} 均被占用，无法启动客户端`,
+    );
+  }
 
-  const origin = `http://${HOST}:${currentPort}`;
-  if (currentPort !== PREFERRED_PORT) {
-    log(`[promptdesk] 端口 ${PREFERRED_PORT} 已被其它程序占用，改用 ${currentPort}`);
+  const origin = `${publicMode ? 'http://0.0.0.0' : `http://${HOST}`}:${currentPort}`;
+  if (!publicMode && currentPort !== preferredPort) {
+    log(`[promptdesk] 端口 ${preferredPort} 已被其它程序占用，改用 ${currentPort}`);
   }
   let closing = false;
   const shutdown = async () => {
@@ -392,37 +416,42 @@ export async function startLocalHost(options = {}) {
     });
     await unlink(paths.runtimeFile).catch(() => undefined);
   };
-  hostApi = createHostApi({
-    paths,
-    origin,
-    startedAt: STARTED_AT,
-    getSnapshot: getDataSnapshot,
-    importData: importDataPayload,
-    dialogs,
-    quit: () => {
-      if (onQuit) onQuit();
-      else void shutdown();
-    },
-  });
+  if (publicMode) {
+    /* 云端实例没有可用的原生能力（文件对话框 / 退出客户端都无意义），不创建通道 */
+    hostApi = null;
+  } else {
+    hostApi = createHostApi({
+      paths,
+      origin,
+      startedAt: STARTED_AT,
+      getSnapshot: getDataSnapshot,
+      importData: importDataPayload,
+      dialogs,
+      quit: () => {
+        if (onQuit) onQuit();
+        else void shutdown();
+      },
+    });
 
-  /* 5. 登记运行中实例（单实例探测 + 启动器复用入口） */
-  const runtime = {
-    app: 'promptdesk',
-    version: paths.version,
-    pid: process.pid,
-    port: currentPort,
-    origin,
-    key: KEY,
-    startedAt: STARTED_AT,
-    home: paths.home,
-    dataDir: paths.dataDir,
-    dbFile: paths.dbFile,
-  };
-  await writeRuntime(runtime);
+    /* 5. 登记运行中实例（单实例探测 + 启动器复用入口）；云端实例不写 runtime，避免与本机客户端混淆 */
+    const runtime = {
+      app: 'promptdesk',
+      version: paths.version,
+      pid: process.pid,
+      port: currentPort,
+      origin,
+      key: KEY,
+      startedAt: STARTED_AT,
+      home: paths.home,
+      dataDir: paths.dataDir,
+      dbFile: paths.dbFile,
+    };
+    await writeRuntime(runtime);
+  }
 
-  /* 桌面壳加载工作台入口；浏览器/一键启动加载总后台入口 */
-  const entryUrl = `${origin}/?key=${encodeURIComponent(KEY)}`;
-  const browserEntryUrl = `${origin}/admin?key=${encodeURIComponent(KEY)}`;
+  /* 桌面壳加载工作台入口；浏览器/一键启动加载总后台入口（云端形态页面公开，不需要启动密钥） */
+  const entryUrl = publicMode ? `${origin}/` : `${origin}/?key=${encodeURIComponent(KEY)}`;
+  const browserEntryUrl = publicMode ? `${origin}/admin` : `${origin}/admin?key=${encodeURIComponent(KEY)}`;
   if (!silent) {
     console.log('\n  AI创作工作栈 客户端已启动');
     console.log(`  页面：${origin}`);
@@ -430,7 +459,7 @@ export async function startLocalHost(options = {}) {
     console.log(`  备份：${paths.backupsDir}`);
     console.log('  关闭本窗口或按 Ctrl+C 即可停止客户端\n');
   }
-  if (openBrowser) openUrl(browserEntryUrl);
+  if (openBrowser && !publicMode) openUrl(browserEntryUrl);
   return { origin, port: currentPort, entryUrl, browserEntryUrl, reused: false, close: shutdown };
 }
 

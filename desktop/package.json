@@ -1,6 +1,6 @@
 {
   "name": "promptdesk-desktop",
-  "version": "0.14.8",
+  "version": "0.14.9",
   "private": true,
   "description": "PromptDesk 桌面客户端（Electron 外壳 + 内嵌本地宿主）",
   "type": "module",

@@ -11,9 +11,9 @@ import type { Database } from './schema';
  * 不在其它任何文件里再写一份 endpoint / publishableKey —— 换环境时只改这里。
  */
 export const publicConfig = {
-  endpoint: 'https://promptdesk-44591.app.workbuddy.host',
+  endpoint: 'https://promptdesk-76162.app.workbuddy.host',
   oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
-  publishableKey: 'wbpk_NrYNXZWLGZywKo9qioYAp1_1ku62KlFWEV9NLTo8hiUWV66WxjH0kup',
+  publishableKey: 'wbpk_R02ysNJWC26WbRQyuQ6kHr_FalHcfVmxQwHJCwNOqKgKhMIcP0gWZg4',
 } as const;
 
 /** 全应用共用的云端客户端：auth / database 共用一个 session。 */
