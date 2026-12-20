@@ -9,6 +9,9 @@ import { tr } from '@/lib/i18n';
 /** 插入网格的最大范围（行 × 列） */
 const MAX_ROWS = 5;
 const MAX_COLS = 6;
+/** 自定义行列数上限（行 / 列） */
+const CUSTOM_MAX_ROWS = 50;
+const CUSTOM_MAX_COLS = 20;
 
 type TableCommand =
   | 'addRowBefore'
@@ -47,6 +50,17 @@ const CELL_COMMANDS: Array<{ id: TableCommand; label: string }> = [
 export function TableMenu({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<{ rows: number; cols: number } | null>(null);
+  const [customRows, setCustomRows] = useState('3');
+  const [customCols, setCustomCols] = useState('3');
+  const customRowValue = Number(customRows);
+  const customColValue = Number(customCols);
+  const customValid =
+    Number.isInteger(customRowValue) &&
+    customRowValue >= 1 &&
+    customRowValue <= CUSTOM_MAX_ROWS &&
+    Number.isInteger(customColValue) &&
+    customColValue >= 1 &&
+    customColValue <= CUSTOM_MAX_COLS;
 
   const inTable = editor.isActive('table');
   const enabled: Record<TableCommand, boolean> = {
@@ -150,7 +164,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
         <div
           role="group"
           aria-label={tr('选择表格行列数')}
-          className="grid grid-cols-6 gap-[3px] px-1"
+          className="grid grid-cols-[repeat(6,18px)] gap-1 px-1"
           onMouseLeave={() => setHover(null)}
         >
           {Array.from({ length: MAX_ROWS }, (_, rowIndex) =>
@@ -165,7 +179,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
                   data-table-cell={`${rows}-${cols}`}
                   aria-label={tr('插入 {rows} 行 {cols} 列表格', { rows, cols })}
                   className={cn(
-                    'h-[18px] w-[18px] rounded-[3px] border transition-colors',
+                    'h-[18px] w-[18px] rounded-[3px] border p-0 transition-colors',
                     active
                       ? 'border-brand bg-brand-soft'
                       : 'border-line-strong bg-surface-2 hover:border-brand',
@@ -177,6 +191,64 @@ export function TableMenu({ editor }: { editor: Editor }) {
               );
             }),
           )}
+        </div>
+
+        <div className="mt-2 border-t border-line-soft px-1 pt-2" data-table-custom="">
+          <div className="mb-1 flex items-center justify-between">
+            <span className="text-[11px] font-medium text-ink-2">{tr('自定义行列数')}</span>
+            <span className="text-[10.5px] text-ink-3">{tr('1–50 行 · 1–20 列')}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="number"
+              min={1}
+              max={CUSTOM_MAX_ROWS}
+              inputMode="numeric"
+              value={customRows}
+              data-table-custom-rows=""
+              aria-label={tr('行数')}
+              onChange={(event) => setCustomRows(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && customValid) {
+                  event.preventDefault();
+                  insertTable(customRowValue, customColValue);
+                }
+              }}
+              className="h-7 w-[52px] rounded-md border border-line-strong bg-surface-2 px-1.5 text-center text-[12px] text-ink-1 outline-none transition-colors focus:border-brand"
+            />
+            <span className="shrink-0 text-[11px] text-ink-3">{tr('行')}</span>
+            <input
+              type="number"
+              min={1}
+              max={CUSTOM_MAX_COLS}
+              inputMode="numeric"
+              value={customCols}
+              data-table-custom-cols=""
+              aria-label={tr('列数')}
+              onChange={(event) => setCustomCols(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && customValid) {
+                  event.preventDefault();
+                  insertTable(customRowValue, customColValue);
+                }
+              }}
+              className="h-7 w-[52px] rounded-md border border-line-strong bg-surface-2 px-1.5 text-center text-[12px] text-ink-1 outline-none transition-colors focus:border-brand"
+            />
+            <span className="shrink-0 text-[11px] text-ink-3">{tr('列')}</span>
+            <Button
+              type="button"
+              size="sm"
+              data-table-custom-insert=""
+              disabled={!customValid}
+              onClick={() => {
+                if (!customValid) return;
+                insertTable(customRowValue, customColValue);
+              }}
+              className="ml-auto h-7 px-3 text-[12px]"
+            >
+              {tr('插入')}
+            </Button>
+          </div>
         </div>
 
         <div className="my-2 h-px bg-line-soft" />

@@ -5,6 +5,10 @@ import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
 import { Button } from '@/components/ui/button';
 import { GlobalNotebooksButton } from '@/components/GlobalNotebooksButton';
+import { SharedNotebooksButton } from '@/components/SharedNotebooksButton';
+import { CommonWebsiteLinksButton } from '@/components/CommonWebsiteLinksButton';
+import { SharedWebsiteLinksButton } from '@/components/SharedWebsiteLinksButton';
+import { SharedSyncWatcher } from '@/components/SharedSyncWatcher';
 import { useI18n } from '@/lib/i18n';
 import type { Messages } from '@/lib/i18n';
 
@@ -85,6 +89,8 @@ export default function Topbar({
   const { isAdmin } = useAuth();
   const { t } = useI18n();
   const crumbs = crumbsFor(location.pathname, t);
+  const onWebsites = location.pathname.startsWith('/websites');
+  const onProjects = location.pathname.startsWith('/projects');
 
   return (
     <header
@@ -134,9 +140,25 @@ export default function Topbar({
         })}
       </nav>
 
+      <SharedSyncWatcher />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {/* 全局记事本：按钮带数量统计，弹窗可拖动调整尺寸并记住（见 GlobalNotebooksButton） */}
-        <GlobalNotebooksButton />
+        {/* 顶栏全局动作按内容域区分：
+            · AI编程项目：共享记事本 + 全局记事本；
+            · 网站链接：共享网站链接 + 常用网站链接（常用链接取代全局记事本）；
+            · 其它页面：保留全局记事本。 */}
+        {onWebsites ? (
+          <>
+            <SharedWebsiteLinksButton />
+            <CommonWebsiteLinksButton />
+          </>
+        ) : onProjects ? (
+          <>
+            <SharedNotebooksButton />
+            <GlobalNotebooksButton />
+          </>
+        ) : (
+          <GlobalNotebooksButton />
+        )}
 
         {!LOCAL_MODE && isAdmin ? (
           <button

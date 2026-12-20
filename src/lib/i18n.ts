@@ -36,6 +36,9 @@ const zh = {
   topbar: {
     breadcrumb: '面包屑',
     globalNotes: '全局记事本',
+    sharedNotes: '共享记事本',
+    commonLinks: '常用网站链接',
+    sharedLinks: '共享网站链接',
     dataBackup: '数据与备份',
     admin: '平台总后台',
     openMenu: '打开菜单',
@@ -437,6 +440,9 @@ const en: Messages = {
   topbar: {
     breadcrumb: 'Breadcrumb',
     globalNotes: 'Global notes',
+    sharedNotes: 'Shared notes',
+    commonLinks: 'Common links',
+    sharedLinks: 'Shared links',
     dataBackup: 'Data & Backup',
     admin: 'Admin console',
     openMenu: 'Open menu',

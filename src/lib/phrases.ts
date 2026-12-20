@@ -561,6 +561,183 @@ export const EN_PHRASES: Record<string, string> = {
   '删除表格': 'Delete table',
   '将光标置于表格内可增删行列与单元格': 'Place the cursor in a table to add, remove or merge cells',
   '粘贴完整提示词，支持加粗、列表、代码、表格': 'Paste the full prompt — bold, lists, code and tables supported',
+  '自定义行列数': 'Custom size',
+  '1–50 行 · 1–20 列': '1–50 rows · 1–20 columns',
+  '行数': 'Rows',
+  '列数': 'Columns',
+  '行': 'rows',
+  '列': 'columns',
+  '插入': 'Insert',
+  '共享记事本':
+    'Shared notes',
+  '共享网站链接':
+    'Shared links',
+  '平台审核通过后展示；内容为分享时的快照，只读不可修改。每小时自动更新，也可手动同步云端数据。':
+    'Shown after platform review; a read-only snapshot at share time, cannot be edited or deleted. Refreshes hourly automatically, or sync manually.',
+  '最近同步时间':
+    'Last synced',
+  '同步中…':
+    'Syncing…',
+  '同步云端数据':
+    'Sync cloud data',
+  '同步失败：{error}':
+    'Sync failed: {error}',
+  '正在同步共享记事本…':
+    'Syncing shared notes…',
+  '还没有审核通过的共享记事本':
+    'No approved shared notes yet',
+  '在全局记事本或项目记事本的操作菜单中点击「分享到共享记事本」，平台审核通过后会出现在这里。':
+    'Use “Share to shared notes” in a global or project notebook menu; approved items will appear here.',
+  '用户分享':
+    'Shared by users',
+  '平台分享':
+    'Shared by platform',
+  '（无文字内容）':
+    '(No text content)',
+  '查看内容':
+    'View content',
+  '保存到我的全局记事本':
+    'Save to my global notes',
+  '已保存到我的全局记事本':
+    'Saved to my global notes',
+  '只读快照，不可修改或删除':
+    'Read-only snapshot; cannot be edited or deleted',
+  '已是最新，没有新的共享记事本':
+    'Up to date — no new shared notes',
+  '同步完成：新增 {added} 条，更新 {updated} 条，移除 {removed} 条':
+    'Sync complete: {added} added, {updated} updated, {removed} removed',
+  '同步失败':
+    'Sync failed',
+  '分享到共享记事本':
+    'Share to shared notes',
+  '已提交分享，平台审核通过后将在共享记事本中展示':
+    'Shared — it will appear in shared notes after platform review',
+  '分享失败':
+    'Share failed',
+  '分享到共享网站链接':
+    'Share to shared links',
+  '已提交分享，平台审核通过后将在共享网站链接中展示':
+    'Shared — it will appear in shared links after platform review',
+  '不归属任何集合的常用网站链接；分享链接里保存的条目也会出现在这里。':
+    'Common website links not assigned to any collection; links saved from shared links also appear here.',
+  '还没有常用网站链接':
+    'No common website links yet',
+  '点击右上角「新增网站链接」录入，或在共享网站链接中把审核通过的条目「保存到我的常用网站链接」。':
+    'Click “Add website link” above, or use “Save to my common links” on an approved shared link.',
+  '平台审核通过后展示；只读快照，不可修改或删除；可保存到我的常用网站链接。每小时自动更新。':
+    'Shown after platform review; read-only snapshot, cannot be edited or deleted. Save to your common links if needed. Refreshes hourly.',
+  '已是最新，没有新的共享网站链接':
+    'Up to date — no new shared links',
+  '搜索名称、网址或来源':
+    'Search name, URL or source',
+  '共 {count} 条共享网站链接':
+    '{count} shared links',
+  '正在同步共享网站链接…':
+    'Syncing shared links…',
+  '还没有审核通过的共享网站链接':
+    'No approved shared links yet',
+  '在你的网站链接集合或常用网站链接的操作菜单中点击「分享到共享网站链接」，平台审核通过后会出现在这里。':
+    'Use “Share to shared links” in a collection or common link menu; approved items will appear here.',
+  '没有匹配「{keyword}」的共享网站链接。':
+    'No shared links match “{keyword}”.',
+  '保存到我的常用网站链接':
+    'Save to my common links',
+  '已保存到我的常用网站链接':
+    'Saved to my common links',
+  '搜索编号、名称、内容或分享人':
+    'Search code, name, content or sharer',
+  '来源分类':
+    'Source',
+  '全部来源':
+    'All sources',
+  '全部状态':
+    'All statuses',
+  '待审核':
+    'Pending review',
+  '审核通过':
+    'Approved',
+  '无效':
+    'Invalid',
+  '异议':
+    'Disputed',
+  '审核状态':
+    'Review status',
+  '审核状态已更新':
+    'Review status updated',
+  '管理用户分享与平台分享的共享记事本。用户分享默认「待审核」，审核通过后才会下发给用户端；平台可新建平台分享并编辑内容。':
+    'Manage user- and platform-shared notes. User shares start as Pending review and are only delivered after approval; platform shares can be created and edited here.',
+  '管理用户分享与平台分享的共享网站链接。用户分享默认「待审核」，审核通过后才会下发给用户端；平台可新建平台分享并编辑内容。':
+    'Manage user- and platform-shared website links. User shares start as Pending review and are only delivered after approval; platform shares can be created and edited here.',
+  '新建平台分享':
+    'New platform share',
+  '当前结果：':
+    'Results: ',
+  '待审核：':
+    'Pending: ',
+  '来源：来源分类支持「用户分享 / 平台分享」，状态筛选不含已删除项。':
+    'Source: user or platform shares; status filter excludes deleted items.',
+  '内容摘要':
+    'Content excerpt',
+  '来源':
+    'Source',
+  '来源上下文':
+    'Source context',
+  '查看 / 编辑':
+    'View / Edit',
+  '共享记事本加载失败：{error}':
+    'Failed to load shared notes: {error}',
+  '共享网站链接加载失败：{error}':
+    'Failed to load shared links: {error}',
+  '没有匹配的共享记事本':
+    'No matching shared notes',
+  '没有匹配的共享网站链接':
+    'No matching shared links',
+  '还没有共享记事本分享':
+    'No shared notes yet',
+  '还没有共享网站链接分享':
+    'No shared links yet',
+  '新建平台分享记事本':
+    'New platform-shared notebook',
+  '编辑共享记事本 · {code}':
+    'Edit shared notebook · {code}',
+  '新建平台分享网站链接':
+    'New platform-shared website link',
+  '编辑共享网站链接 · {code}':
+    'Edit shared website link · {code}',
+  '请填写名称':
+    'Please enter a name',
+  '请填写共享记事本内容':
+    'Please enter shared notebook content',
+  '平台分享已创建并直接审核通过':
+    'Platform share created and approved',
+  '共享记事本已保存':
+    'Shared notebook saved',
+  '共享网站链接已保存':
+    'Shared website link saved',
+  '来源：':
+    'Source: ',
+  '来源上下文：':
+    'Source context: ',
+  '来源集合：':
+    'Source collection: ',
+  '共享记事本名称':
+    'Shared notebook name',
+  '正文（富文本）':
+    'Content (rich text)',
+  '输入共享记事本正文':
+    'Enter shared notebook content',
+  '网站名称（可选）':
+    'Website name (optional)',
+  '登录账号（可选）':
+    'Login account (optional)',
+  '登录密码（可选）':
+    'Login password (optional)',
+  '账号 / 密码':
+    'Account / Password',
+  '账号统计 · 共享内容审核':
+    'Account stats · shared content review',
+  '· 共享内容需审核通过后对用户端可见':
+    '· Shared content is visible to users after review',
 };
 
 export const ZH_PHRASES: Record<string, string> = {};

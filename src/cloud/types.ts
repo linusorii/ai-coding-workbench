@@ -136,6 +136,85 @@ export interface WebsiteLink {
   updated_at: string;
 }
 
+/** 共享内容的来源分类：用户分享 / 平台分享 */
+export type SharedSourceKind = 'user' | 'platform';
+
+/** 共享内容的审核状态：待审核 / 审核通过 / 无效 / 异议 / 删除（删除项不再下发与展示） */
+export type SharedReviewStatus = 'pending' | 'approved' | 'invalid' | 'disputed' | 'deleted';
+
+/** 共享记事本：记事本内容的独立快照（复制而非引用），审核通过后对用户端下发 */
+export interface SharedNotebook {
+  id: number;
+  did: string;
+  /** 业务编号（SN-0001），服务端生成且只读 */
+  code: string;
+  name: string;
+  /** 快照正文（自包含：图片内联 data URL，非图片附件为文件名文本） */
+  content: string;
+  source_kind: SharedSourceKind;
+  source_owner_id: string | null;
+  source_owner_name: string | null;
+  /** 仅总后台列表返回；用户端同步/分享响应会剔除 */
+  source_owner_email?: string | null;
+  source_notebook_id: number | null;
+  source_project_id: number | null;
+  source_scope: 'global' | 'project' | 'platform';
+  /** 来源上下文：全局记事本 / 项目名 / 平台分享 */
+  source_context: string | null;
+  review_status: SharedReviewStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 共享网站链接：网站链接的独立快照（不含 keepalive 与个人登录状态） */
+export interface SharedWebsiteLink {
+  id: number;
+  did: string;
+  /** 业务编号（SL-0001） */
+  code: string;
+  name: string | null;
+  url: string | null;
+  username: string | null;
+  password: string | null;
+  login_status: WebsiteLoginStatus;
+  source_kind: SharedSourceKind;
+  source_owner_id: string | null;
+  source_owner_name: string | null;
+  source_owner_email?: string | null;
+  source_collection_id: number | null;
+  source_collection_name: string | null;
+  review_status: SharedReviewStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 增量同步响应：full=true 为全量；否则 items 为 updated_at >= since 的变化行（含非 approved 墓碑） */
+export interface SharedSyncResult<T> {
+  items: T[];
+  server_time: string;
+  full: boolean;
+}
+
+export type SharedNotebookPatch = Partial<
+  Pick<SharedNotebook, 'review_status' | 'name' | 'content'>
+>;
+
+export type SharedWebsiteLinkPatch = Partial<
+  Pick<SharedWebsiteLink, 'review_status' | 'name' | 'url' | 'username' | 'password' | 'login_status'>
+>;
+
+export interface PlatformSharedWebsiteLinkInput {
+  name?: string | null;
+  url: string;
+  username?: string | null;
+  password?: string | null;
+  login_status?: WebsiteLoginStatus;
+}
+
 export interface AdminAuditRow {
   id: number;
   actor_id: string;

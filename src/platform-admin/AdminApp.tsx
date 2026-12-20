@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { Boxes, ChevronDown, Gauge, LogOut, ShieldCheck, Users } from 'lucide-react';
+import { Boxes, ChevronDown, Gauge, Link2, LogOut, NotebookPen, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '@/cloud/auth';
 import { useI18n, tr } from '@/lib/i18n';
 import { desktopBridge } from '@/lib/desktop';
@@ -9,16 +9,21 @@ import { ErrorBoundary } from './ErrorBoundary';
 import AdminOverview from './pages/AdminOverview';
 import AdminTenants from './pages/AdminTenants';
 import AdminProjects from './pages/AdminProjects';
+import AdminSharedNotebooks from './pages/AdminSharedNotebooks';
+import AdminSharedWebsiteLinks from './pages/AdminSharedWebsiteLinks';
 import './admin.css';
 
 /**
- * 平台总后台外壳：只管理用户账号与规模统计（项目数 / 每个项目的提示词数量），
- * 不读取、不展示、不编辑提示词正文内容。
+ * 平台总后台外壳：管理用户账号与规模统计（项目数 / 每个项目的提示词数量），
+ * 以及共享内容（共享记事本 / 共享网站链接）的审核与平台分享管理；
+ * 租户个人提示词正文仍不读取、不展示、不编辑。
  */
 const NAV = [
   { to: '/admin', label: tr('运营概览'), icon: Gauge, end: true },
   { to: '/admin/accounts', label: tr('用户账号'), icon: Users },
   { to: '/admin/projects', label: tr('项目统计'), icon: Boxes },
+  { to: '/admin/shared-notebooks', label: tr('共享记事本'), icon: NotebookPen },
+  { to: '/admin/shared-website-links', label: tr('共享网站链接'), icon: Link2 },
 ] as ReadonlyArray<{ to: string; label: string; icon: typeof Gauge; end?: boolean }>;
 
 function Shell() {
@@ -36,9 +41,13 @@ function Shell() {
   const title =
     location.pathname.startsWith('/admin/projects')
       ? tr('项目统计')
-      : location.pathname.startsWith('/admin/accounts') || location.pathname.startsWith('/admin/tenants')
-        ? tr('用户账号')
-        : tr('运营概览');
+      : location.pathname.startsWith('/admin/shared-notebooks')
+        ? tr('共享记事本')
+        : location.pathname.startsWith('/admin/shared-website-links')
+          ? tr('共享网站链接')
+          : location.pathname.startsWith('/admin/accounts') || location.pathname.startsWith('/admin/tenants')
+            ? tr('用户账号')
+            : tr('运营概览');
   const displayName = profile?.display_name || session?.user.email?.split('@')[0] || tr('平台账号');
   const email = profile?.email || session?.user.email || '';
 
@@ -73,7 +82,7 @@ function Shell() {
 
         <div className="border-t border-white/10 px-2.5 py-3">
           <div className="flex items-center gap-1 truncate text-[10px] text-emerald-300/50">
-            <ShieldCheck size={11} /> {tr('仅账号与数量统计 · 不查看内容')}
+            <ShieldCheck size={11} /> {tr('账号统计 · 共享内容审核')}
           </div>
         </div>
       </aside>
@@ -82,7 +91,7 @@ function Shell() {
         <header className="z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-2 text-[13px] text-ink-2">
             <span className="truncate">{tr('平台总后台 /')} <b className="text-ink">{title}</b></span>
-            <span className="hidden truncate text-ink-3 xl:inline">{tr('· 只读账号与项目数量，不管理具体内容')}</span>
+            <span className="hidden truncate text-ink-3 xl:inline">{tr('· 共享内容需审核通过后对用户端可见')}</span>
           </div>
 
           <div className="relative flex shrink-0 items-center gap-3">
@@ -147,6 +156,8 @@ function Shell() {
                 <Route path="accounts" element={<AdminTenants />} />
                 <Route path="tenants" element={<Navigate to="/admin/accounts" replace />} />
                 <Route path="projects" element={<AdminProjects />} />
+                <Route path="shared-notebooks" element={<AdminSharedNotebooks />} />
+                <Route path="shared-website-links" element={<AdminSharedWebsiteLinks />} />
                 <Route path="prompts" element={<Navigate to="/admin/projects" replace />} />
                 <Route path="audit" element={<Navigate to="/admin" replace />} />
                 <Route path="*" element={<Navigate to="/admin" replace />} />

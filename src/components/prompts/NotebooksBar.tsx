@@ -31,6 +31,7 @@ import {
   moveNotebook,
   renameNotebook,
   reorderGlobalNotebooks,
+  shareNotebook,
   updateNotebookContent,
   updateNotebookPanelSize,
   type NotebookPanelSize,
@@ -321,6 +322,24 @@ export function NotebooksBar({
                               {tr('转为全局记事本')}
                             </button>
                           )}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-notebook-action="share"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
+                            onClick={() => {
+                              setMenuId(null);
+                              void shareNotebook(notebook.id)
+                                .then(() => {
+                                  toast.success(tr('已提交分享，平台审核通过后将在共享记事本中展示'));
+                                })
+                                .catch((cause: unknown) => {
+                                  toast.error(cause instanceof Error ? cause.message : tr('分享失败'));
+                                });
+                            }}
+                          >
+                            {tr('分享到共享记事本')}
+                          </button>
                           <button
                             type="button"
                             role="menuitem"

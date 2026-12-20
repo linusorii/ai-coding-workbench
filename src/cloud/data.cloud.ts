@@ -12,6 +12,11 @@ import {
   type ProjectNotebook,
   type Prompt,
   type PromptPatch,
+  type SharedNotebook,
+  type SharedNotebookPatch,
+  type SharedSyncResult,
+  type SharedWebsiteLink,
+  type SharedWebsiteLinkPatch,
   type TenantRow,
   type WebsiteCollection,
   type WebsiteGroup,
@@ -750,6 +755,107 @@ export async function moveNotebook(id: number, projectId: number | null): Promis
   const rows = (data as ProjectNotebook[] | null) ?? [];
   if (rows.length === 0) throw new CloudDataError('记事本不存在或无权修改');
   return rows[0];
+}
+
+/* -------- 常用网站链接（collection_id = null） -------- */
+
+export async function listCommonWebsiteLinks(): Promise<WebsiteLink[]> {
+  const result = await cloud.database.rpc('list_common_website_links');
+  return unwrap(result) as unknown as WebsiteLink[];
+}
+
+export async function createCommonWebsiteLink(sortOrder: number): Promise<WebsiteLink> {
+  const result = await cloud.database.rpc('create_common_website_link', { p_sort_order: sortOrder });
+  return unwrap(result) as unknown as WebsiteLink;
+}
+
+export async function reorderCommonWebsiteLinks(ids: number[]): Promise<void> {
+  const { error } = await cloud.database.rpc('reorder_common_website_links', { p_ids: ids });
+  if (error) throw friendly(error);
+}
+
+/* -------- 共享内容（快照 + 审核 + 增量同步） -------- */
+
+export async function syncSharedNotebooks(since: string | null = null): Promise<SharedSyncResult<SharedNotebook>> {
+  const result = await cloud.database.rpc('shared_notebooks_sync', { p_since: since });
+  return unwrap(result) as unknown as SharedSyncResult<SharedNotebook>;
+}
+
+export async function shareNotebook(notebookId: number): Promise<SharedNotebook> {
+  const result = await cloud.database.rpc('share_notebook_to_shared', { p_notebook_id: notebookId });
+  return unwrap(result) as unknown as SharedNotebook;
+}
+
+export async function saveSharedNotebookToGlobal(sharedId: number): Promise<ProjectNotebook> {
+  const result = await cloud.database.rpc('save_shared_notebook_to_global', { p_shared_id: sharedId });
+  return unwrap(result) as unknown as ProjectNotebook;
+}
+
+export async function syncSharedWebsiteLinks(
+  since: string | null = null,
+): Promise<SharedSyncResult<SharedWebsiteLink>> {
+  const result = await cloud.database.rpc('shared_website_links_sync', { p_since: since });
+  return unwrap(result) as unknown as SharedSyncResult<SharedWebsiteLink>;
+}
+
+export async function shareWebsiteLink(linkId: number): Promise<SharedWebsiteLink> {
+  const result = await cloud.database.rpc('share_website_link_to_shared', { p_link_id: linkId });
+  return unwrap(result) as unknown as SharedWebsiteLink;
+}
+
+export async function saveSharedWebsiteLinkToCommon(sharedId: number): Promise<WebsiteLink> {
+  const result = await cloud.database.rpc('save_shared_website_link_to_common', { p_shared_id: sharedId });
+  return unwrap(result) as unknown as WebsiteLink;
+}
+
+/* -------- 总后台共享内容管理 -------- */
+
+export async function listAdminSharedNotebooks(): Promise<SharedNotebook[]> {
+  const result = await cloud.database.rpc('admin_list_shared_notebooks');
+  return unwrap(result) as unknown as SharedNotebook[];
+}
+
+export async function createPlatformSharedNotebook(input: {
+  name: string;
+  content: string;
+}): Promise<SharedNotebook> {
+  const result = await cloud.database.rpc('admin_create_platform_shared_notebook', {
+    p_name: input.name,
+    p_content: input.content,
+  });
+  return unwrap(result) as unknown as SharedNotebook;
+}
+
+export async function updateAdminSharedNotebook(
+  id: number,
+  patch: SharedNotebookPatch,
+): Promise<SharedNotebook> {
+  const result = await cloud.database.rpc('admin_update_shared_notebook', { p_id: id, p_patch: patch });
+  return unwrap(result) as unknown as SharedNotebook;
+}
+
+export async function listAdminSharedWebsiteLinks(): Promise<SharedWebsiteLink[]> {
+  const result = await cloud.database.rpc('admin_list_shared_website_links');
+  return unwrap(result) as unknown as SharedWebsiteLink[];
+}
+
+export async function createPlatformSharedWebsiteLink(input: {
+  name?: string | null;
+  url: string;
+  username?: string | null;
+  password?: string | null;
+  login_status?: WebsiteLink['login_status'];
+}): Promise<SharedWebsiteLink> {
+  const result = await cloud.database.rpc('admin_create_platform_shared_website_link', { p_input: input });
+  return unwrap(result) as unknown as SharedWebsiteLink;
+}
+
+export async function updateAdminSharedWebsiteLink(
+  id: number,
+  patch: SharedWebsiteLinkPatch,
+): Promise<SharedWebsiteLink> {
+  const result = await cloud.database.rpc('admin_update_shared_website_link', { p_id: id, p_patch: patch });
+  return unwrap(result) as unknown as SharedWebsiteLink;
 }
 
 /* -------- 整库导入导出：只有单机版有意义 -------- */

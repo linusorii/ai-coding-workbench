@@ -563,11 +563,11 @@ async function main() {
       body: document.body.innerText,
     };
   })()`);
-  assert('D-05n', '后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台仅概览/用户账号/项目统计 3 项',
+  assert('D-05n', '后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台导航含概览/用户账号/项目统计/共享记事本/共享网站链接 5 项',
     admin.overlay?.color === 'rgba(0,0,0,0)' &&
       admin.overlay?.symbolColor === '#1c1c1c' &&
       admin.headerBg === 'rgb(255, 255, 255)' &&
-      JSON.stringify(admin.nav) === JSON.stringify(['运营概览', '用户账号', '项目统计']) &&
+      JSON.stringify(admin.nav) === JSON.stringify(['运营概览', '用户账号', '项目统计', '共享记事本', '共享网站链接']) &&
       admin.body.includes('提示词总数'),
     { path: admin.path, overlay: admin.overlay, headerBg: admin.headerBg, nav: admin.nav },
   );

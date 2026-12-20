@@ -11,6 +11,11 @@ import {
   type ProjectNotebook,
   type Prompt,
   type PromptPatch,
+  type SharedNotebook,
+  type SharedNotebookPatch,
+  type SharedSyncResult,
+  type SharedWebsiteLink,
+  type SharedWebsiteLinkPatch,
   type TenantRow,
   type WebsiteCollection,
   type WebsiteGroup,
@@ -518,6 +523,111 @@ export async function setTenantStatus(
 
 export async function fetchTenantNameMap(): Promise<Map<string, string>> {
   return new Map();
+}
+
+/* ---------------------------------------------------------------- 常用网站链接（不属于任何集合） */
+
+export async function listCommonWebsiteLinks(): Promise<WebsiteLink[]> {
+  return api<WebsiteLink[]>('/common-website-links');
+}
+
+export async function createCommonWebsiteLink(sortOrder: number): Promise<WebsiteLink> {
+  return api<WebsiteLink>('/common-website-links', {
+    method: 'POST',
+    body: JSON.stringify({ sort_order: sortOrder }),
+  });
+}
+
+export async function reorderCommonWebsiteLinks(ids: number[]): Promise<void> {
+  await api<void>('/common-website-links/reorder', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  });
+}
+
+/* ---------------------------------------------------------------- 共享内容（快照 + 审核 + 增量同步） */
+
+function syncQuery(since: string | null): string {
+  return since ? `?since=${encodeURIComponent(since)}` : '';
+}
+
+export async function syncSharedNotebooks(since: string | null = null): Promise<SharedSyncResult<SharedNotebook>> {
+  return api<SharedSyncResult<SharedNotebook>>(`/shared-notebooks/sync${syncQuery(since)}`);
+}
+
+export async function shareNotebook(notebookId: number): Promise<SharedNotebook> {
+  return api<SharedNotebook>('/shared-notebooks', {
+    method: 'POST',
+    body: JSON.stringify({ notebook_id: notebookId }),
+  });
+}
+
+export async function saveSharedNotebookToGlobal(sharedId: number): Promise<ProjectNotebook> {
+  return api<ProjectNotebook>(`/shared-notebooks/${sharedId}/save`, { method: 'POST', body: '{}' });
+}
+
+export async function syncSharedWebsiteLinks(
+  since: string | null = null,
+): Promise<SharedSyncResult<SharedWebsiteLink>> {
+  return api<SharedSyncResult<SharedWebsiteLink>>(`/shared-website-links/sync${syncQuery(since)}`);
+}
+
+export async function shareWebsiteLink(linkId: number): Promise<SharedWebsiteLink> {
+  return api<SharedWebsiteLink>('/shared-website-links', {
+    method: 'POST',
+    body: JSON.stringify({ website_link_id: linkId }),
+  });
+}
+
+export async function saveSharedWebsiteLinkToCommon(sharedId: number): Promise<WebsiteLink> {
+  return api<WebsiteLink>(`/shared-website-links/${sharedId}/save`, { method: 'POST', body: '{}' });
+}
+
+/* -------- 总后台共享内容管理 -------- */
+
+export async function listAdminSharedNotebooks(): Promise<SharedNotebook[]> {
+  return api<SharedNotebook[]>('/admin/shared-notebooks');
+}
+
+export async function createPlatformSharedNotebook(input: {
+  name: string;
+  content: string;
+}): Promise<SharedNotebook> {
+  return api<SharedNotebook>('/admin/shared-notebooks', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function updateAdminSharedNotebook(
+  id: number,
+  patch: SharedNotebookPatch,
+): Promise<SharedNotebook> {
+  return api<SharedNotebook>(`/admin/shared-notebooks/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function listAdminSharedWebsiteLinks(): Promise<SharedWebsiteLink[]> {
+  return api<SharedWebsiteLink[]>('/admin/shared-website-links');
+}
+
+export async function createPlatformSharedWebsiteLink(input: {
+  name?: string | null;
+  url: string;
+  username?: string | null;
+  password?: string | null;
+  login_status?: WebsiteLink['login_status'];
+}): Promise<SharedWebsiteLink> {
+  return api<SharedWebsiteLink>('/admin/shared-website-links', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function updateAdminSharedWebsiteLink(
+  id: number,
+  patch: SharedWebsiteLinkPatch,
+): Promise<SharedWebsiteLink> {
+  return api<SharedWebsiteLink>(`/admin/shared-website-links/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
 }
 
 /* ---------------------------------------------------------------- 导入 / 导出 */

@@ -288,6 +288,18 @@ async function focusEditorAtEnd(rootSel) {
   await ctrlEnd();
   await sleep(80);
 }
+async function setNativeValue(selector, value) {
+  const ok = await ev(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return false;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, ${JSON.stringify(value)});
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  if (!ok) throw new Error(`setNativeValue 找不到元素：${selector}`);
+  await sleep(120);
+}
 async function clearEditor(rootSel) {
   await focusEditorAtEnd(rootSel);
   await ctrlA();
@@ -709,6 +721,37 @@ try {
     results.evidence.c02,
   );
   assert('C-02b', '悬停网格显示尺寸提示「2 行 × 4 列」', sizeLabel.includes('2 行') && sizeLabel.includes('4 列'), { sizeLabel });
+  const gridMetrics = await evJson(`(() => {
+    const grid = document.querySelector('[data-table-popover] [role="group"]');
+    if (!grid) return null;
+    const cs = getComputedStyle(grid);
+    const cells = [...grid.children].map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    const round = (v) => Math.round(v * 10) / 10;
+    const firstRow = cells.slice(0, 6);
+    const colGaps = firstRow.slice(1).map((c, i) => round(c.x - (firstRow[i].x + firstRow[i].w)));
+    const rowGaps = [6, 12, 18, 24].map((start) => round(cells[start].y - (cells[start - 6].y + cells[start - 6].h)));
+    return {
+      gridTemplateColumns: cs.gridTemplateColumns,
+      rowGap: cs.rowGap,
+      columnGap: cs.columnGap,
+      cellWidths: firstRow.map((c) => round(c.w)),
+      cellHeights: cells.slice(0, 6).map((c) => round(c.h)),
+      colGaps,
+      rowGaps,
+    };
+  })()`);
+  results.evidence.g01 = gridMetrics;
+  assert(
+    'G-01',
+    '插入网格列宽固定 18px、行列间距一致（gap 4px）且相邻排列',
+    gridMetrics &&
+      gridMetrics.gridTemplateColumns.split(' ').length === 6 &&
+      gridMetrics.gridTemplateColumns.split(' ').every((value) => value === '18px') &&
+      gridMetrics.cellWidths.every((w) => w === 18) && gridMetrics.cellHeights.every((h) => h === 18) &&
+      gridMetrics.rowGap === '4px' && gridMetrics.columnGap === '4px' &&
+      gridMetrics.colGaps.every((gap) => gap === 4) && gridMetrics.rowGaps.every((gap) => gap === 4),
+    gridMetrics,
+  );
   await shot('表格-02-工具栏菜单.png');
 
   await mouseClick(gridCell24.x, gridCell24.y);
@@ -834,6 +877,40 @@ try {
     results.evidence.c09.tables === 0 && pressedAfterDelete === 'false',
     results.evidence.c09,
   );
+
+  /* G-03 / G-02：自定义行列数（越界禁用 → 4 行 × 7 列插入） */
+  await openTableMenu(CELL_TRIGGER);
+  const customInvalid = {};
+  await setNativeValue('[data-table-popover] [data-table-custom-rows]', '0');
+  customInvalid.rows0 = await ev(`document.querySelector('[data-table-popover] [data-table-custom-insert]')?.disabled`);
+  await setNativeValue('[data-table-popover] [data-table-custom-rows]', '51');
+  customInvalid.rows51 = await ev(`document.querySelector('[data-table-popover] [data-table-custom-insert]')?.disabled`);
+  await setNativeValue('[data-table-popover] [data-table-custom-rows]', '4');
+  await setNativeValue('[data-table-popover] [data-table-custom-cols]', '21');
+  customInvalid.cols21 = await ev(`document.querySelector('[data-table-popover] [data-table-custom-insert]')?.disabled`);
+  await setNativeValue('[data-table-popover] [data-table-custom-cols]', '7');
+  customInvalid.validDisabled = await ev(`document.querySelector('[data-table-popover] [data-table-custom-insert]')?.disabled`);
+  results.evidence.g03 = customInvalid;
+  assert(
+    'G-03',
+    '自定义行列输入：0 行 / 51 行 / 21 列等越界值禁用「插入」，合法值 4 行 × 7 列启用',
+    customInvalid.rows0 === true && customInvalid.rows51 === true && customInvalid.cols21 === true && customInvalid.validDisabled === false,
+    customInvalid,
+  );
+  await click('[data-table-popover] [data-table-custom-insert]');
+  await waitFor(() => ev(`!document.querySelector('[data-table-popover]')`), 3000, 80, '自定义插入后菜单关闭');
+  await waitFor(async () => (await tableInfo(CELL_EDITOR))?.count === 1, 3000, 100, '自定义 4×7 表格出现');
+  const customInserted = await tableInfo(CELL_EDITOR);
+  results.evidence.g02 = customInserted;
+  assert(
+    'G-02',
+    '自定义行列数插入 4 行 × 7 列（超出 5×6 网格）：行数 4、列数 7、首行 7 个表头单元格',
+    customInserted.rowCount === 4 && customInserted.colCount === 7 && customInserted.th === 7 && customInserted.rows.every((row) => row.length === 7),
+    { rowCount: customInserted.rowCount, colCount: customInserted.colCount, th: customInserted.th },
+  );
+  await clickCell(CELL_EDITOR, 0, 0);
+  await clickTableAction(CELL_TRIGGER, 'deleteTable');
+  await waitFor(async () => (await tableInfo(CELL_EDITOR))?.count === 0, 3000, 100, '清空自定义表格');
 
   /* C-10 菜单可反复开关 */
   const insertedSmall = await insertTableByGrid(CELL_TRIGGER, 1, 1);

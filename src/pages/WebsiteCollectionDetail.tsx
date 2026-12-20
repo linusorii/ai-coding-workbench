@@ -5,7 +5,7 @@ import { Globe, Loader2, Plus, Search, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/cloud/auth';
 import { useWebsiteCollection, useWebsiteLinks } from '@/cloud/hooks';
-import { createWebsiteLink, deleteWebsiteLink, reorderWebsiteLinks, updateWebsiteLink } from '@/cloud/data';
+import { createWebsiteLink, deleteWebsiteLink, reorderWebsiteLinks, shareWebsiteLink, updateWebsiteLink } from '@/cloud/data';
 import type { WebsiteLinkPatch } from '@/cloud/data';
 import type { WebsiteLink } from '@/cloud/types';
 import { WebsiteLinkTable } from '@/components/websites/WebsiteLinkTable';
@@ -157,6 +157,16 @@ export default function WebsiteCollectionDetail() {
       });
   };
 
+  const share = (link: WebsiteLink): void => {
+    void shareWebsiteLink(link.id)
+      .then(() => {
+        toast.success(tr('已提交分享，平台审核通过后将在共享网站链接中展示'));
+      })
+      .catch((cause: unknown) => {
+        toast.error(cause instanceof Error ? cause.message : tr('分享失败'));
+      });
+  };
+
   if (collectionQuery.isPending) {
     return (
       <div className="flex h-[40vh] items-center justify-center gap-2 text-[13px] text-ink-3">
@@ -261,6 +271,7 @@ export default function WebsiteCollectionDetail() {
           onCredentials={setCredentials}
           onOpenEmbedded={openEmbedded}
           onOpenExternal={openExternal}
+          onShare={share}
           focusId={focusId}
           onFocusConsumed={() => setFocusId(null)}
           onReorder={reorder}

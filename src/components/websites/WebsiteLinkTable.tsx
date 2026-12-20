@@ -10,6 +10,7 @@ import {
   Loader2,
   MoreHorizontal,
   Pencil,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,11 +28,12 @@ import {
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { embeddedWebsiteBridge } from '@/lib/desktop';
+import { WEBSITE_LINK_CELL_PAD_Y, WEBSITE_LINK_GRID, WEBSITE_LINK_HEADERS } from './websiteLinkLayout';
+import { WebsiteLoginStatusBadge } from './WebsiteLoginStatusBadge';
 import {
   PASSWORD_MASK,
   validWebsiteUrl,
   websiteLinkDisplayName,
-  websiteLoginStatusOption,
 } from '@/lib/websiteMeta';
 
 /**
@@ -46,18 +48,9 @@ import {
  *  · 拖动行首序号调整顺序，搜索过滤时禁用；行删除使用居中二次确认弹窗。
  */
 
-const GRID = '40px 108px minmax(0, 1.25fr) minmax(0, 2.4fr) minmax(0, 1.15fr) 152px';
-/** 单元格上下内边距：与 32px 最小行高配合，单行内容紧凑不空旷 */
-const CELL_PAD_Y = 5;
-
-const HEADERS: Array<{ key: string; label: string; center?: boolean; right?: boolean }> = [
-  { key: 'index', label: '#', center: true },
-  { key: 'login_status', label: '登录状态' },
-  { key: 'name', label: '名称' },
-  { key: 'url', label: '网站链接' },
-  { key: 'credentials', label: '账号密码' },
-  { key: 'actions', label: '操作', right: true },
-];
+const GRID = WEBSITE_LINK_GRID;
+const HEADERS = WEBSITE_LINK_HEADERS;
+const CELL_PAD_Y = WEBSITE_LINK_CELL_PAD_Y;
 
 export interface WebsiteLinkTableProps {
   rows: WebsiteLink[];
@@ -69,6 +62,8 @@ export interface WebsiteLinkTableProps {
   onCredentials: (link: WebsiteLink) => void;
   onOpenEmbedded: (link: WebsiteLink) => void;
   onOpenExternal: (link: WebsiteLink) => void;
+  /** 分享到共享网站链接（复制快照，需平台审核）；不传则菜单不显示该入口 */
+  onShare?: (link: WebsiteLink) => void;
   focusId: number | null;
   onFocusConsumed: () => void;
   /** 拖动调整顺序：toIndex 是"插入到 rows 的第几位"（按 drag 前的数组计） */
@@ -86,6 +81,7 @@ export function WebsiteLinkTable({
   onCredentials,
   onOpenEmbedded,
   onOpenExternal,
+  onShare,
   focusId,
   onFocusConsumed,
   rowNumber,
@@ -233,7 +229,7 @@ export function WebsiteLinkTable({
                       onOpen={() => openEditor(link, 'login_status')}
                       titleText={tr('双击编辑')}
                     >
-                      <LoginStatusBadge value={link.login_status} />
+                      <WebsiteLoginStatusBadge value={link.login_status} />
                     </EditableCell>
                   </div>
 
@@ -298,6 +294,7 @@ export function WebsiteLinkTable({
                         link={link}
                         onDetail={() => onDetail(link)}
                         onEdit={() => onEdit(link)}
+                        onShare={onShare ? () => onShare(link) : undefined}
                         onDelete={() => setConfirm(link)}
                       />
                     </div>
@@ -386,22 +383,6 @@ function EditableCell({
         <Pencil size={11} className="text-ink-3" />
       </span>
     </div>
-  );
-}
-
-function LoginStatusBadge({ value }: { value: WebsiteLink['login_status'] }) {
-  const option = websiteLoginStatusOption(value);
-  return (
-    <span
-      data-status-badge={option.value}
-      className={cn(
-        'inline-flex h-[18px] items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-medium leading-none',
-        option.badgeClassName,
-      )}
-    >
-      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', option.dotClassName)} />
-      {tr(option.label)}
-    </span>
   );
 }
 
@@ -505,11 +486,13 @@ function MoreActionsMenu({
   link,
   onDetail,
   onEdit,
+  onShare,
   onDelete,
 }: {
   link: WebsiteLink;
   onDetail: () => void;
   onEdit: () => void;
+  onShare?: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -525,13 +508,21 @@ function MoreActionsMenu({
           <MoreHorizontal size={14} />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-36">
+      <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem data-link-action="detail" onSelect={() => onDetail()}>
           <Info size={14} className="mr-2" /> {tr('详情')}
         </DropdownMenuItem>
         <DropdownMenuItem data-link-action="edit" onSelect={() => onEdit()}>
           <Pencil size={14} className="mr-2" /> {tr('编辑')}
         </DropdownMenuItem>
+        {onShare ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem data-link-action="share" onSelect={() => onShare()}>
+              <Share2 size={14} className="mr-2" /> {tr('分享到共享网站链接')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem data-link-action="delete" variant="destructive" onSelect={() => onDelete()}>
           <Trash2 size={14} className="mr-2" /> {tr('删除')}

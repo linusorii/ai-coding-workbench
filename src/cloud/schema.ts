@@ -5,6 +5,10 @@ import type {
   ProjectGroup,
   ProjectNotebook,
   Prompt,
+  SharedNotebook,
+  SharedNotebookPatch,
+  SharedWebsiteLink,
+  SharedWebsiteLinkPatch,
   WebsiteCollection,
   WebsiteGroup,
   WebsiteLink,
@@ -50,6 +54,9 @@ export interface Database {
       }>;
       admin_audit: TableDef<AdminAuditRow>;
       platform_admins: TableDef<{ user_id: string; name: string | null; created_at: string }>;
+      /** 共享记事本 / 共享网站链接：审核通过后对全部登录用户下发的公共池 */
+      shared_notebooks: TableDef<SharedNotebook>;
+      shared_website_links: TableDef<SharedWebsiteLink>;
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -103,6 +110,39 @@ export interface Database {
       reorder_website_links: {
         Args: { p_collection_id: number; p_ids: number[] };
         Returns: undefined;
+      };
+      /* 共享内容模块（SQL 见 scripts/migrations/2026-12-20-shared-content.sql） */
+      shared_notebooks_sync: { Args: { p_since: string | null }; Returns: unknown };
+      shared_website_links_sync: { Args: { p_since: string | null }; Returns: unknown };
+      share_notebook_to_shared: { Args: { p_notebook_id: number }; Returns: unknown };
+      share_website_link_to_shared: { Args: { p_link_id: number }; Returns: unknown };
+      save_shared_notebook_to_global: { Args: { p_shared_id: number }; Returns: unknown };
+      save_shared_website_link_to_common: { Args: { p_shared_id: number }; Returns: unknown };
+      list_common_website_links: { Args: Record<string, never>; Returns: unknown };
+      create_common_website_link: { Args: { p_sort_order: number }; Returns: unknown };
+      reorder_common_website_links: { Args: { p_ids: number[] }; Returns: undefined };
+      admin_list_shared_notebooks: { Args: Record<string, never>; Returns: unknown };
+      admin_create_platform_shared_notebook: { Args: { p_name: string; p_content: string }; Returns: unknown };
+      admin_update_shared_notebook: {
+        Args: { p_id: number; p_patch: SharedNotebookPatch };
+        Returns: unknown;
+      };
+      admin_list_shared_website_links: { Args: Record<string, never>; Returns: unknown };
+      admin_create_platform_shared_website_link: {
+        Args: {
+          p_input: {
+            name?: string | null;
+            url: string;
+            username?: string | null;
+            password?: string | null;
+            login_status?: WebsiteLink['login_status'];
+          };
+        };
+        Returns: unknown;
+      };
+      admin_update_shared_website_link: {
+        Args: { p_id: number; p_patch: SharedWebsiteLinkPatch };
+        Returns: unknown;
       };
     };
     Enums: { [_ in never]: never };

@@ -74,6 +74,9 @@ const EMPTY_DB = {
   sessions: [],
   auth_codes: [],
   admin_audit: [],
+  /* 共享内容池：用户/平台分享的只读快照（与个人数据完全分离，审核通过后才对用户下发） */
+  shared_notebooks: [],
+  shared_website_links: [],
   seq: {
     projects: 0,
     project_groups: 0,
@@ -85,6 +88,8 @@ const EMPTY_DB = {
     prompt_files: 0,
     accounts: 0,
     admin_audit: 0,
+    shared_notebooks: 0,
+    shared_website_links: 0,
   },
 };
 
@@ -255,16 +260,24 @@ function normalizeWebsiteData() {
     if (!link.updated_at) link.updated_at = link.created_at;
     if (!link.did || linkDids.has(link.did)) link.did = allocatePrefixedDid(linkDids, 'wlnk');
     linkDids.add(link.did);
-    const linkCodeKey = `${link.collection_id}|${link.code}`;
+    // collection_id = null 表示「常用网站链接」（不归属任何集合，与全局记事本同构）
+    if (!('collection_id' in link)) link.collection_id = null;
+    const linkCodeKey = `${link.owner_id}|${link.collection_id ?? 'common'}|${link.code}`;
     if (!link.code || seenLinkCodes.has(linkCodeKey)) {
       const taken = new Set(
         db.website_links
-          .filter((item) => item !== link && item.collection_id === link.collection_id && item.code)
+          .filter(
+            (item) =>
+              item !== link &&
+              item.owner_id === link.owner_id &&
+              (item.collection_id ?? null) === (link.collection_id ?? null) &&
+              item.code,
+          )
           .map((item) => item.code),
       );
       link.code = allocatePrefixedCode(taken, 'WL', 4);
     }
-    seenLinkCodes.add(`${link.collection_id}|${link.code}`);
+    seenLinkCodes.add(`${link.owner_id}|${link.collection_id ?? 'common'}|${link.code}`);
     if (!WEBSITE_LOGIN_STATUSES.includes(link.login_status)) link.login_status = 'not_logged_in';
     if (!('name' in link)) link.name = null;
     // 分类 / 标签字段已彻底移除：历史数据（db.json / 导入包）加载时清理残留键
@@ -289,6 +302,189 @@ function normalizeWebsiteData() {
     if (!WEBSITE_KEEPALIVE_RESULTS.includes(link.keepalive_last_result)) link.keepalive_last_result = null;
     if (!Number.isFinite(Number(link.sort_order))) link.sort_order = 0;
   }
+}
+
+/* ------------------------------------------------------------ 共享内容池（审核 + 快照）
+ * 两个集合（shared_notebooks / shared_website_links）是可被所有登录用户读取的公共池：
+ *   · 分享 = 服务端读取原记录生成独立快照（复制而非引用；记事本内附件物化为自包含内容）；
+ *   · 审核 = 总后台控制 review_status，只有 approved 对用户端下发；
+ *   · 同步 = 用户端按 since 游标增量拉取（含非 approved 墓碑，用于移除下架的共享项）。
+ */
+
+const SHARED_REVIEW_STATUSES = ['pending', 'approved', 'invalid', 'disputed', 'deleted'];
+const SHARED_SOURCE_KINDS = ['user', 'platform'];
+const SHARED_SCOPES = ['global', 'project', 'platform'];
+const SHARED_NOTEBOOK_CODE_PREFIX = 'SN';
+const SHARED_LINK_CODE_PREFIX = 'SL';
+/** 分享快照（含物化后的内联图片）上限：既保护 db.json 体积，也保护同步请求 */
+const SHARED_CONTENT_MAX_BYTES = 16 * 1024 * 1024;
+
+function normalizeSharedData() {
+  const stamp = now();
+
+  const notebookDids = new Set();
+  const notebookCodes = new Set();
+  for (const row of db.shared_notebooks) {
+    if (!row.created_at) row.created_at = stamp;
+    if (!row.updated_at) row.updated_at = row.created_at;
+    if (!row.did || notebookDids.has(row.did)) row.did = allocatePrefixedDid(notebookDids, 'shnb');
+    notebookDids.add(row.did);
+    if (!row.code || notebookCodes.has(row.code)) {
+      row.code = allocatePrefixedCode(notebookCodes, SHARED_NOTEBOOK_CODE_PREFIX, 4);
+    }
+    notebookCodes.add(row.code);
+    if (!SHARED_SOURCE_KINDS.includes(row.source_kind)) row.source_kind = 'user';
+    if (!SHARED_REVIEW_STATUSES.includes(row.review_status)) row.review_status = 'pending';
+    if (typeof row.name !== 'string' || !row.name.trim()) row.name = '未命名记事本';
+    if (typeof row.content !== 'string') row.content = row.content == null ? '' : String(row.content);
+    if (!SHARED_SCOPES.includes(row.source_scope)) {
+      row.source_scope = row.source_kind === 'platform' ? 'platform' : row.source_project_id ? 'project' : 'global';
+    }
+    for (const key of [
+      'source_owner_id',
+      'source_owner_name',
+      'source_owner_email',
+      'source_notebook_id',
+      'source_project_id',
+      'source_context',
+      'reviewed_by',
+      'reviewed_at',
+    ]) {
+      if (!(key in row)) row[key] = null;
+    }
+  }
+
+  const linkDids = new Set();
+  const linkCodes = new Set();
+  for (const row of db.shared_website_links) {
+    if (!row.created_at) row.created_at = stamp;
+    if (!row.updated_at) row.updated_at = row.created_at;
+    if (!row.did || linkDids.has(row.did)) row.did = allocatePrefixedDid(linkDids, 'shwl');
+    linkDids.add(row.did);
+    if (!row.code || linkCodes.has(row.code)) {
+      row.code = allocatePrefixedCode(linkCodes, SHARED_LINK_CODE_PREFIX, 4);
+    }
+    linkCodes.add(row.code);
+    if (!SHARED_SOURCE_KINDS.includes(row.source_kind)) row.source_kind = 'user';
+    if (!SHARED_REVIEW_STATUSES.includes(row.review_status)) row.review_status = 'pending';
+    if (!WEBSITE_LOGIN_STATUSES.includes(row.login_status)) row.login_status = 'not_logged_in';
+    if (!('name' in row)) row.name = null;
+    if (!('url' in row)) row.url = null;
+    if (!('username' in row)) row.username = null;
+    if (!('password' in row)) row.password = null;
+    for (const key of [
+      'source_owner_id',
+      'source_owner_name',
+      'source_owner_email',
+      'source_collection_id',
+      'source_collection_name',
+      'reviewed_by',
+      'reviewed_at',
+    ]) {
+      if (!(key in row)) row[key] = null;
+    }
+  }
+}
+
+/** 用户端下发的共享行不暴露分享者邮箱（仅总后台可见） */
+function publicSharedRow(row) {
+  const { source_owner_email: _email, ...rest } = row;
+  return rest;
+}
+
+function sortSharedRows(rows) {
+  return [...rows].sort((a, b) => {
+    const at = String(a.updated_at || '');
+    const bt = String(b.updated_at || '');
+    if (at !== bt) return at > bt ? -1 : 1;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
+}
+
+function decodeHtmlEntities(value) {
+  return String(value ?? '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function readAttachmentBuffer(file) {
+  if (!file) return null;
+  if (file.data) {
+    try {
+      return Buffer.from(String(file.data), 'base64');
+    } catch {
+      return null;
+    }
+  }
+  const abs = resolveDataPath(file.storage_path);
+  if (!abs || !existsSync(abs)) return null;
+  try {
+    return await readFile(abs);
+  } catch {
+    return null;
+  }
+}
+
+/** 记事本快照物化：附件引用 → 自包含内容（图片内联 data URL；非图片 → 文件名文本） */
+async function materializeSharedNotebookContent(ownerId, html) {
+  let out = String(html ?? '');
+  const replacementFor = async (fileId, fallbackName) => {
+    const file = db.prompt_files.find((item) => item.id === Number(fileId) && item.owner_id === ownerId);
+    const name = (file && file.name) || fallbackName || '附件';
+    if (!file || !IMAGE_MIME.test(String(file.mime || ''))) return escapeHtml(name);
+    const buffer = await readAttachmentBuffer(file);
+    if (!buffer) return escapeHtml(name);
+    return `<img src="data:${file.mime};base64,${buffer.toString('base64')}" alt="${escapeHtml(name)}">`;
+  };
+
+  const anchorRe = /<a\b[^>]*\bdata-attachment\b[^>]*>[\s\S]*?<\/a>/gi;
+  for (const match of [...out.matchAll(anchorRe)]) {
+    const tag = match[0];
+    const fileMatch = /\bdata-file="(\d+)"/i.exec(tag);
+    if (!fileMatch) continue;
+    const nameMatch = /\bdata-name="([^"]*)"/i.exec(tag);
+    const textMatch = />([\s\S]*?)<\/a>/i.exec(tag);
+    const fallback = decodeHtmlEntities(nameMatch ? nameMatch[1] : (textMatch ? textMatch[1] : '')).trim() || '附件';
+    const replacement = await replacementFor(fileMatch[1], fallback);
+    out = out.split(tag).join(replacement);
+  }
+
+  const legacyImgRe = /<img\b[^>]*\bsrc="\/api\/files\/(\d+)\/raw"[^>]*>/gi;
+  for (const match of [...out.matchAll(legacyImgRe)]) {
+    const tag = match[0];
+    const altMatch = /\balt="([^"]*)"/i.exec(tag);
+    const replacement = await replacementFor(match[1], decodeHtmlEntities(altMatch ? altMatch[1] : '') || '附件');
+    out = out.split(tag).join(replacement);
+  }
+
+  if (Buffer.byteLength(out, 'utf8') > SHARED_CONTENT_MAX_BYTES) {
+    throw Object.assign(new Error('记事本内附件过大，无法分享（含图片快照上限 16MB）'), { statusCode: 400 });
+  }
+  return out;
+}
+
+/** 是否有可分享内容（文字 / 表格 / 图片 / 附件都算），纯空白或空段落不算 */
+function hasShareableNotebookContent(content) {
+  const html = String(content ?? '');
+  if (/\bdata-attachment\b/i.test(html)) return true;
+  if (/<img\b/i.test(html)) return true;
+  const bare = decodeHtmlEntities(html.replace(/<[^>]*>/g, '')).replace(/\u00a0/g, ' ').trim();
+  return bare.length > 0;
+}
+
+function validReviewStatus(value) {
+  return SHARED_REVIEW_STATUSES.includes(value);
 }
 
 /* ------------------------------------------------------------ 附件存储（项目文件夹）
@@ -557,12 +753,22 @@ async function load() {
       'sessions',
       'auth_codes',
       'admin_audit',
+      'shared_notebooks',
+      'shared_website_links',
     ]) {
       if (!Array.isArray(db[key])) db[key] = [];
     }
     normalizeNotebooks(db.project_notebooks);
     normalizePrompts(db.prompts);
     normalizeWebsiteData();
+    normalizeSharedData();
+    for (const table of ['shared_notebooks', 'shared_website_links']) {
+      db.seq[table] = Math.max(
+        Number(db.seq[table]) || 0,
+        ...db[table].map((row) => Number(row.id) || 0),
+        0,
+      );
+    }
     normalizeSettings();
     if (!db.profile) db.profile = { ...EMPTY_DB.profile };
   } catch {
@@ -1066,6 +1272,233 @@ route('GET', /^\/api\/admin\/audit$/, async (_m, req) => {
   if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
   return [200, [...db.admin_audit].sort((a, b) => b.id - a.id).slice(0, 100)];
 });
+
+/* ---------------------------------------------------------------- 总后台：共享内容管理 */
+
+function readSharedNotebookInput(body, { requireAll = false } = {}) {
+  const patch = {};
+  if (requireAll || 'name' in body) {
+    const name = String(body.name ?? '').trim();
+    if (!name) return { error: '共享记事本名称不能为空' };
+    if (name.length > 200) return { error: '共享记事本名称不能超过 200 个字符' };
+    patch.name = name;
+  }
+  if (requireAll || 'content' in body) {
+    if (typeof body.content !== 'string') return { error: '共享记事本内容格式不正确' };
+    if (!hasShareableNotebookContent(body.content)) return { error: '共享记事本内容不能为空' };
+    if (Buffer.byteLength(body.content, 'utf8') > SHARED_CONTENT_MAX_BYTES) {
+      return { error: '共享记事本内容过大（上限 16MB）' };
+    }
+    patch.content = body.content;
+  }
+  return { patch };
+}
+
+route('GET', /^\/api\/admin\/shared-notebooks$/, async (_m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  return [200, sortSharedRows(db.shared_notebooks.filter((row) => row.review_status !== 'deleted'))];
+});
+
+route('POST', /^\/api\/admin\/shared-notebooks$/, async (_m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  const body = await readBody(req);
+  const input = readSharedNotebookInput(body, { requireAll: true });
+  if (input.error) return [400, { error: input.error }];
+  const takenCodes = new Set(db.shared_notebooks.map((row) => row.code).filter(Boolean));
+  const takenDids = new Set(db.shared_notebooks.map((row) => row.did).filter(Boolean));
+  const stamp = now();
+  const shared = {
+    id: nextId('shared_notebooks'),
+    did: allocatePrefixedDid(takenDids, 'shnb'),
+    code: allocatePrefixedCode(takenCodes, SHARED_NOTEBOOK_CODE_PREFIX, 4),
+    name: input.patch.name,
+    content: input.patch.content,
+    source_kind: 'platform',
+    source_owner_id: 'platform',
+    source_owner_name: req.account.name || '平台管理员',
+    source_owner_email: req.account.email,
+    source_notebook_id: null,
+    source_project_id: null,
+    source_scope: 'platform',
+    source_context: '平台分享',
+    review_status: 'approved',
+    reviewed_by: req.account.id,
+    reviewed_at: stamp,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.shared_notebooks.push(shared);
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: req.account.id,
+    actor_name: req.account.name || req.account.email,
+    action: 'shared_notebook.create_platform',
+    target: shared.code,
+    detail: { name: shared.name },
+    created_at: stamp,
+  });
+  await persist();
+  return [200, shared];
+});
+
+route('PATCH', /^\/api\/admin\/shared-notebooks\/(\d+)$/, async (m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  const row = db.shared_notebooks.find((item) => item.id === Number(m[1]));
+  if (!row || row.review_status === 'deleted') return [404, { error: '共享记事本不存在' }];
+  const body = await readBody(req);
+  const input = readSharedNotebookInput(body);
+  if (input.error) return [400, { error: input.error }];
+  const patch = { ...input.patch };
+  if ('review_status' in body) {
+    if (!validReviewStatus(body.review_status)) {
+      return [400, { error: `审核状态不合法，可选值：${SHARED_REVIEW_STATUSES.join(' / ')}` }];
+    }
+    patch.review_status = body.review_status;
+  }
+  if (!Object.keys(patch).length) return [400, { error: '没有可更新的字段' }];
+  const stamp = now();
+  if ('review_status' in patch) {
+    row.reviewed_by = req.account.id;
+    row.reviewed_at = stamp;
+  }
+  Object.assign(row, patch);
+  row.updated_at = stamp;
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: req.account.id,
+    actor_name: req.account.name || req.account.email,
+    action: 'review_status' in patch ? 'shared_notebook.review' : 'shared_notebook.update',
+    target: row.code,
+    detail: { review_status: row.review_status, fields: Object.keys(patch) },
+    created_at: stamp,
+  });
+  await persist();
+  return [200, row];
+});
+
+function readSharedWebsiteLinkInput(body, { partial = true } = {}) {
+  const patch = {};
+  if (!partial || 'login_status' in body) {
+    const status = body.login_status ?? 'not_logged_in';
+    if (!WEBSITE_LOGIN_STATUSES.includes(status)) {
+      return { error: `登录状态不合法，可选值：${WEBSITE_LOGIN_STATUSES.join(' / ')}` };
+    }
+    patch.login_status = status;
+  }
+  if (!partial || 'name' in body) {
+    const name = readWebsiteText(body.name, '名称', 120);
+    if (name.error) return { error: name.error };
+    patch.name = name.value;
+  }
+  if (!partial || 'url' in body) {
+    if (body.url !== null && typeof body.url !== 'string') return { error: WEBSITE_URL_ERROR };
+    const parsed = normalizeWebsiteUrlServer(body.url);
+    if (parsed.error || !parsed.url) return { error: WEBSITE_URL_ERROR };
+    patch.url = parsed.url;
+  }
+  if (!partial || 'username' in body) {
+    const username = readWebsiteText(body.username, '账号', 200);
+    if (username.error) return { error: username.error };
+    patch.username = username.value;
+  }
+  if (!partial || 'password' in body) {
+    if (body.password === null || body.password === undefined || body.password === '') {
+      patch.password = null;
+    } else if (typeof body.password !== 'string') {
+      return { error: '密码格式不正确' };
+    } else if (body.password.length > 500) {
+      return { error: '密码不能超过 500 个字符' };
+    } else {
+      patch.password = body.password;
+    }
+  }
+  return { patch };
+}
+
+route('GET', /^\/api\/admin\/shared-website-links$/, async (_m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  return [200, sortSharedRows(db.shared_website_links.filter((row) => row.review_status !== 'deleted'))];
+});
+
+route('POST', /^\/api\/admin\/shared-website-links$/, async (_m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  const body = await readBody(req);
+  const input = readSharedWebsiteLinkInput(body, { partial: false });
+  if (input.error) return [400, { error: input.error }];
+  const takenCodes = new Set(db.shared_website_links.map((row) => row.code).filter(Boolean));
+  const takenDids = new Set(db.shared_website_links.map((row) => row.did).filter(Boolean));
+  const stamp = now();
+  const shared = {
+    id: nextId('shared_website_links'),
+    did: allocatePrefixedDid(takenDids, 'shwl'),
+    code: allocatePrefixedCode(takenCodes, SHARED_LINK_CODE_PREFIX, 4),
+    login_status: input.patch.login_status,
+    name: input.patch.name,
+    url: input.patch.url,
+    username: input.patch.username,
+    password: input.patch.password,
+    source_kind: 'platform',
+    source_owner_id: 'platform',
+    source_owner_name: req.account.name || '平台管理员',
+    source_owner_email: req.account.email,
+    source_collection_id: null,
+    source_collection_name: '平台分享',
+    review_status: 'approved',
+    reviewed_by: req.account.id,
+    reviewed_at: stamp,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.shared_website_links.push(shared);
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: req.account.id,
+    actor_name: req.account.name || req.account.email,
+    action: 'shared_website_link.create_platform',
+    target: shared.code,
+    detail: { name: shared.name, url: shared.url },
+    created_at: stamp,
+  });
+  await persist();
+  return [200, shared];
+});
+
+route('PATCH', /^\/api\/admin\/shared-website-links\/(\d+)$/, async (m, req) => {
+  if (!requireAdmin(req)) return [403, { error: '需要平台管理员权限' }];
+  const row = db.shared_website_links.find((item) => item.id === Number(m[1]));
+  if (!row || row.review_status === 'deleted') return [404, { error: '共享网站链接不存在' }];
+  const body = await readBody(req);
+  const input = readSharedWebsiteLinkInput(body);
+  if (input.error) return [400, { error: input.error }];
+  const patch = { ...input.patch };
+  if ('review_status' in body) {
+    if (!validReviewStatus(body.review_status)) {
+      return [400, { error: `审核状态不合法，可选值：${SHARED_REVIEW_STATUSES.join(' / ')}` }];
+    }
+    patch.review_status = body.review_status;
+  }
+  if (!Object.keys(patch).length) return [400, { error: '没有可更新的字段' }];
+  const stamp = now();
+  if ('review_status' in patch) {
+    row.reviewed_by = req.account.id;
+    row.reviewed_at = stamp;
+  }
+  Object.assign(row, patch);
+  row.updated_at = stamp;
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: req.account.id,
+    actor_name: req.account.name || req.account.email,
+    action: 'review_status' in patch ? 'shared_website_link.review' : 'shared_website_link.update',
+    target: row.code,
+    detail: { review_status: row.review_status, fields: Object.keys(patch) },
+    created_at: stamp,
+  });
+  await persist();
+  return [200, row];
+});
+
+/* ---------------------------------------------------------------- 当前账号的项目 */
 
 /* ---------------------------------------------------------------- 当前账号的项目 */
 
@@ -1714,6 +2147,151 @@ route('POST', /^\/api\/website-links\/reorder$/, async (_m, req) => {
   return [200, {}];
 });
 
+/* ---------------------------------------------------------------- 常用网站链接（collection_id = null） */
+
+/** 常用网站链接：不属于任何集合的我的网站链接（与全局记事本同构） */
+const commonWebsiteLinks = (req) =>
+  db.website_links.filter((link) => link.owner_id === req.account.id && (link.collection_id ?? null) === null);
+
+/** 在指定归属（集合或常用）下新建一条网站链接；编号按归属范围唯一，did 全局唯一 */
+function insertWebsiteLink(ownerId, collectionId, fields = {}) {
+  const siblingWhere = (link) =>
+    link.owner_id === ownerId && (link.collection_id ?? null) === (collectionId ?? null);
+  const siblings = db.website_links.filter(siblingWhere);
+  const maxSort = siblings.reduce((max, link) => Math.max(max, link.sort_order || 0), 0);
+  const takenCodes = new Set(siblings.map((link) => link.code).filter(Boolean));
+  const takenDids = new Set(db.website_links.map((link) => link.did).filter(Boolean));
+  const requestedSort = Number(fields.sort_order);
+  const stamp = now();
+  const link = {
+    id: nextId('website_links'),
+    did: allocatePrefixedDid(takenDids, 'wlnk'),
+    code: allocatePrefixedCode(takenCodes, 'WL', 4),
+    owner_id: ownerId,
+    collection_id: collectionId ?? null,
+    login_status: fields.login_status ?? 'not_logged_in',
+    name: fields.name ?? null,
+    url: fields.url ?? null,
+    username: fields.username ?? null,
+    password: fields.password ?? null,
+    keepalive_enabled: false,
+    keepalive_interval_minutes: null,
+    keepalive_last_at: null,
+    keepalive_last_result: null,
+    sort_order: Number.isFinite(requestedSort) && requestedSort > 0 ? requestedSort : maxSort + 1,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.website_links.push(link);
+  return link;
+}
+
+route('GET', /^\/api\/common-website-links$/, async (_m, req) => [
+  200,
+  sortByDesc(commonWebsiteLinks(req), 'sort_order', 'id'),
+]);
+
+route('POST', /^\/api\/common-website-links$/, async (_m, req) => {
+  const body = await readBody(req);
+  const link = insertWebsiteLink(req.account.id, null, { sort_order: body.sort_order });
+  await persist();
+  return [200, link];
+});
+
+route('POST', /^\/api\/common-website-links\/reorder$/, async (_m, req) => {
+  const { ids } = await readBody(req);
+  const list = Array.isArray(ids) ? ids : [];
+  list.forEach((id, index) => {
+    const link = db.website_links.find((item) => item.id === Number(id) && item.owner_id === req.account.id && item.collection_id === null);
+    if (link) link.sort_order = list.length - index;
+  });
+  await persist();
+  return [200, {}];
+});
+
+/* ---------------------------------------------------------------- 共享网站链接（快照 + 审核 + 增量同步） */
+
+route('GET', /^\/api\/shared-website-links\/sync$/, async (_m, req) => {
+  const url = new URL(req.url, 'http://localhost');
+  const since = url.searchParams.get('since') || '';
+  const full = !since || Number.isNaN(Date.parse(since));
+  const rows = full
+    ? db.shared_website_links.filter((row) => row.review_status === 'approved')
+    : db.shared_website_links.filter((row) => String(row.updated_at || '') >= since);
+  return [
+    200,
+    {
+      items: sortSharedRows(rows).map(publicSharedRow),
+      server_time: now(),
+      full,
+    },
+  ];
+});
+
+route('POST', /^\/api\/shared-website-links$/, async (_m, req) => {
+  const body = await readBody(req);
+  const linkId = Number(body.website_link_id);
+  const link = ownedWebsiteLink(req, linkId);
+  if (!link) return [404, { error: '网站链接不存在或无权分享' }];
+  if (!link.url) return [400, { error: '请先填写有效的网站链接再分享' }];
+  const collection = link.collection_id
+    ? db.website_collections.find((item) => item.id === link.collection_id)
+    : null;
+  const takenCodes = new Set(db.shared_website_links.map((row) => row.code).filter(Boolean));
+  const takenDids = new Set(db.shared_website_links.map((row) => row.did).filter(Boolean));
+  const stamp = now();
+  const shared = {
+    id: nextId('shared_website_links'),
+    did: allocatePrefixedDid(takenDids, 'shwl'),
+    code: allocatePrefixedCode(takenCodes, SHARED_LINK_CODE_PREFIX, 4),
+    name: link.name ?? null,
+    url: link.url,
+    username: link.username ?? null,
+    password: link.password ?? null,
+    /* 公共池不继承分享者的登录态与保活配置（那是个人账号的私有运行状态） */
+    login_status: 'not_logged_in',
+    source_kind: 'user',
+    source_owner_id: req.account.id,
+    source_owner_name: req.account.name || req.account.email,
+    source_owner_email: req.account.email,
+    source_collection_id: link.collection_id ?? null,
+    source_collection_name: collection ? collection.name : '常用网站链接',
+    review_status: 'pending',
+    reviewed_by: null,
+    reviewed_at: null,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.shared_website_links.push(shared);
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: req.account.id,
+    actor_name: req.account.name || req.account.email,
+    action: 'shared_website_link.share',
+    target: shared.code,
+    detail: { link_id: link.id, collection_id: link.collection_id ?? null },
+    created_at: stamp,
+  });
+  await persist();
+  return [200, publicSharedRow(shared)];
+});
+
+route('POST', /^\/api\/shared-website-links\/(\d+)\/save$/, async (m, req) => {
+  const shared = db.shared_website_links.find(
+    (row) => row.id === Number(m[1]) && row.review_status === 'approved',
+  );
+  if (!shared) return [404, { error: '共享网站链接不存在或未通过审核' }];
+  const link = insertWebsiteLink(req.account.id, null, {
+    name: shared.name,
+    url: shared.url,
+    username: shared.username,
+    password: shared.password,
+    login_status: 'not_logged_in',
+  });
+  await persist();
+  return [200, link];
+});
+
 /* ---------------------------------------------------------------- 记事本 */
 
 route('GET', /^\/api\/notebooks\/global$/, async (_m, req) => [
@@ -1852,6 +2430,107 @@ route('POST', /^\/api\/notebooks\/arrange$/, async (_m, req) => {
   });
   await persist();
   return [200, {}];
+});
+
+/* ---------------------------------------------------------------- 共享记事本（快照 + 审核 + 增量同步） */
+
+route('GET', /^\/api\/shared-notebooks\/sync$/, async (_m, req) => {
+  const url = new URL(req.url, 'http://localhost');
+  const since = url.searchParams.get('since') || '';
+  const full = !since || Number.isNaN(Date.parse(since));
+  const rows = full
+    ? db.shared_notebooks.filter((row) => row.review_status === 'approved')
+    : db.shared_notebooks.filter((row) => String(row.updated_at || '') >= since);
+  return [
+    200,
+    {
+      items: sortSharedRows(rows).map(publicSharedRow),
+      server_time: now(),
+      full,
+    },
+  ];
+});
+
+route('POST', /^\/api\/shared-notebooks$/, async (_m, req) => {
+  const body = await readBody(req);
+  const notebook = db.project_notebooks.find(
+    (item) => item.id === Number(body.notebook_id) && item.owner_id === req.account.id,
+  );
+  if (!notebook) return [404, { error: '记事本不存在或无权分享' }];
+  if (!hasShareableNotebookContent(notebook.content)) {
+    return [400, { error: '记事本内容为空，无法分享' }];
+  }
+  let content;
+  try {
+    content = await materializeSharedNotebookContent(req.account.id, notebook.content ?? '');
+  } catch (err) {
+    if (err?.statusCode === 400) return [400, { error: err.message }];
+    throw err;
+  }
+  const project = notebook.project_id
+    ? db.projects.find((item) => item.id === notebook.project_id)
+    : null;
+  const takenCodes = new Set(db.shared_notebooks.map((row) => row.code).filter(Boolean));
+  const takenDids = new Set(db.shared_notebooks.map((row) => row.did).filter(Boolean));
+  const stamp = now();
+  const shared = {
+    id: nextId('shared_notebooks'),
+    did: allocatePrefixedDid(takenDids, 'shnb'),
+    code: allocatePrefixedCode(takenCodes, SHARED_NOTEBOOK_CODE_PREFIX, 4),
+    name: (notebook.name || '').trim() || '未命名记事本',
+    content,
+    source_kind: 'user',
+    source_owner_id: req.account.id,
+    source_owner_name: req.account.name || req.account.email,
+    source_owner_email: req.account.email,
+    source_notebook_id: notebook.id,
+    source_project_id: notebook.project_id ?? null,
+    source_scope: notebook.project_id === null ? 'global' : 'project',
+    source_context: notebook.project_id === null ? '全局记事本' : (project ? project.name : '项目记事本'),
+    review_status: 'pending',
+    reviewed_by: null,
+    reviewed_at: null,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.shared_notebooks.push(shared);
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: req.account.id,
+    actor_name: req.account.name || req.account.email,
+    action: 'shared_notebook.share',
+    target: shared.code,
+    detail: { notebook_id: notebook.id, project_id: notebook.project_id ?? null },
+    created_at: stamp,
+  });
+  await persist();
+  return [200, publicSharedRow(shared)];
+});
+
+route('POST', /^\/api\/shared-notebooks\/(\d+)\/save$/, async (m, req) => {
+  const shared = db.shared_notebooks.find(
+    (row) => row.id === Number(m[1]) && row.review_status === 'approved',
+  );
+  if (!shared) return [404, { error: '共享记事本不存在或未通过审核' }];
+  const maxSort = db.project_notebooks
+    .filter((item) => item.owner_id === req.account.id && item.project_id === null)
+    .reduce((max, item) => Math.max(max, item.sort_order || 0), 0);
+  const stamp = now();
+  const notebook = {
+    id: nextId('project_notebooks'),
+    owner_id: req.account.id,
+    project_id: null,
+    name: shared.name,
+    content: shared.content,
+    panel_width: null,
+    panel_height: null,
+    sort_order: maxSort + 1,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.project_notebooks.push(notebook);
+  await persist();
+  return [200, notebook];
 });
 
 /* ---------------------------------------------------------------- 附件 */
@@ -2065,6 +2744,8 @@ function applyImportedDb(incoming) {
     'website_links',
     'project_notebooks',
     'prompt_files',
+    'shared_notebooks',
+    'shared_website_links',
   ]) {
     const list = Array.isArray(db[table]) ? db[table] : [];
     db[table] = list;
@@ -2073,6 +2754,7 @@ function applyImportedDb(incoming) {
   normalizeNotebooks(db.project_notebooks);
   normalizePrompts(db.prompts);
   normalizeWebsiteData();
+  normalizeSharedData();
   normalizeSettings();
   normalizeFiles(db.prompt_files);
   return {
