@@ -1,7 +1,49 @@
 {
-  "startedAt": "2026-12-20T17:49:56.785Z",
-  "mode": "source",
+  "startedAt": "2026-12-20T18:41:36.575Z",
+  "mode": "installer",
   "assertions": [
+    {
+      "id": "D-01",
+      "name": "安装包存在且 PE 版本信息正确（ProductName=AI创作工作栈，版本跟随 package.json）",
+      "pass": true,
+      "detail": {
+        "sizeMb": 117.9,
+        "meta": {
+          "ProductName": "AI创作工作栈",
+          "ProductVersion": "0.14.10"
+        }
+      }
+    },
+    {
+      "id": "D-02",
+      "name": "安装包静默安装成功：生成 AI创作工作栈.exe 与卸载程序",
+      "pass": true,
+      "detail": {
+        "status": 0,
+        "installedExe": true,
+        "uninstaller": "Uninstall AI创作工作栈.exe"
+      }
+    },
+    {
+      "id": "D-02b",
+      "name": "桌面与开始菜单快捷方式名为「AI创作工作栈」",
+      "pass": true,
+      "detail": {
+        "desktopShortcut": true,
+        "startMenuShortcut": true,
+        "desktopLinks": [
+          "AI创作工作栈.lnk",
+          "BeefTV.lnk",
+          "CCBaga-A.lnk",
+          "Codex (gateway-checked).lnk",
+          "Google Chrome.lnk",
+          "SuperPi.lnk",
+          "UU远程.lnk",
+          "v2rayN.exe.lnk",
+          "卡扣AI管家.lnk"
+        ]
+      }
+    },
     {
       "id": "D-04b",
       "name": "首次进入出现不可关闭的登录弹窗：role=dialog、无关闭按钮、背景毛玻璃模糊",
@@ -31,7 +73,7 @@
       "name": "获取邮箱验证码后直接回显并自动填入验证码输入框",
       "pass": true,
       "detail": {
-        "code": "922764",
+        "code": "442101",
         "hint": "验证码已发送，并已回显到上方输入框（演示模式）。"
       }
     },
@@ -82,7 +124,7 @@
       "pass": true,
       "detail": {
         "flavor": "desktop",
-        "version": "0.14.9",
+        "version": "0.14.10",
         "port": 42435,
         "homeMatches": true
       }
@@ -476,8 +518,8 @@
       "name": "「立即备份」通过宿主写入当日快照并在页面提示",
       "pass": true,
       "detail": {
-        "beforeMtime": 1797788999203.2336,
-        "afterMtime": 1797789009287.9731,
+        "beforeMtime": 1797792105602.7722,
+        "afterMtime": 1797792115184.6372,
         "backups": [
           "db-2026-12-20.json"
         ],
@@ -502,7 +544,7 @@
       "detail": {
         "picked": true,
         "name": "export-test.json",
-        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-fWf4kn\\home\\export-test.json",
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-wObm7b\\home\\export-test.json",
         "size": 1826151,
         "counts": {
           "projects": 14,
@@ -524,7 +566,7 @@
           "notebooks": 11,
           "groups": 3
         },
-        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-fWf4kn\\home\\export-test.json"
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-wObm7b\\home\\export-test.json"
       }
     },
     {
@@ -584,39 +626,39 @@
     },
     {
       "id": "D-14",
-      "name": "账号菜单「检查更新」失败后变为「重试检查」并给出失败原因，再次触发能重新进入检查（error 态不被幂等保护挡住）",
+      "name": "安装版「检查更新」能真实联网并给出明确结果（已是最新 / 下载中 / 已下载），失败时提供「重试检查」+ 原因",
       "pass": true,
       "detail": {
-        "mode": "source",
+        "mode": "installer",
         "updateBridgeReady": true,
         "updateEntryText": "检查更新",
         "updateState": {
-          "status": "error",
+          "status": "none",
           "version": "",
           "percent": 0,
-          "message": "开发模式未配置更新源",
-          "currentVersion": "0.14.9",
-          "checkedAt": null
+          "message": "",
+          "currentVersion": "0.14.10",
+          "checkedAt": 1797792120904
         },
         "retryEntry": {
-          "text": "重试检查\n失败",
-          "title": "开发模式未配置更新源"
+          "text": "检查更新\n已是最新",
+          "title": ""
         },
         "retryResult": {
-          "status": "error",
+          "status": "none",
           "version": "",
           "percent": 0,
-          "message": "开发模式未配置更新源",
-          "currentVersion": "0.14.9",
-          "checkedAt": null
+          "message": "",
+          "currentVersion": "0.14.10",
+          "checkedAt": 1797792123051
         },
         "retryState": {
-          "status": "error",
+          "status": "none",
           "version": "",
           "percent": 0,
-          "message": "开发模式未配置更新源",
-          "currentVersion": "0.14.9",
-          "checkedAt": null
+          "message": "",
+          "currentVersion": "0.14.10",
+          "checkedAt": 1797792123051
         },
         "updateDialogExists": false
       }
@@ -631,6 +673,17 @@
         "runtimeRemoved": true,
         "portClosed": true
       }
+    },
+    {
+      "id": "D-12",
+      "name": "静默卸载移除安装目录与快捷方式（安装包可完整卸载）",
+      "pass": true,
+      "detail": {
+        "status": 0,
+        "exeGone": true,
+        "uninstaller": "Uninstall AI创作工作栈.exe",
+        "desktopShortcutGone": true
+      }
     }
   ],
   "screenshots": [
@@ -642,10 +695,10 @@
   ],
   "fatal": null,
   "consoleErrors": [],
-  "finishedAt": "2026-12-20T17:50:11.940Z",
+  "finishedAt": "2026-12-20T18:42:07.077Z",
   "summary": {
-    "total": 30,
-    "passed": 30,
+    "total": 34,
+    "passed": 34,
     "failed": []
   }
 }
