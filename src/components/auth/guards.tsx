@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { Loader2, ShieldAlert } from 'lucide-react';
+import LoginGate from '@/components/auth/LoginGate';
 import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
 import { tr } from '@/lib/i18n';
@@ -77,7 +78,8 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   }
 
   if (!session) {
-    if (LOCAL_MODE) return <Navigate to="/projects" replace />;
+    /* 本机版：后台入口直接展示登录弹窗（默认账号密码模式），登录成功后停留当前后台页 */
+    if (LOCAL_MODE) return <LoginGate defaultMode="password" />;
     return <Navigate to="/login?next=%2Fadmin" replace />;
   }
 

@@ -1,24 +1,39 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, ArrowRight, Loader2, Mail } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Mail, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/cloud/auth';
 import { useI18n, tr } from '@/lib/i18n';
 
+type LoginMode = 'password' | 'email';
+
 /**
  * 首次进入本机客户端的登录门槛：
  * 覆盖在工作台之上的居中弹窗，背景模糊可见，但不可关闭（无 X、无遮罩点击关闭、Escape 无效）。
- * 邮箱验证码在演示模式下由服务端直接回显并自动填入输入框；
- * Google / Microsoft 按钮直接以本机 ID 登录，不请求真实第三方。
+ *
+ * 两种登录方式：
+ *   · 账号密码登录：账号支持邮箱或手机号；平台总后台入口（/admin）默认展示这一模式；
+ *   · 邮箱验证码登录：验证码在演示模式下由服务端直接回显并自动填入输入框。
+ * 另保留 Google / Microsoft 本机登录按钮，不请求真实第三方。
  */
-export default function LoginGate() {
-  const { requestEmailCode, completeSignUp, oauthSignIn } = useAuth();
+export default function LoginGate({ defaultMode = 'email' }: { defaultMode?: LoginMode }) {
+  const { requestEmailCode, completeSignUp, oauthSignIn, signIn } = useAuth();
   const { t } = useI18n();
+  const [mode, setMode] = useState<LoginMode>(defaultMode);
+  const [account, setAccount] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
-  const [pending, setPending] = useState<'email' | 'google' | 'microsoft' | null>(null);
+  const [pending, setPending] = useState<'password' | 'email' | 'google' | 'microsoft' | null>(null);
+
+  const switchMode = (next: LoginMode): void => {
+    if (pending || sending || next === mode) return;
+    setMode(next);
+    setError('');
+  };
 
   const sendCode = async () => {
     if (sending || pending) return;
@@ -37,11 +52,30 @@ export default function LoginGate() {
       const result = await requestEmailCode(value);
       setCode(result.devCode ?? '');
       setSent(true);
-      toast.success(tr('验证码已发送，并已回显到下方输入框（演示模式）。'));
+      toast.success(tr('验证码已发送，并已回显到上方输入框（演示模式）。'));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : tr('验证码请求失败，请稍后重试'));
     } finally {
       setSending(false);
+    }
+  };
+
+  const submitPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pending) return;
+    setError('');
+    if (!account.trim() || !password) {
+      setError(tr('请填写账号与密码'));
+      return;
+    }
+    setPending('password');
+    try {
+      await signIn(account.trim(), password);
+      toast.success(tr('登录成功'));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : tr('登录失败，请稍后重试'));
+    } finally {
+      setPending(null);
     }
   };
 
@@ -91,6 +125,12 @@ export default function LoginGate() {
   const busy = pending !== null || sending;
   const inputCls =
     'h-10 w-full rounded-md border border-line bg-surface-2 px-3 text-[13.5px] text-ink-1 outline-none transition-colors placeholder:text-ink-3 focus:border-brand disabled:opacity-60';
+  const tabCls = (active: boolean): string =>
+    `h-8 rounded-md text-[12.5px] font-medium transition-colors ${
+      active
+        ? 'bg-surface text-ink-1 shadow-sm'
+        : 'text-ink-3 hover:text-ink-1'
+    } disabled:opacity-60`;
 
   return (
     <div
@@ -107,7 +147,7 @@ export default function LoginGate() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="login-gate-title"
-        className="w-full max-w-[420px] rounded-2xl border border-line bg-surface p-6 shadow-pop"
+        className="max-h-[calc(100dvh-32px)] w-full max-w-[420px] overflow-y-auto rounded-2xl border border-line bg-surface p-6 shadow-pop"
       >
         <div className="flex items-center gap-2.5">
           <img src="/logo.svg" alt="" className="h-9 w-9 shrink-0" />
@@ -124,86 +164,191 @@ export default function LoginGate() {
           {tr('首次使用需要先登录，登录后才能进入工作台。')}
         </p>
 
-        <form className="mt-5 space-y-3.5" onSubmit={submitEmail} noValidate>
-          <label className="block">
-            <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('邮箱')}</span>
-            <span className="relative block">
-              <Mail size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-              <input
-                data-login-email
-                autoFocus
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                value={email}
-                disabled={busy}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  if (error) setError('');
-                }}
-                placeholder="you@example.com"
-                className={inputCls + ' pl-9'}
-              />
-            </span>
-          </label>
-
-          <div>
-            <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('验证码')}</span>
-            <div className="flex gap-2">
-              <input
-                data-login-code
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={code}
-                disabled={busy}
-                onChange={(event) => {
-                  setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
-                  if (error) setError('');
-                }}
-                placeholder={tr('6 位验证码')}
-                className={inputCls + ' min-w-0 flex-1 font-mono tracking-[0.18em]'}
-              />
-              <button
-                data-login-send-code
-                type="button"
-                disabled={busy}
-                onClick={() => void sendCode()}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-[12.5px] font-medium text-ink-1 transition-colors hover:bg-hover disabled:opacity-60"
-              >
-                {sending ? <Loader2 size={14} className="animate-spin" /> : null}
-                {sending ? tr('发送中…') : sent ? tr('重新获取') : tr('获取验证码')}
-              </button>
-            </div>
-            {sent ? (
-              <p data-login-code-hint className="mt-1.5 text-[11.5px] leading-4 text-ink-3">
-                {tr('验证码已发送，并已回显到下方输入框（演示模式）。')}
-              </p>
-            ) : null}
-          </div>
-
-          {error ? (
-            <div
-              data-login-error
-              role="alert"
-              className="flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-[12.5px] leading-5 text-danger"
-            >
-              <AlertCircle size={14} className="mt-0.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          ) : null}
-
+        <div
+          role="tablist"
+          aria-label={tr('登录方式')}
+          className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-surface-2 p-1"
+        >
           <button
-            data-login-submit
-            type="submit"
+            type="button"
+            role="tab"
+            aria-selected={mode === 'password'}
+            data-login-mode="password"
             disabled={busy}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-[13.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={() => switchMode('password')}
+            className={tabCls(mode === 'password')}
           >
-            {pending === 'email' ? <Loader2 size={15} className="animate-spin" /> : null}
-            {pending === 'email' ? tr('登录中…') : sent ? tr('登录') : tr('发送验证码并登录')}
-            {pending !== 'email' ? <ArrowRight size={15} /> : null}
+            {tr('账号密码登录')}
           </button>
-        </form>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'email'}
+            data-login-mode="email"
+            disabled={busy}
+            onClick={() => switchMode('email')}
+            className={tabCls(mode === 'email')}
+          >
+            {tr('邮箱验证码登录')}
+          </button>
+        </div>
+
+        {mode === 'password' ? (
+          <form className="mt-4 space-y-3.5" onSubmit={submitPassword} noValidate>
+            <label className="block">
+              <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('账号')}</span>
+              <span className="relative block">
+                <UserRound size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <input
+                  data-login-account
+                  autoFocus
+                  type="text"
+                  inputMode="email"
+                  autoComplete="username"
+                  value={account}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setAccount(event.target.value);
+                    if (error) setError('');
+                  }}
+                  placeholder={tr('邮箱或手机号')}
+                  className={inputCls + ' pl-9'}
+                />
+              </span>
+            </label>
+
+            <label className="block">
+              <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('密码')}</span>
+              <span className="relative block">
+                <input
+                  data-login-password
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (error) setError('');
+                  }}
+                  placeholder={tr('请输入密码')}
+                  className={inputCls + ' pr-10'}
+                />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={showPassword ? tr('隐藏密码') : tr('显示密码')}
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-sm text-ink-3 transition-colors hover:text-ink-1"
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </span>
+            </label>
+
+            {error ? (
+              <div
+                data-login-error
+                role="alert"
+                className="flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-[12.5px] leading-5 text-danger"
+              >
+                <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+            ) : null}
+
+            <button
+              data-login-password-submit
+              type="submit"
+              disabled={busy}
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-[13.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {pending === 'password' ? <Loader2 size={15} className="animate-spin" /> : null}
+              {pending === 'password' ? tr('登录中…') : tr('登录')}
+              {pending !== 'password' ? <ArrowRight size={15} /> : null}
+            </button>
+          </form>
+        ) : (
+          <form className="mt-4 space-y-3.5" onSubmit={submitEmail} noValidate>
+            <label className="block">
+              <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('邮箱')}</span>
+              <span className="relative block">
+                <Mail size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <input
+                  data-login-email
+                  autoFocus
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={email}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    if (error) setError('');
+                  }}
+                  placeholder="you@example.com"
+                  className={inputCls + ' pl-9'}
+                />
+              </span>
+            </label>
+
+            <div>
+              <span className="mb-1.5 block text-[12.5px] font-medium text-ink-2">{tr('验证码')}</span>
+              <div className="flex gap-2">
+                <input
+                  data-login-code
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={code}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (error) setError('');
+                  }}
+                  placeholder={tr('6 位验证码')}
+                  className={inputCls + ' min-w-0 flex-1 font-mono tracking-[0.18em]'}
+                />
+                <button
+                  data-login-send-code
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void sendCode()}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-[12.5px] font-medium text-ink-1 transition-colors hover:bg-hover disabled:opacity-60"
+                >
+                  {sending ? <Loader2 size={14} className="animate-spin" /> : null}
+                  {sending ? tr('发送中…') : sent ? tr('重新获取') : tr('获取验证码')}
+                </button>
+              </div>
+              {sent ? (
+                <p data-login-code-hint className="mt-1.5 text-[11.5px] leading-4 text-ink-3">
+                  {tr('验证码已发送，并已回显到上方输入框（演示模式）。')}
+                </p>
+              ) : null}
+            </div>
+
+            {error ? (
+              <div
+                data-login-error
+                role="alert"
+                className="flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-[12.5px] leading-5 text-danger"
+              >
+                <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+            ) : null}
+
+            <button
+              data-login-submit
+              type="submit"
+              disabled={busy}
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-[13.5px] font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {pending === 'email' ? <Loader2 size={15} className="animate-spin" /> : null}
+              {pending === 'email' ? tr('登录中…') : sent ? tr('登录') : tr('发送验证码并登录')}
+              {pending !== 'email' ? <ArrowRight size={15} /> : null}
+            </button>
+          </form>
+        )}
 
         <div className="my-4 flex items-center gap-3">
           <span className="h-px flex-1 bg-line" />

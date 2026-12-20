@@ -842,8 +842,6 @@ export async function listAdminSharedWebsiteLinks(): Promise<SharedWebsiteLink[]
 export async function createPlatformSharedWebsiteLink(input: {
   name?: string | null;
   url: string;
-  username?: string | null;
-  password?: string | null;
   login_status?: WebsiteLink['login_status'];
 }): Promise<SharedWebsiteLink> {
   const result = await cloud.database.rpc('admin_create_platform_shared_website_link', { p_input: input });

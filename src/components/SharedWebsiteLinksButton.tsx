@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ExternalLink,
   Globe,
-  KeyRound,
   MoreHorizontal,
   RefreshCw,
   Save,
@@ -16,7 +15,11 @@ import { useAuth } from '@/cloud/auth';
 import { saveSharedWebsiteLinkToCommon } from '@/cloud/data';
 import type { SharedWebsiteLink, WebsiteLink } from '@/cloud/types';
 import { WebsiteBrowserDialog } from '@/components/websites/WebsiteBrowserDialog';
-import { WEBSITE_LINK_CELL_PAD_Y, WEBSITE_LINK_GRID, WEBSITE_LINK_HEADERS } from '@/components/websites/websiteLinkLayout';
+import {
+  SHARED_WEBSITE_LINK_GRID,
+  SHARED_WEBSITE_LINK_HEADERS,
+  WEBSITE_LINK_CELL_PAD_Y,
+} from '@/components/websites/websiteLinkLayout';
 import { WebsiteLoginStatusBadge } from '@/components/websites/WebsiteLoginStatusBadge';
 import {
   DropdownMenu,
@@ -32,14 +35,14 @@ import { sharedSourceLabel } from '@/lib/sharedContent';
 import { useSharedResource } from '@/lib/sharedSync';
 import { errorText } from '@/lib/native';
 import { openWebsiteInDefaultBrowser } from '@/lib/websiteBrowser';
-import { PASSWORD_MASK, validWebsiteUrl, websiteLinkDisplayName } from '@/lib/websiteMeta';
+import { validWebsiteUrl, websiteLinkDisplayName } from '@/lib/websiteMeta';
 import { cn } from '@/lib/utils';
 
 /**
  * 顶栏「共享网站链接」按钮与弹窗：
  *   · 只展示总后台审核通过的共享网站链接；列结构与集合详情网站链接表一致
  *     （直接复用 `WEBSITE_LINK_GRID` / `WEBSITE_LINK_HEADERS` / 状态徽标，保证视觉不漂移）；
- *   · 只读：无编辑、无删除入口；账号密码只显示掩码；
+ *   · 只读：无编辑、无删除入口；不展示账号密码（凭据只属于个人网站链接）；
  *   · 操作列：打开网站（直接打开 / 默认浏览器）、保存到我的常用网站链接；
  *   · 右上角「同步云端数据」增量同步，每小时自动同步由应用壳 watcher 负责。
  */
@@ -59,7 +62,7 @@ export function SharedWebsiteLinksButton() {
     const key = keyword.trim().toLowerCase();
     if (!key) return items;
     return items.filter((item) =>
-      [item.name ?? '', item.url ?? '', item.username ?? '', item.source_collection_name ?? '', item.code]
+      [item.name ?? '', item.url ?? '', item.source_collection_name ?? '', item.code]
         .join('\n')
         .toLowerCase()
         .includes(key),
@@ -126,8 +129,8 @@ export function SharedWebsiteLinksButton() {
       login_status: item.login_status,
       name: item.name,
       url: item.url,
-      username: item.username,
-      password: item.password,
+      username: null,
+      password: null,
       sort_order: 0,
       created_at: item.created_at,
       updated_at: item.updated_at,
@@ -239,9 +242,9 @@ export function SharedWebsiteLinksButton() {
                   <div
                     data-shared-links-header=""
                     className="grid items-center rounded-md border border-line bg-panel py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-ink-3"
-                    style={{ gridTemplateColumns: WEBSITE_LINK_GRID }}
+                    style={{ gridTemplateColumns: SHARED_WEBSITE_LINK_GRID }}
                   >
-                    {WEBSITE_LINK_HEADERS.map((header) => (
+                    {SHARED_WEBSITE_LINK_HEADERS.map((header) => (
                       <div
                         key={header.key}
                         className={cn('min-w-0 px-2', header.center && 'text-center', header.right && 'text-right')}
@@ -259,7 +262,7 @@ export function SharedWebsiteLinksButton() {
                           key={item.id}
                           data-shared-link-row={item.id}
                           className="group grid items-stretch rounded-md border border-line bg-surface transition-colors hover:border-line-strong hover:bg-hover"
-                          style={{ gridTemplateColumns: WEBSITE_LINK_GRID }}
+                          style={{ gridTemplateColumns: SHARED_WEBSITE_LINK_GRID }}
                         >
                           <div
                             className="flex items-center justify-center px-2 font-mono text-[11.5px] leading-4 text-ink-3"
@@ -301,27 +304,6 @@ export function SharedWebsiteLinksButton() {
                                 >
                                   {openUrl}
                                 </a>
-                              ) : (
-                                <span className="block truncate text-[12px] leading-4 text-ink-3">—</span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="min-w-0 border-l border-line-soft" style={cellStyle}>
-                            <div className="flex min-h-[32px] min-w-0 items-center px-3">
-                              {item.username || item.password ? (
-                                <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-                                  <span className="min-w-0 truncate text-[12px] leading-4 text-ink-1">
-                                    {item.username || <span className="text-ink-3">{tr('未填写账号')}</span>}
-                                  </span>
-                                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] leading-4 text-ink-3">
-                                    <KeyRound size={11} className="shrink-0" />
-                                    {item.password ? (
-                                      <span className="font-mono">{PASSWORD_MASK}</span>
-                                    ) : (
-                                      <span>{tr('未设置密码')}</span>
-                                    )}
-                                  </span>
-                                </div>
                               ) : (
                                 <span className="block truncate text-[12px] leading-4 text-ink-3">—</span>
                               )}

@@ -36,8 +36,6 @@ CREATE TABLE IF NOT EXISTS public.shared_website_links (
   code TEXT NOT NULL UNIQUE,
   name TEXT,
   url TEXT,
-  username TEXT,
-  password TEXT,
   login_status TEXT NOT NULL DEFAULT 'not_logged_in' CHECK (login_status IN ('not_logged_in', 'active', 'expired')),
   source_kind TEXT NOT NULL DEFAULT 'user' CHECK (source_kind IN ('user', 'platform')),
   source_owner_id TEXT,
@@ -225,9 +223,9 @@ BEGIN
   SELECT * INTO v_col FROM website_collections WHERE id = v_link.collection_id LIMIT 1;
   SELECT display_name, email INTO v_actor FROM profiles WHERE owner_id = v_uid LIMIT 1;
   SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::BIGINT), 0) INTO v_code_max FROM shared_website_links;
-  INSERT INTO shared_website_links (did, code, name, url, username, password, login_status, source_kind,
+  INSERT INTO shared_website_links (did, code, name, url, login_status, source_kind,
     source_owner_id, source_owner_name, source_owner_email, source_collection_id, source_collection_name, review_status)
-  VALUES (shared_next_did('shwl'), shared_next_code('SL', v_code_max), v_link.name, v_link.url, v_link.username, v_link.password,
+  VALUES (shared_next_did('shwl'), shared_next_code('SL', v_code_max), v_link.name, v_link.url,
     'not_logged_in', 'user', v_uid::TEXT, COALESCE(v_actor.display_name, v_actor.email), v_actor.email,
     v_link.collection_id, COALESCE(v_col.name, '常用网站链接'), 'pending')
   RETURNING * INTO v_row;
@@ -272,10 +270,10 @@ BEGIN
   SELECT COALESCE(MAX(sort_order), 0) + 1 INTO v_sort FROM website_links WHERE owner_id = v_uid AND collection_id IS NULL;
   SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::BIGINT), 0) INTO v_code_max
     FROM website_links WHERE owner_id = v_uid AND collection_id IS NULL;
-  INSERT INTO website_links (did, code, owner_id, collection_id, login_status, name, url, username, password,
+  INSERT INTO website_links (did, code, owner_id, collection_id, login_status, name, url,
     keepalive_enabled, keepalive_interval_minutes, sort_order)
   VALUES (shared_next_did('wlnk'), shared_next_code('WL', v_code_max), v_uid, NULL, 'not_logged_in',
-    v_shared.name, v_shared.url, v_shared.username, v_shared.password, FALSE, NULL, v_sort)
+    v_shared.name, v_shared.url, FALSE, NULL, v_sort)
   RETURNING * INTO v_row;
   RETURN to_jsonb(v_row);
 END;
@@ -399,11 +397,11 @@ BEGIN
   IF v_url !~* '^https?://' THEN RAISE EXCEPTION '请输入以 http:// 或 https:// 开头的有效网址'; END IF;
   IF v_status NOT IN ('not_logged_in', 'active', 'expired') THEN RAISE EXCEPTION '登录状态不合法'; END IF;
   SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::BIGINT), 0) INTO v_code_max FROM shared_website_links;
-  INSERT INTO shared_website_links (did, code, name, url, username, password, login_status, source_kind,
+  INSERT INTO shared_website_links (did, code, name, url, login_status, source_kind,
     source_owner_id, source_owner_name, source_owner_email, source_collection_id, source_collection_name,
     review_status, reviewed_by, reviewed_at)
   VALUES (shared_next_did('shwl'), shared_next_code('SL', v_code_max), NULLIF(trim(p_input->>'name'), ''), v_url,
-    NULLIF(trim(p_input->>'username'), ''), p_input->>'password', v_status, 'platform', 'platform',
+    v_status, 'platform', 'platform',
     COALESCE((SELECT display_name FROM profiles WHERE owner_id = auth.uid()), '平台管理员'),
     (SELECT email FROM profiles WHERE owner_id = auth.uid()), NULL, '平台分享', 'approved', auth.uid()::TEXT, now())
   RETURNING * INTO v_row;
@@ -436,8 +434,6 @@ BEGIN
   UPDATE shared_website_links SET
     name = CASE WHEN p_patch ? 'name' THEN NULLIF(trim(p_patch->>'name'), '') ELSE name END,
     url = COALESCE(p_patch->>'url', url),
-    username = CASE WHEN p_patch ? 'username' THEN NULLIF(trim(p_patch->>'username'), '') ELSE username END,
-    password = CASE WHEN p_patch ? 'password' THEN NULLIF(p_patch->>'password', '') ELSE password END,
     login_status = COALESCE(v_login, login_status),
     review_status = COALESCE(v_status, review_status),
     reviewed_by = CASE WHEN v_status IS NOT NULL THEN auth.uid()::TEXT ELSE reviewed_by END,

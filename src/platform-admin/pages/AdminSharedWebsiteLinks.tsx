@@ -11,7 +11,7 @@ import type { SharedReviewStatus, SharedWebsiteLink } from '@/cloud/types';
 import { formatDateTime } from '@/lib/datetime';
 import { tr } from '@/lib/i18n';
 import { EMPTY_SHARED_FILTERS, type SharedFilterState } from '@/lib/sharedContent';
-import { PASSWORD_MASK, WEBSITE_LOGIN_STATUS_OPTIONS, normalizeWebsiteLoginStatus, parseWebsiteUrl } from '@/lib/websiteMeta';
+import { WEBSITE_LOGIN_STATUS_OPTIONS, normalizeWebsiteLoginStatus, parseWebsiteUrl } from '@/lib/websiteMeta';
 import { Empty, Loading, Modal, PageHead } from '../ui';
 import {
   SharedAdminFilters,
@@ -58,7 +58,6 @@ export default function AdminSharedWebsiteLinks() {
         row.code,
         row.name ?? '',
         row.url ?? '',
-        row.username ?? '',
         row.source_owner_name ?? '',
         row.source_owner_email ?? '',
         row.source_collection_name ?? '',
@@ -114,14 +113,13 @@ export default function AdminSharedWebsiteLinks() {
 
       <div className="card !p-0 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1120px]">
+          <table className="w-full min-w-[960px]">
             <thead>
               <tr>
                 <th className="th w-[86px]">{tr('编号')}</th>
                 <th className="th w-[170px]">{tr('名称')}</th>
                 <th className="th">{tr('网站链接')}</th>
-                <th className="th w-[160px]">{tr('账号 / 密码')}</th>
-                <th className="th w-[170px]">{tr('来源')}</th>
+                <th className="th w-[190px]">{tr('来源')}</th>
                 <th className="th w-[128px]">{tr('审核状态')}</th>
                 <th className="th w-[132px]">{tr('更新时间')}</th>
                 <th className="th th-ops w-[104px]">{tr('操作')}</th>
@@ -141,10 +139,6 @@ export default function AdminSharedWebsiteLinks() {
                     <div className="max-w-[260px] truncate text-[12px] text-ink-2" title={row.url ?? ''}>
                       {row.url || '—'}
                     </div>
-                  </td>
-                  <td className="td">
-                    <div className="max-w-[160px] truncate text-[12px] text-ink-1">{row.username || '—'}</div>
-                    <div className="mt-0.5 font-mono text-[11px] text-ink-3">{row.password ? PASSWORD_MASK : tr('未设置密码')}</div>
                   </td>
                   <td className="td">
                     <SharedSourceBadge
@@ -218,8 +212,6 @@ function SharedWebsiteLinkFormModal({
   const queryClient = useQueryClient();
   const [name, setName] = useState(item?.name ?? '');
   const [url, setUrl] = useState(item?.url ?? '');
-  const [username, setUsername] = useState(item?.username ?? '');
-  const [password, setPassword] = useState(item?.password ?? '');
   const [loginStatus, setLoginStatus] = useState(normalizeWebsiteLoginStatus(item?.login_status ?? 'not_logged_in'));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -236,8 +228,6 @@ function SharedWebsiteLinkFormModal({
       const payload = {
         name: name.trim() || null,
         url: parsed.url ?? '',
-        username: username.trim() || null,
-        password: password || null,
         login_status: loginStatus,
       };
       if (mode === 'create') {
@@ -317,28 +307,6 @@ function SharedWebsiteLinkFormModal({
             placeholder="https://example.com"
           />
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flabel">
-            {tr('账号')}
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              data-admin-shared-website-username=""
-              className="input"
-              placeholder={tr('登录账号（可选）')}
-            />
-          </label>
-          <label className="flabel">
-            {tr('密码')}
-            <input
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              data-admin-shared-website-password=""
-              className="input"
-              placeholder={tr('登录密码（可选）')}
-            />
-          </label>
-        </div>
         <label className="flabel">
           {tr('登录状态')}
           <select

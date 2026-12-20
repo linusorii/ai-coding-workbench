@@ -62,6 +62,7 @@ export interface LocalAuthAccount {
   id: string;
   seq: number;
   email: string;
+  phone?: string | null;
   name: string;
   provider: 'email' | 'google' | 'microsoft';
   status: 'active' | 'disabled';
@@ -127,6 +128,10 @@ export async function requestLocalEmailCode(email: string): Promise<{
   isExistingUser: boolean;
 }> {
   return api('/auth/code', { method: 'POST', body: JSON.stringify({ email }) });
+}
+
+export async function loginLocalPassword(account: string, password: string): Promise<LocalAuthResult> {
+  return api('/auth/password', { method: 'POST', body: JSON.stringify({ account, password }) });
 }
 
 export async function loginLocalEmail(email: string, code: string): Promise<LocalAuthResult> {
@@ -613,8 +618,6 @@ export async function listAdminSharedWebsiteLinks(): Promise<SharedWebsiteLink[]
 export async function createPlatformSharedWebsiteLink(input: {
   name?: string | null;
   url: string;
-  username?: string | null;
-  password?: string | null;
   login_status?: WebsiteLink['login_status'];
 }): Promise<SharedWebsiteLink> {
   return api<SharedWebsiteLink>('/admin/shared-website-links', { method: 'POST', body: JSON.stringify(input) });

@@ -15,6 +15,7 @@ import {
   getAccountToken,
   loginLocalEmail,
   loginLocalOAuth,
+  loginLocalPassword,
   logoutLocal,
   requestLocalEmailCode,
   setAccountToken,
@@ -394,8 +395,8 @@ function LocalAuthProvider({ children }: { children: ReactNode }) {
     sessionReady,
     ready: sessionReady,
     restoreError: false,
-    signIn: async () => {
-      throw new Error('请使用邮箱验证码或第三方登录');
+    signIn: async (account: string, password: string) => {
+      applyResult(await loginLocalPassword(account, password));
     },
     requestEmailCode: async (email: string) => {
       const result = await requestLocalEmailCode(email);

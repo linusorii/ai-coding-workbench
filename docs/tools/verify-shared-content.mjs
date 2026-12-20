@@ -465,15 +465,16 @@ try {
     const rows = await adminSharedLinks();
     return rows.find((row) => row.name === '验收站点' && row.review_status === 'pending') ?? null;
   }, 6000, 200, '分享网站链接生成待审核快照');
-  results.evidence.shareLink = { linkShareText, code: sharedLink.code, did: sharedLink.did, status: sharedLink.review_status, collection: sharedLink.source_collection_name, loginStatus: sharedLink.login_status };
+  results.evidence.shareLink = { linkShareText, code: sharedLink.code, did: sharedLink.did, status: sharedLink.review_status, collection: sharedLink.source_collection_name, loginStatus: sharedLink.login_status, keys: Object.keys(sharedLink), hasUsername: 'username' in sharedLink, hasPassword: 'password' in sharedLink };
   assert(
     'L-02',
-    '集合页网站链接菜单含「分享到共享网站链接」；快照复制名称/网址/账号/密码但不继承登录态与保活（SL 编号 / did）',
+    '集合页网站链接菜单含「分享到共享网站链接」；快照只复制名称/网址，不含账号密码，不继承登录态与保活（SL 编号 / did）',
     linkShareText === '分享到共享网站链接' &&
       sharedLink.source_kind === 'user' && sharedLink.review_status === 'pending' &&
       sharedLink.source_collection_name === '验收集合' && sharedLink.login_status === 'not_logged_in' &&
       sharedLink.name === '验收站点' && sharedLink.url === 'https://example.com/tools' &&
-      sharedLink.username === 'tester' && sharedLink.password === 'secret-pw' &&
+      !('username' in sharedLink) && !('password' in sharedLink) &&
+      JSON.stringify(sharedLink).indexOf('secret-pw') === -1 && JSON.stringify(sharedLink).indexOf('tester') === -1 &&
       /^SL-\d{4}$/.test(sharedLink.code) && /^shwl_[0-9a-f]+$/.test(sharedLink.did),
     results.evidence.shareLink,
   );
@@ -616,17 +617,27 @@ try {
   await waitFor(() => ev(`!!document.querySelector('[data-admin-shared-website-url]')`), 5000, 100, '新建平台分享网站链接弹窗');
   await setNativeValue('[data-admin-shared-website-name]', '平台推荐站点');
   await setNativeValue('[data-admin-shared-website-url]', 'https://platform.example.com/guide');
-  await setNativeValue('[data-admin-shared-website-username]', 'plat');
-  await setNativeValue('[data-admin-shared-website-password]', 'platform-pw');
+  const adminFormCredentialInputs = await ev(`document.querySelectorAll('[data-admin-shared-website-username], [data-admin-shared-website-password]').length`);
+  const adminHeaderLabels = await evJson(`([...document.querySelectorAll('.padmin-root table thead th')].map((el) => el.textContent.trim()))`);
+  const adminHasCredentialColumn = adminHeaderLabels.some((label) => label.includes('账号') || label.includes('密码'));
   await click('[data-admin-shared-website-submit]');
   const platformLink = await waitFor(async () => {
     const rows = await adminSharedLinks();
     return rows.find((row) => row.name === '平台推荐站点') ?? null;
   }, 6000, 200, '平台共享网站链接创建');
   assert(
+    'A-04',
+    '总后台共享网站链接页无「账号/密码」列、平台新建表单无账密输入框；新建平台分享只保存名称/网址/登录状态',
+    adminFormCredentialInputs === 0 && !adminHasCredentialColumn &&
+      platformLink.source_kind === 'platform' && platformLink.review_status === 'approved' &&
+      platformLink.url === 'https://platform.example.com/guide' &&
+      !('username' in platformLink) && !('password' in platformLink),
+    { code: platformLink.code, source: platformLink.source_kind, status: platformLink.review_status, adminFormCredentialInputs, adminHeaderLabels },
+  );
+  assert(
     'A-05b',
-    '新建平台分享网站链接：来源=平台分享、直接审核通过、网址/账号/密码保存',
-    platformLink.source_kind === 'platform' && platformLink.review_status === 'approved' && platformLink.url === 'https://platform.example.com/guide' && platformLink.username === 'plat' && platformLink.password === 'platform-pw',
+    '新建平台分享网站链接：来源=平台分享、直接审核通过、网址保存',
+    platformLink.source_kind === 'platform' && platformLink.review_status === 'approved' && platformLink.url === 'https://platform.example.com/guide',
     { code: platformLink.code, source: platformLink.source_kind, status: platformLink.review_status },
   );
   await sleep(300);
@@ -801,20 +812,19 @@ try {
       rows: [...pop.querySelectorAll('[data-shared-link-row]')].map((el) => el.innerText),
       sources: [...pop.querySelectorAll('[data-shared-link-source]')].map((el) => el.getAttribute('data-shared-link-source')),
       editOrDeleteButtons: pop.querySelectorAll('[data-shared-link-action="edit"], [data-shared-link-action="delete"], [data-link-action="edit"], [data-link-action="delete"]').length,
-      leakedPassword: (pop.innerText || '').includes('secret-pw') || (pop.innerText || '').includes('platform-pw'),
-      hasMask: (pop.innerText || '').includes('••••••••'),
+      leakedCredential: ['secret-pw', 'platform-pw', 'tester', '••••••••'].some((token) => (pop.innerText || '').includes(token)),
       syncBtn: !!pop.querySelector('[data-shared-links-sync-button]'),
     };
   })()`);
   results.evidence.sharedList = { ...sharedList, rows: sharedList.rows.map((t) => t.slice(0, 120)) };
   assert(
-    'L-04',
-    '共享网站链接弹窗列结构与集合页一致（#/登录状态/名称/网站链接/账号密码/操作）；只读无编辑删除、密码掩码；右上角有同步按钮',
-    JSON.stringify(sharedList.headerLabels) === JSON.stringify(['#', '登录状态', '名称', '网站链接', '账号密码', '操作']) &&
+    'A-03',
+    '共享网站链接弹窗列头为 #/登录状态/名称/网站链接/操作（无账号密码列）；只读无编辑删除、不泄露凭据；右上角有同步按钮',
+    JSON.stringify(sharedList.headerLabels) === JSON.stringify(['#', '登录状态', '名称', '网站链接', '操作']) &&
       sharedList.rowGrid === sharedList.headerGrid &&
       sharedList.rows.length === 2 && sharedList.rows.some((t) => t.includes('验收站点')) && sharedList.rows.some((t) => t.includes('平台推荐站点')) &&
       sharedList.sources.includes('user') && sharedList.sources.includes('platform') &&
-      sharedList.editOrDeleteButtons === 0 && !sharedList.leakedPassword && sharedList.hasMask && sharedList.syncBtn,
+      sharedList.editOrDeleteButtons === 0 && !sharedList.leakedCredential && sharedList.syncBtn,
     results.evidence.sharedList,
   );
   await shot('共享-03-共享网站链接弹窗.png');
@@ -829,12 +839,12 @@ try {
     return list.find((item) => item.name === '验收站点') ?? null;
   }, 7000, 200, '保存到常用网站链接');
   assert(
-    'L-06',
-    '「保存到我的常用网站链接」复制链接（URL/账号/密码；collection_id=null；登录态重置为未登录；独立 WL 编号）',
+    'A-05',
+    '「保存到我的常用网站链接」复制链接（URL/名称；账号密码为空；collection_id=null；登录态重置为未登录；独立 WL 编号）',
     saveLinkLabel === '保存到我的常用网站链接' &&
-      commonSaved.url === 'https://example.com/tools' && commonSaved.username === 'tester' && commonSaved.password === 'secret-pw' &&
+      commonSaved.url === 'https://example.com/tools' && commonSaved.username === null && commonSaved.password === null &&
       commonSaved.collection_id === null && commonSaved.login_status === 'not_logged_in' && /^WL-\d{4}$/.test(commonSaved.code),
-    { id: commonSaved.id, code: commonSaved.code, collection: commonSaved.collection_id, status: commonSaved.login_status },
+    { id: commonSaved.id, code: commonSaved.code, collection: commonSaved.collection_id, status: commonSaved.login_status, username: commonSaved.username, password: commonSaved.password },
   );
   await pressKey('Escape');
   await sleep(260);
@@ -865,7 +875,7 @@ try {
     'L-05',
     '常用网站链接弹窗复用集合页网站链接表：同列头、出现保存进来的链接、可新增/编辑/打开/更多',
     JSON.stringify(commonPanel.headerLabels) === JSON.stringify(['#', '登录状态', '名称', '网站链接', '账号密码', '操作']) &&
-      commonPanel.rowText.includes('验收站点') && commonPanel.rowText.includes('tester') &&
+      commonPanel.rowText.includes('验收站点') && !commonPanel.rowText.includes('secret-pw') &&
       commonPanel.hasMore && commonPanel.hasOpen && commonPanel.hasAdd,
     commonPanel,
   );
@@ -916,6 +926,8 @@ try {
   const exported = (await api('/export')).data ?? {};
   results.evidence.exportCounts = { sharedNotebooks: Array.isArray(exported.shared_notebooks) ? exported.shared_notebooks.length : null, sharedLinks: Array.isArray(exported.shared_website_links) ? exported.shared_website_links.length : null };
   assert('S-03', '整库导出快照包含 shared_notebooks 与 shared_website_links 两张共享表', Array.isArray(exported.shared_notebooks) && exported.shared_notebooks.length >= 3 && Array.isArray(exported.shared_website_links) && exported.shared_website_links.length >= 2, results.evidence.exportCounts);
+  const exportedSharedWithCreds = (exported.shared_website_links ?? []).filter((row) => 'username' in row || 'password' in row || JSON.stringify(row).includes('secret-pw'));
+  assert('A-06', '导出快照中的 shared_website_links 每行都不含 username/password 字段与凭据明文', exportedSharedWithCreds.length === 0 && (exported.shared_website_links ?? []).length >= 2, { rows: (exported.shared_website_links ?? []).length, withCreds: exportedSharedWithCreds.length });
 
   const pageErrors = await ev(`window.__errs || []`);
   assert('R-05', '全程无页面运行期错误与未处理 Promise 拒绝', pageErrors.length === 0, { pageErrors });

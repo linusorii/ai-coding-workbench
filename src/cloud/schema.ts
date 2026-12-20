@@ -133,8 +133,6 @@ export interface Database {
           p_input: {
             name?: string | null;
             url: string;
-            username?: string | null;
-            password?: string | null;
             login_status?: WebsiteLink['login_status'];
           };
         };

@@ -47,8 +47,11 @@ export default function Login() {
     }
   }
 
-  // 本地单机版没有登录：直接回工作台
-  if (LOCAL_MODE) return <Navigate to="/projects" replace />;
+  // 本地单机版登录在弹窗完成；若带了 next（如 /login?next=/admin）则直达目标入口
+  if (LOCAL_MODE) {
+    const target = next.startsWith('/') && !next.startsWith('//') ? next : '/projects';
+    return <Navigate to={target} replace />;
+  }
 
   return (
     <AuthShell

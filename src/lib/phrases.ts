@@ -358,7 +358,7 @@ export const EN_PHRASES: Record<string, string> = {
   '请输入正确的邮箱地址': 'Enter a valid email address',
   '获取验证码': 'Get code',
   '发送中…': 'Sending…',
-  '验证码已发送，并已回显到下方输入框（演示模式）。': 'Verification code sent and filled into the field below (demo mode).',
+  '验证码已发送，并已回显到上方输入框（演示模式）。': 'Verification code sent and filled into the field above (demo mode).',
   '验证码': 'Verification code',
   '6 位验证码': '6-digit code',
   '请输入 6 位验证码': 'Enter the 6-digit code',
@@ -738,6 +738,12 @@ export const EN_PHRASES: Record<string, string> = {
     'Account stats · shared content review',
   '· 共享内容需审核通过后对用户端可见':
     '· Shared content is visible to users after review',
+  '登录方式': 'Sign-in method',
+  '账号密码登录': 'Account & password',
+  '邮箱验证码登录': 'Email code',
+  '邮箱或手机号': 'Email or phone number',
+  '请输入密码': 'Enter your password',
+  '请填写账号与密码': 'Enter your account and password',
 };
 
 export const ZH_PHRASES: Record<string, string> = {};

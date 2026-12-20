@@ -17,7 +17,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { resolveClientPaths, migrateLegacyData, SNAPSHOT_NAME } from './paths.mjs';
 import { createHostApi, revealFile } from './host-api.mjs';
-import { randomBytes, randomInt, createHash } from 'node:crypto';
+import { randomBytes, randomInt, createHash, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const PATHS = resolveClientPaths();
 const DATA_DIR = PATHS.dataDir;
@@ -370,8 +370,9 @@ function normalizeSharedData() {
     if (!WEBSITE_LOGIN_STATUSES.includes(row.login_status)) row.login_status = 'not_logged_in';
     if (!('name' in row)) row.name = null;
     if (!('url' in row)) row.url = null;
-    if (!('username' in row)) row.username = null;
-    if (!('password' in row)) row.password = null;
+    /* 凭据只属于用户的个人网站链接：共享池快照不携带账号密码（历史残留键在此清除） */
+    delete row.username;
+    delete row.password;
     for (const key of [
       'source_owner_id',
       'source_owner_name',
@@ -762,6 +763,7 @@ async function load() {
     normalizePrompts(db.prompts);
     normalizeWebsiteData();
     normalizeSharedData();
+    normalizeAccounts();
     for (const table of ['shared_notebooks', 'shared_website_links']) {
       db.seq[table] = Math.max(
         Number(db.seq[table]) || 0,
@@ -842,14 +844,91 @@ const nextId = (table) => {
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** 内置平台总后台登录账号（邮箱或手机号均可登录，同一账号） */
+const BUILTIN_ADMIN_EMAIL = 'linusorii@gmail.com';
+const BUILTIN_ADMIN_PHONE = '16657165727';
+const BUILTIN_ADMIN_PASSWORD = 'lw123456@';
 
 const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex');
+
+/** 密码只保存 scrypt 哈希，db.json 与接口响应都不出现明文 */
+function hashPassword(password) {
+  const salt = randomBytes(16);
+  const derived = scryptSync(String(password), salt, 64);
+  return `scrypt$${salt.toString('hex')}$${derived.toString('hex')}`;
+}
+
+function verifyPassword(password, stored) {
+  if (typeof stored !== 'string' || !stored.startsWith('scrypt$')) return false;
+  const [, saltHex, hashHex] = stored.split('$');
+  if (!saltHex || !hashHex) return false;
+  try {
+    const actual = scryptSync(String(password), Buffer.from(saltHex, 'hex'), 64);
+    const expected = Buffer.from(hashHex, 'hex');
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 账号归一化 + 内置管理员账号兜底：
+ *   · 老账号补齐 phone / password_hash 字段（空值，不伪造密码）；
+ *   · 确保总后台管理员账号存在且可用指定账号（邮箱或手机号）与密码登录；
+ *   · 启动、导入、恢复快照后都走同一入口，保证配置不会因导入而丢失。
+ */
+function normalizeAccounts() {
+  const stamp = now();
+  for (const account of db.accounts) {
+    if (!account.created_at) account.created_at = stamp;
+    if (!account.updated_at) account.updated_at = account.created_at;
+    if (!('phone' in account)) account.phone = null;
+    if (!('password_hash' in account)) account.password_hash = null;
+  }
+  const emailKey = BUILTIN_ADMIN_EMAIL.toLowerCase();
+  let admin = db.accounts.find(
+    (account) =>
+      String(account.email ?? '').toLowerCase() === emailKey || String(account.phone ?? '') === BUILTIN_ADMIN_PHONE,
+  );
+  if (!admin) {
+    let seq = nextId('accounts');
+    while (db.accounts.some((account) => account.id === `u${seq}`)) seq = nextId('accounts');
+    admin = {
+      id: `u${seq}`,
+      seq,
+      email: BUILTIN_ADMIN_EMAIL,
+      phone: BUILTIN_ADMIN_PHONE,
+      name: '平台管理员',
+      provider: 'email',
+      status: 'active',
+      is_admin: true,
+      builtin: true,
+      password_hash: null,
+      created_at: stamp,
+      updated_at: stamp,
+      last_login_at: null,
+    };
+    db.accounts.push(admin);
+  }
+  let changed = !admin.is_admin || admin.status !== 'active' || admin.email !== BUILTIN_ADMIN_EMAIL || admin.phone !== BUILTIN_ADMIN_PHONE;
+  admin.is_admin = true;
+  admin.builtin = true;
+  admin.status = 'active';
+  admin.email = BUILTIN_ADMIN_EMAIL;
+  admin.phone = BUILTIN_ADMIN_PHONE;
+  if (!verifyPassword(BUILTIN_ADMIN_PASSWORD, admin.password_hash)) {
+    admin.password_hash = hashPassword(BUILTIN_ADMIN_PASSWORD);
+    changed = true;
+  }
+  if (changed) admin.updated_at = stamp;
+}
 
 function publicAccount(account) {
   return {
     id: account.id,
     seq: account.seq,
     email: account.email,
+    phone: account.phone ?? null,
     name: account.name,
     provider: account.provider,
     status: account.status,
@@ -874,9 +953,9 @@ function accountProfile(account) {
   };
 }
 
-/** 首个账号接管旧版单机数据（此前没有 owner 隔离） */
+/** 首个账号接管旧版单机数据（此前没有 owner 隔离）；内置管理员不计入「首个账号」 */
 function claimLegacyData(account) {
-  if (db.accounts.length !== 1) return;
+  if (db.accounts.filter((item) => !item.builtin).length !== 1) return;
   for (const key of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files']) {
     for (const row of db[key]) {
       if ('owner_id' in row) row.owner_id = account.id;
@@ -930,10 +1009,12 @@ function makeAccount({ id, email, name, provider, isFirst }) {
     id,
     seq: nextId('accounts'),
     email,
+    phone: null,
     name,
     provider,
     status: 'active',
     is_admin: Boolean(isFirst),
+    password_hash: null,
     created_at: now(),
     updated_at: now(),
     last_login_at: now(),
@@ -1053,6 +1134,28 @@ route('GET', /^\/api\/health$/, async () => [200, { ok: true, app: 'promptdesk',
 
 /* ---------------------------------------------------------------- 登录（本机账号） */
 
+route('POST', /^\/api\/auth\/password$/, async (_m, req) => {
+  const body = await readBody(req);
+  const accountKey = String(body.account ?? '').trim().toLowerCase();
+  const password = String(body.password ?? '');
+  if (!accountKey || !password) return [400, { error: '请填写账号与密码' }];
+  const account = db.accounts.find(
+    (item) =>
+      String(item.email ?? '').toLowerCase() === accountKey ||
+      String(item.phone ?? '') === accountKey ||
+      String(item.id ?? '').toLowerCase() === accountKey,
+  );
+  if (!account || !account.password_hash || !verifyPassword(password, account.password_hash)) {
+    return [401, { error: '账号或密码不正确' }];
+  }
+  if (account.status !== 'active') return [403, { error: '该账号已被管理员停用，请联系管理员' }];
+  account.last_login_at = now();
+  account.updated_at = now();
+  const token = createSession(account);
+  await persist();
+  return [200, { token, account: publicAccount(account), profile: accountProfile(account) }];
+});
+
 route('POST', /^\/api\/auth\/code$/, async (_m, req) => {
   const body = await readBody(req);
   const email = String(body.email ?? '').trim().toLowerCase();
@@ -1091,7 +1194,7 @@ route('POST', /^\/api\/auth\/email$/, async (_m, req) => {
       email,
       name: email.split('@')[0],
       provider: 'email',
-      isFirst: db.accounts.length === 0,
+      isFirst: !db.accounts.some((item) => !item.builtin),
     });
   } else {
     account.last_login_at = now();
@@ -1115,7 +1218,7 @@ route('POST', /^\/api\/auth\/oauth$/, async (_m, req) => {
       email: `${provider}@local.id`,
       name: provider === 'google' ? 'Google 本机账号' : 'Microsoft 本机账号',
       provider,
-      isFirst: db.accounts.length === 0,
+      isFirst: !db.accounts.some((item) => !item.builtin),
     });
   } else {
     account.last_login_at = now();
@@ -1396,22 +1499,6 @@ function readSharedWebsiteLinkInput(body, { partial = true } = {}) {
     if (parsed.error || !parsed.url) return { error: WEBSITE_URL_ERROR };
     patch.url = parsed.url;
   }
-  if (!partial || 'username' in body) {
-    const username = readWebsiteText(body.username, '账号', 200);
-    if (username.error) return { error: username.error };
-    patch.username = username.value;
-  }
-  if (!partial || 'password' in body) {
-    if (body.password === null || body.password === undefined || body.password === '') {
-      patch.password = null;
-    } else if (typeof body.password !== 'string') {
-      return { error: '密码格式不正确' };
-    } else if (body.password.length > 500) {
-      return { error: '密码不能超过 500 个字符' };
-    } else {
-      patch.password = body.password;
-    }
-  }
   return { patch };
 }
 
@@ -1435,8 +1522,6 @@ route('POST', /^\/api\/admin\/shared-website-links$/, async (_m, req) => {
     login_status: input.patch.login_status,
     name: input.patch.name,
     url: input.patch.url,
-    username: input.patch.username,
-    password: input.patch.password,
     source_kind: 'platform',
     source_owner_id: 'platform',
     source_owner_name: req.account.name || '平台管理员',
@@ -2246,9 +2331,7 @@ route('POST', /^\/api\/shared-website-links$/, async (_m, req) => {
     code: allocatePrefixedCode(takenCodes, SHARED_LINK_CODE_PREFIX, 4),
     name: link.name ?? null,
     url: link.url,
-    username: link.username ?? null,
-    password: link.password ?? null,
-    /* 公共池不继承分享者的登录态与保活配置（那是个人账号的私有运行状态） */
+    /* 公共池不继承分享者的账号密码、登录态与保活配置（那都是个人链接的私有数据） */
     login_status: 'not_logged_in',
     source_kind: 'user',
     source_owner_id: req.account.id,
@@ -2284,8 +2367,6 @@ route('POST', /^\/api\/shared-website-links\/(\d+)\/save$/, async (m, req) => {
   const link = insertWebsiteLink(req.account.id, null, {
     name: shared.name,
     url: shared.url,
-    username: shared.username,
-    password: shared.password,
     login_status: 'not_logged_in',
   });
   await persist();
@@ -2755,6 +2836,7 @@ function applyImportedDb(incoming) {
   normalizePrompts(db.prompts);
   normalizeWebsiteData();
   normalizeSharedData();
+  normalizeAccounts();
   normalizeSettings();
   normalizeFiles(db.prompt_files);
   return {

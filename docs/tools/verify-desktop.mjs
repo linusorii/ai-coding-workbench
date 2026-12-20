@@ -578,7 +578,7 @@ async function main() {
   await waitFor(() => ev(`document.body.innerText.includes('owner@example.com') && !!document.querySelector('.padmin-root table')`), 10000, 150, '后台用户账号列表');
   const accountsPage = await evJson(`({
     headers: [...document.querySelectorAll('.padmin-root thead th')].map((th) => th.textContent.trim()),
-    row: (() => { const tr = document.querySelector('.padmin-root tbody tr'); return tr ? tr.innerText.replace(/\\s+/g, ' ').trim() : null; })(),
+    row: (() => { const tr = [...document.querySelectorAll('.padmin-root tbody tr')].find((row) => row.innerText.includes('owner@example.com')); return tr ? tr.innerText.replace(/\\s+/g, ' ').trim() : null; })(),
     search: (() => {
       const input = document.querySelector('.padmin-root input[placeholder="搜索账号名或邮箱"]');
       if (!input) return null;

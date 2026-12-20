@@ -168,7 +168,7 @@ export interface SharedNotebook {
   updated_at: string;
 }
 
-/** 共享网站链接：网站链接的独立快照（不含 keepalive 与个人登录状态） */
+/** 共享网站链接：网站链接的独立快照（不含账号密码、keepalive 与个人登录状态） */
 export interface SharedWebsiteLink {
   id: number;
   did: string;
@@ -176,8 +176,6 @@ export interface SharedWebsiteLink {
   code: string;
   name: string | null;
   url: string | null;
-  username: string | null;
-  password: string | null;
   login_status: WebsiteLoginStatus;
   source_kind: SharedSourceKind;
   source_owner_id: string | null;
@@ -204,14 +202,12 @@ export type SharedNotebookPatch = Partial<
 >;
 
 export type SharedWebsiteLinkPatch = Partial<
-  Pick<SharedWebsiteLink, 'review_status' | 'name' | 'url' | 'username' | 'password' | 'login_status'>
+  Pick<SharedWebsiteLink, 'review_status' | 'name' | 'url' | 'login_status'>
 >;
 
 export interface PlatformSharedWebsiteLinkInput {
   name?: string | null;
   url: string;
-  username?: string | null;
-  password?: string | null;
   login_status?: WebsiteLoginStatus;
 }
 

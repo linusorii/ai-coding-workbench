@@ -13,3 +13,10 @@ export const WEBSITE_LINK_HEADERS: Array<{ key: string; label: string; center?: 
   { key: 'credentials', label: '账号密码' },
   { key: 'actions', label: '操作', right: true },
 ];
+
+/**
+ * 共享网站链接表的列布局：共享池不携带账号密码（凭据只属于个人网站链接），
+ * 因此比个人链路少一列，其余列宽与「集合详情 / 常用网站链接」保持一致。
+ */
+export const SHARED_WEBSITE_LINK_GRID = '40px 108px minmax(0, 1.25fr) minmax(0, 2.4fr) 152px';
+export const SHARED_WEBSITE_LINK_HEADERS = WEBSITE_LINK_HEADERS.filter((header) => header.key !== 'credentials');
