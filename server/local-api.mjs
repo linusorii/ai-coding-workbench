@@ -2623,6 +2623,172 @@ route('POST', /^\/api\/notebooks\/arrange$/, async (_m, req) => {
 
 /* ---------------------------------------------------------------- 共享记事本（快照 + 审核 + 增量同步） */
 
+/**
+ * 写入一条共享记事本快照。
+ *
+ * 两个入口共用这一条写入路径（否则 did / 编号 / 审核状态 / 审计会分叉）：
+ *   · 线上实例内用户端：`POST /api/shared-notebooks`，body 传 `notebook_id`，服务端负责物化附件；
+ *   · 桌面客户端：`POST /api/shared-notebooks/publish`，body 直接传**自包含快照**
+ *     （客户端本地记事本的图片本来就是内联 data URL，服务端不需要再物化）。
+ *
+ * `client_ref` 是客户端生成的幂等键：同一个记事本重复点分享，不会堆出多条待审核记录。
+ */
+function insertSharedNotebookSnapshot({
+  account,
+  name,
+  content,
+  sourceNotebookId = null,
+  sourceProjectId = null,
+  sourceScope = 'global',
+  sourceContext = null,
+  clientRef = null,
+}) {
+  const takenCodes = new Set(db.shared_notebooks.map((row) => row.code).filter(Boolean));
+  const takenDids = new Set(db.shared_notebooks.map((row) => row.did).filter(Boolean));
+  const stamp = now();
+  const shared = {
+    id: nextId('shared_notebooks'),
+    did: allocatePrefixedDid(takenDids, 'shnb'),
+    code: allocatePrefixedCode(takenCodes, SHARED_NOTEBOOK_CODE_PREFIX, 4),
+    name: (name || '').trim() || '未命名记事本',
+    content,
+    client_ref: clientRef,
+    source_kind: 'user',
+    source_owner_id: account.id,
+    source_owner_name: account.name || account.email,
+    source_owner_email: account.email,
+    source_notebook_id: sourceNotebookId,
+    source_project_id: sourceProjectId,
+    source_scope: SHARED_SCOPES.includes(sourceScope) ? sourceScope : 'global',
+    source_context: sourceContext,
+    review_status: 'pending',
+    reviewed_by: null,
+    reviewed_at: null,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.shared_notebooks.push(shared);
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: account.id,
+    actor_name: account.name || account.email,
+    action: 'shared_notebook.share',
+    target: shared.code,
+    detail: { notebook_id: sourceNotebookId, project_id: sourceProjectId, client_ref: clientRef },
+    created_at: stamp,
+  });
+  return shared;
+}
+
+/**
+ * 写入一条共享网站链接快照（同样两个入口共用）。
+ * 快照**永不携带账号密码** —— 凭据只属于用户个人的网站链接。
+ */
+function insertSharedWebsiteLinkSnapshot({
+  account,
+  name = null,
+  url,
+  loginStatus = 'not_logged_in',
+  sourceCollectionId = null,
+  sourceCollectionName = '常用网站链接',
+  clientRef = null,
+}) {
+  const takenCodes = new Set(db.shared_website_links.map((row) => row.code).filter(Boolean));
+  const takenDids = new Set(db.shared_website_links.map((row) => row.did).filter(Boolean));
+  const stamp = now();
+  const shared = {
+    id: nextId('shared_website_links'),
+    did: allocatePrefixedDid(takenDids, 'shwl'),
+    code: allocatePrefixedCode(takenCodes, SHARED_LINK_CODE_PREFIX, 4),
+    name: name ?? null,
+    url,
+    /* 公共池不继承分享者的登录态（那是个人链接的私有运行状态） */
+    login_status: loginStatus,
+    client_ref: clientRef,
+    source_kind: 'user',
+    source_owner_id: account.id,
+    source_owner_name: account.name || account.email,
+    source_owner_email: account.email,
+    source_collection_id: sourceCollectionId,
+    source_collection_name: sourceCollectionName,
+    review_status: 'pending',
+    reviewed_by: null,
+    reviewed_at: null,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  db.shared_website_links.push(shared);
+  db.admin_audit.push({
+    id: nextId('admin_audit'),
+    actor_id: account.id,
+    actor_name: account.name || account.email,
+    action: 'shared_website_link.share',
+    target: shared.code,
+    detail: { url, collection_id: sourceCollectionId, client_ref: clientRef },
+    created_at: stamp,
+  });
+  return shared;
+}
+
+/**
+ * 跨端分享：桌面客户端把**本地**记事本快照直接提交到云端共享池。
+ * 客户端没有服务端库里的 notebook_id，因此这里以内容为准（已自包含），不再二次物化。
+ */
+route('POST', /^\/api\/shared-notebooks\/publish$/, async (_m, req) => {
+  const body = await readBody(req);
+  const content = typeof body.content === 'string' ? body.content : '';
+  if (!hasShareableNotebookContent(content)) return [400, { error: '记事本内容为空，无法分享' }];
+  if (Buffer.byteLength(content, 'utf8') > SHARED_CONTENT_MAX_BYTES) {
+    return [400, { error: '共享记事本内容过大（上限 16MB）' }];
+  }
+  const clientRef = typeof body.client_ref === 'string' && body.client_ref.trim() ? body.client_ref.trim().slice(0, 200) : null;
+  if (clientRef) {
+    const existing = db.shared_notebooks.find(
+      (row) => row.client_ref === clientRef && row.source_owner_id === req.account.id && row.review_status !== 'deleted',
+    );
+    if (existing) return [200, publicSharedRow(existing)];
+  }
+  const shared = insertSharedNotebookSnapshot({
+    account: req.account,
+    name: body.name,
+    content,
+    sourceNotebookId: Number.isFinite(Number(body.source_notebook_id)) ? Number(body.source_notebook_id) : null,
+    sourceProjectId: Number.isFinite(Number(body.source_project_id)) ? Number(body.source_project_id) : null,
+    sourceScope: body.source_scope,
+    sourceContext: typeof body.source_context === 'string' ? body.source_context.slice(0, 200) : null,
+    clientRef,
+  });
+  await persist();
+  return [200, publicSharedRow(shared)];
+});
+
+/** 跨端分享：桌面客户端提交本地网站链接（名称 + 网址，不含账号密码） */
+route('POST', /^\/api\/shared-website-links\/publish$/, async (_m, req) => {
+  const body = await readBody(req);
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 200) : null;
+  const parsed = normalizeWebsiteUrlServer(body.url);
+  if (parsed.error || !parsed.url) return [400, { error: WEBSITE_URL_ERROR }];
+  const clientRef = typeof body.client_ref === 'string' && body.client_ref.trim() ? body.client_ref.trim().slice(0, 200) : null;
+  if (clientRef) {
+    const existing = db.shared_website_links.find(
+      (row) => row.client_ref === clientRef && row.source_owner_id === req.account.id && row.review_status !== 'deleted',
+    );
+    if (existing) return [200, publicSharedRow(existing)];
+  }
+  const shared = insertSharedWebsiteLinkSnapshot({
+    account: req.account,
+    name,
+    url: parsed.url,
+    sourceCollectionName: typeof body.source_collection_name === 'string' && body.source_collection_name.trim()
+      ? body.source_collection_name.trim().slice(0, 200)
+      : '常用网站链接',
+    clientRef,
+  });
+  await persist();
+  return [200, publicSharedRow(shared)];
+});
+
+
 route('GET', /^\/api\/shared-notebooks\/sync$/, async (_m, req) => {
   const url = new URL(req.url, 'http://localhost');
   const since = url.searchParams.get('since') || '';

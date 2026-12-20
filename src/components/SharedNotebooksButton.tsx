@@ -106,8 +106,8 @@ export function SharedNotebooksButton() {
           style={{ width: 'min(860px, calc(100vw - 24px))' }}
           className="overflow-hidden p-0"
         >
-          <div className="flex max-h-[min(620px,calc(100vh-140px))] flex-col">
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-4 py-3">
+          <div className="flex flex-col" style={{ height: 'min(60vh, calc(100vh - 140px))' }}>
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-3 py-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-1">
                   <Share2 size={14} className="text-ink-3" />
@@ -141,7 +141,7 @@ export function SharedNotebooksButton() {
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-auto p-3">
+            <div className="min-h-0 flex-1 overflow-auto p-2">
               {error ? (
                 <div className="mb-2 rounded-md bg-danger-soft px-3 py-2 text-[11.5px] text-danger">
                   {tr('同步失败：{error}', { error })}
@@ -160,18 +160,18 @@ export function SharedNotebooksButton() {
                   </p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1">
                   {items.map((item) => {
                     const excerpt = richToText(item.content).replace(/\s+/g, ' ').trim();
                     return (
                       <article
                         key={item.id}
                         data-shared-notebook-card={item.id}
-                        className="group flex items-start gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:border-line-strong hover:bg-hover"
+                        className="group flex items-start gap-2 rounded-md border border-line bg-surface px-2.5 py-2 transition-colors hover:border-line-strong hover:bg-hover"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="truncate text-[13px] font-medium text-ink-1">{item.name}</span>
+                            <span className="truncate text-[12px] font-medium text-ink-1">{item.name}</span>
                             <span
                               data-shared-source={item.source_kind}
                               className={
@@ -186,10 +186,10 @@ export function SharedNotebooksButton() {
                               <span className="text-[10.5px] text-ink-3">{item.source_context}</span>
                             ) : null}
                           </div>
-                          <p className="mt-1 line-clamp-2 text-[11.5px] leading-5 text-ink-2">
+                          <p className="mt-0.5 line-clamp-1 text-[11.5px] leading-5 text-ink-2">
                             {excerpt || tr('（无文字内容）')}
                           </p>
-                          <div className="mt-1 flex items-center gap-2 text-[10.5px] text-ink-3">
+                          <div className="mt-0.5 flex items-center gap-2 text-[10.5px] text-ink-3">
                             <span className="font-mono">{item.code}</span>
                             <span>{formatDateTime(item.updated_at)}</span>
                           </div>
@@ -199,7 +199,7 @@ export function SharedNotebooksButton() {
                             type="button"
                             data-shared-notebook-view={item.id}
                             onClick={() => setViewing(item)}
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
+                            className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
                           >
                             <Eye size={12} /> {tr('查看')}
                           </button>
@@ -210,7 +210,7 @@ export function SharedNotebooksButton() {
                                 data-shared-notebook-more={item.id}
                                 aria-label={tr('更多操作')}
                                 title={tr('更多操作')}
-                                className="grid h-7 w-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
+                                className="grid h-6 w-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
                               >
                                 <MoreHorizontal size={14} />
                               </button>
