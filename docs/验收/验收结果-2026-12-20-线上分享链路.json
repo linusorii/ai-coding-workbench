@@ -1,0 +1,174 @@
+{
+  "suite": "online-share",
+  "base": "https://promptdesk-56215.app.workbuddy.host",
+  "assertions": [
+    {
+      "id": "OS-01",
+      "desc": "线上管理员登录成功（手机号 + 密码）",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "isAdmin": true
+      }
+    },
+    {
+      "id": "OS-02",
+      "desc": "线上存在可分享的记事本（内容非空）",
+      "ok": true,
+      "detail": {
+        "id": 17,
+        "name": "修改字段名遵守：全层对齐"
+      }
+    },
+    {
+      "id": "OS-03",
+      "desc": "线上分享记事本生成待审核快照（code/name/pending）",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": "SN-0002",
+        "name": "修改字段名遵守：全层对齐",
+        "review": "pending"
+      }
+    },
+    {
+      "id": "OS-04",
+      "desc": "线上总后台列表能看到该分享（审核数据可见）",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "found": true
+      }
+    },
+    {
+      "id": "OS-05",
+      "desc": "线上总后台审核通过（pending → approved）",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "review": "approved"
+      }
+    },
+    {
+      "id": "OS-06",
+      "desc": "线上用户端同步可拉取已通过审核的共享记事本",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "full": true
+      }
+    },
+    {
+      "id": "OS-07",
+      "desc": "「保存到我的全局记事本」生成独立副本",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "newId": 26
+      }
+    },
+    {
+      "id": "OS-08",
+      "desc": "线上存在可分享的网站链接（集合内链接）",
+      "ok": true,
+      "detail": {
+        "collection": 1,
+        "link": 1
+      }
+    },
+    {
+      "id": "OS-09",
+      "desc": "线上分享网站链接生成待审核快照，且不含账号 / 密码字段",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": "SL-0001",
+        "hasUsername": false,
+        "hasPassword": false
+      }
+    },
+    {
+      "id": "OS-10",
+      "desc": "线上总后台列表能看到该共享网站链接",
+      "ok": true,
+      "detail": {
+        "count": 1
+      }
+    },
+    {
+      "id": "OS-11",
+      "desc": "线上审核通过后同步可拉取共享网站链接",
+      "ok": true,
+      "detail": {
+        "patch": 200,
+        "review": "approved",
+        "synced": true
+      }
+    },
+    {
+      "id": "OS-12",
+      "desc": "「保存到我的常用网站链接」生成副本且出现在常用链接列表",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "newId": 2,
+        "inCommon": true
+      }
+    },
+    {
+      "id": "OS-13",
+      "desc": "线上未登录不能分享（会话仍然是必要条件）",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    }
+  ],
+  "evidence": {
+    "sharedNote": {
+      "status": 200,
+      "code": "SN-0002",
+      "name": "修改字段名遵守：全层对齐",
+      "review": "pending",
+      "kind": "user"
+    },
+    "sharedLink": {
+      "status": 200,
+      "code": "SL-0001",
+      "review": "pending",
+      "keys": [
+        "id",
+        "did",
+        "code",
+        "name",
+        "url",
+        "login_status",
+        "source_kind",
+        "source_owner_id",
+        "source_owner_name",
+        "source_collection_id",
+        "source_collection_name",
+        "review_status",
+        "reviewed_by",
+        "reviewed_at",
+        "created_at",
+        "updated_at"
+      ]
+    }
+  },
+  "fatal": null,
+  "cleanup": [
+    "notebook#26:200",
+    "link#1:200",
+    "link#2:200",
+    "col#1:200",
+    "shnb#2:200",
+    "shwl#1:200"
+  ],
+  "summary": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0,
+    "fatal": false
+  }
+}
