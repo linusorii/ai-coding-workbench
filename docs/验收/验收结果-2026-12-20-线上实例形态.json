@@ -1,0 +1,88 @@
+{
+  "suite": "public-host",
+  "startedAt": "2026-12-20T16:28:39.277Z",
+  "assertions": [
+    {
+      "id": "P-01",
+      "desc": "健康检查公开可用且标识为 promptdesk",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "app": "promptdesk",
+        "version": "0.14.8"
+      }
+    },
+    {
+      "id": "P-02",
+      "desc": "页面公开访问：/ 与 /admin 均 200 且不是启动密钥门禁页",
+      "ok": true,
+      "detail": {
+        "root": 200,
+        "admin": 200,
+        "gate": false
+      }
+    },
+    {
+      "id": "P-03",
+      "desc": "桌面原生能力通道线上关闭（/host/invoke → 501）",
+      "ok": true,
+      "detail": {
+        "status": 501
+      }
+    },
+    {
+      "id": "P-04",
+      "desc": "未登录读取项目被拒（去掉启动密钥不等于公开数据）",
+      "ok": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "id": "P-05",
+      "desc": "内置管理员手机号 + 密码登录成功且为管理员",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "account": {
+          "email": "linusorii@gmail.com",
+          "phone": "16657165727",
+          "is_admin": true
+        }
+      }
+    },
+    {
+      "id": "P-06",
+      "desc": "首启写入种子数据：管理员可见 14 个项目",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 14
+      }
+    },
+    {
+      "id": "P-07",
+      "desc": "线上初始数据不含旧应用地址、分享码与测试密码",
+      "ok": true,
+      "detail": {
+        "obsoleteHits": []
+      }
+    },
+    {
+      "id": "P-08",
+      "desc": "页面由宿主自身提供（/api/* 与 dist 同源，不依赖 vite preview）",
+      "ok": true,
+      "detail": {
+        "hasAssets": true
+      }
+    }
+  ],
+  "fatal": null,
+  "finishedAt": "2026-12-20T16:28:40.075Z",
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "fatal": false
+  }
+}
