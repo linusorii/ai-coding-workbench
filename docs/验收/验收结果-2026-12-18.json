@@ -1,0 +1,973 @@
+{
+  "startedAt": "2026-12-18T19:58:41.750Z",
+  "assertions": [
+    {
+      "id": "T6.1",
+      "name": "左侧导航与右侧内容区为圆角卡片且与画布分离",
+      "pass": true,
+      "detail": {
+        "sidebar": {
+          "left": 12,
+          "top": 12,
+          "right": 197,
+          "bottom": 888,
+          "width": 185,
+          "height": 876
+        },
+        "sidebarStyle": {
+          "radius": 12,
+          "borderWidth": 1,
+          "bg": "rgb(248, 248, 248)",
+          "overflowY": "hidden"
+        },
+        "content": {
+          "left": 209,
+          "top": 12,
+          "right": 1588,
+          "bottom": 888,
+          "width": 1379,
+          "height": 876
+        },
+        "contentStyle": {
+          "radius": 12,
+          "borderWidth": 1,
+          "bg": "rgb(255, 255, 255)",
+          "overflowY": "hidden"
+        },
+        "main": {
+          "left": 210,
+          "top": 77,
+          "right": 1587,
+          "bottom": 887,
+          "width": 1377,
+          "height": 810
+        },
+        "topbar": {
+          "left": 210,
+          "top": 13,
+          "right": 1587,
+          "bottom": 77,
+          "width": 1377,
+          "height": 64
+        },
+        "outerBg": "rgb(237, 237, 237)",
+        "contentBg": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "id": "T6.2",
+      "name": "顶栏最左侧为唯一展开/收起按钮，侧边栏内无收起按钮",
+      "pass": true,
+      "detail": {
+        "firstLabel": "收起侧边栏",
+        "firstTitle": "收起侧边栏",
+        "sidebarHasToggle": false,
+        "sidebarHasText": false,
+        "allToggleCount": 1
+      }
+    },
+    {
+      "id": "T6.3",
+      "name": "收起/展开切换宽度 185↔48，刷新后保持折叠状态",
+      "pass": true,
+      "detail": {
+        "widthCollapsed": 48,
+        "widthExpanded": 185,
+        "widthAfterReload": 48,
+        "labelAfterReload": "展开侧边栏",
+        "widthRestored": 185
+      }
+    },
+    {
+      "id": "T6.5",
+      "name": "仅内容区主区内部滚动，顶栏固定、页面整体不滚动",
+      "pass": true,
+      "detail": {
+        "scrollHeight": 975,
+        "clientHeight": 810,
+        "after": 165,
+        "topbarBefore": 13,
+        "topbarAfter": 13,
+        "windowScrollY": 0,
+        "docScrollTop": 0
+      }
+    },
+    {
+      "id": "T8.1",
+      "name": "列表共 9 列、顺序正确、表头与数据行对齐、状态列宽 88px",
+      "pass": true,
+      "detail": {
+        "labels": [
+          "#",
+          "编号",
+          "状态",
+          "模块",
+          "提示词内容",
+          "提炼总结",
+          "使用工具",
+          "使用模型",
+          "操作"
+        ],
+        "header": [
+          {
+            "width": 40,
+            "left": 235
+          },
+          {
+            "width": 84,
+            "left": 275
+          },
+          {
+            "width": 88,
+            "left": 359
+          },
+          {
+            "width": 224,
+            "left": 447
+          },
+          {
+            "width": 434.4,
+            "left": 671
+          },
+          {
+            "width": 108.6,
+            "left": 1105.4
+          },
+          {
+            "width": 100,
+            "left": 1214
+          },
+          {
+            "width": 112,
+            "left": 1314
+          },
+          {
+            "width": 136,
+            "left": 1426
+          }
+        ]
+      }
+    },
+    {
+      "id": "T4.3",
+      "name": "模块列宽 224px（原 112px 的 2 倍）",
+      "pass": true,
+      "detail": {
+        "moduleWidth": 224
+      }
+    },
+    {
+      "id": "T5.1",
+      "name": "提炼总结列约为改前 1/3，提示词内容列为最宽列且 ≥ 3.8 倍提炼总结",
+      "pass": true,
+      "detail": {
+        "contentWidth": 434.4,
+        "refinedWidth": 108.6,
+        "refinedBase": 298.7,
+        "refinedRatio": 0.364
+      }
+    },
+    {
+      "id": "T5.2",
+      "name": "表头与数据行各列左边界逐列对齐",
+      "pass": true,
+      "detail": {
+        "header": [
+          235,
+          275,
+          359,
+          447,
+          671,
+          1105.4,
+          1214,
+          1314,
+          1426
+        ],
+        "row": [
+          235,
+          275,
+          359,
+          447,
+          671,
+          1105.4,
+          1214,
+          1314,
+          1426
+        ]
+      }
+    },
+    {
+      "id": "T8.7",
+      "name": "现有提示词无状态字段时统一规范为 pending（待处理）",
+      "pass": true,
+      "detail": {
+        "count": 10,
+        "values": [
+          "pending"
+        ]
+      }
+    },
+    {
+      "id": "T3.1",
+      "name": "点击新增提示词默认弹出「提示词内容」弹窗（非模块）",
+      "pass": true,
+      "detail": {
+        "title": "提示词内容",
+        "width": 880,
+        "height": 419,
+        "text": "提示词内容\n自动保存\n\n\n",
+        "hasEditor": true
+      }
+    },
+    {
+      "id": "T7.1",
+      "name": "提示条左侧无 3px 蓝色标记（左边框与其它边框一致）",
+      "pass": true,
+      "detail": {
+        "borderLeftWidth": "1px",
+        "borderLeftColor": "rgba(0, 0, 0, 0.086)",
+        "borderTopWidth": "1px",
+        "borderTopColor": "rgba(0, 0, 0, 0.086)"
+      }
+    },
+    {
+      "id": "T7.2",
+      "name": "提示条出现在页面顶部中间",
+      "pass": true,
+      "detail": {
+        "toaster": {
+          "top": 24,
+          "bottom": 24,
+          "left": 622,
+          "right": 978,
+          "width": 356,
+          "height": 0
+        },
+        "toast": {
+          "top": 24,
+          "bottom": 77.5,
+          "left": 622,
+          "right": 978,
+          "width": 356,
+          "height": 53.5
+        },
+        "vw": 1600,
+        "toastCenterDelta": 0
+      }
+    },
+    {
+      "id": "T7.3",
+      "name": "两条提示条在顶部中间纵向堆叠、互不重叠",
+      "pass": true,
+      "detail": {
+        "vw": 1600,
+        "toasts": [
+          {
+            "top": 24,
+            "bottom": 77.5,
+            "left": 622,
+            "right": 978,
+            "width": 356,
+            "height": 53.5
+          },
+          {
+            "top": 91.5,
+            "bottom": 145,
+            "left": 622,
+            "right": 978,
+            "width": 356,
+            "height": 53.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "T3.1b",
+      "name": "第二个新增弹窗同样默认「提示词内容」",
+      "pass": true,
+      "detail": {
+        "title": "提示词内容",
+        "width": 880,
+        "height": 419,
+        "text": "提示词内容\n自动保存\n\n\n",
+        "hasEditor": true
+      }
+    },
+    {
+      "id": "T8.2",
+      "name": "新建提示词默认状态为 pending（待处理）",
+      "pass": true,
+      "detail": {
+        "status": "pending"
+      }
+    },
+    {
+      "id": "T3.4",
+      "name": "新增弹窗内输入内容自动保存，关闭后单元格显示",
+      "pass": true,
+      "detail": {
+        "cellText": "验收临时内容"
+      }
+    },
+    {
+      "id": "T8.3",
+      "name": "状态弹窗为紧凑宽度（293px），列出 6 个选项且当前值高亮",
+      "pass": true,
+      "detail": {
+        "title": "状态",
+        "width": 293,
+        "opts": [
+          {
+            "value": "pending",
+            "label": "待处理",
+            "selected": true
+          },
+          {
+            "value": "ready",
+            "label": "待使用",
+            "selected": false
+          },
+          {
+            "value": "in_progress",
+            "label": "进行中",
+            "selected": false
+          },
+          {
+            "value": "done",
+            "label": "已完成",
+            "selected": false
+          },
+          {
+            "value": "paused",
+            "label": "暂停",
+            "selected": false
+          },
+          {
+            "value": "invalid",
+            "label": "无效",
+            "selected": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "T8.4",
+      "name": "点击「已完成」立即保存并关闭弹窗，单元格显示已完成",
+      "pass": true,
+      "detail": {
+        "value": "done",
+        "text": "已完成",
+        "radius": 9999,
+        "bg": "color(srgb 0.0901961 0.415686 0.231373 / 0.12)",
+        "height": 20,
+        "rowHeight": 50,
+        "whiteSpace": "nowrap"
+      }
+    },
+    {
+      "id": "T8.10",
+      "name": "状态标签为胶囊形、有语义背景色、不换行不撑高行",
+      "pass": true,
+      "detail": {
+        "value": "done",
+        "text": "已完成",
+        "radius": 9999,
+        "bg": "color(srgb 0.0901961 0.415686 0.231373 / 0.12)",
+        "height": 20,
+        "rowHeight": 50,
+        "whiteSpace": "nowrap"
+      }
+    },
+    {
+      "id": "T8.5",
+      "name": "6 个状态选项逐一切换均保存并同步单元格",
+      "pass": true,
+      "detail": [
+        {
+          "value": "ready",
+          "badge": "ready"
+        },
+        {
+          "value": "in_progress",
+          "badge": "in_progress"
+        },
+        {
+          "value": "paused",
+          "badge": "paused"
+        },
+        {
+          "value": "invalid",
+          "badge": "invalid"
+        },
+        {
+          "value": "pending",
+          "badge": "pending"
+        },
+        {
+          "value": "done",
+          "badge": "done"
+        }
+      ]
+    },
+    {
+      "id": "T8.4b",
+      "name": "刷新页面后状态仍为已完成",
+      "pass": true,
+      "detail": {
+        "afterReloadBadge": "done"
+      }
+    },
+    {
+      "id": "T8.8",
+      "name": "搜索「已完成」可匹配状态为已完成的提示词（过滤生效且新行命中）",
+      "pass": true,
+      "detail": {
+        "searchHit": {
+          "count": 4,
+          "hasNew": true
+        },
+        "totalBeforeSearch": 12
+      }
+    },
+    {
+      "id": "T3.5",
+      "name": "搜索过滤状态下新增会清空搜索并默认打开「提示词内容」弹窗",
+      "pass": true,
+      "detail": {
+        "title": "提示词内容",
+        "searchValueAfterAdd": ""
+      }
+    },
+    {
+      "id": "T8.9",
+      "name": "详情弹窗显示状态；整条编辑弹窗无编号输入框（编号在标题下），状态为自定义 Radix 下拉（当前已完成，6 项，无原生 select）",
+      "pass": true,
+      "detail": {
+        "detailHasStatus": true,
+        "editInfo": {
+          "desc": "PM-0026 · 保存后立即生效，表格中的单元格会同步更新。",
+          "labels": [
+            "模块",
+            "使用工具",
+            "使用模型"
+          ],
+          "codeInputs": 0,
+          "trigger": true,
+          "triggerText": "已完成",
+          "nativeSelects": 0
+        },
+        "editOptions": [
+          {
+            "value": "pending",
+            "text": "待处理"
+          },
+          {
+            "value": "ready",
+            "text": "待使用"
+          },
+          {
+            "value": "in_progress",
+            "text": "进行中"
+          },
+          {
+            "value": "done",
+            "text": "已完成"
+          },
+          {
+            "value": "paused",
+            "text": "暂停"
+          },
+          {
+            "value": "invalid",
+            "text": "无效"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T3.3",
+      "name": "列表底部「新增提示词」同样默认打开「提示词内容」弹窗",
+      "pass": true,
+      "detail": {
+        "title": "提示词内容",
+        "buttonCount": 2
+      }
+    },
+    {
+      "id": "T3.2",
+      "name": "空状态「新增第一条提示词」默认打开「提示词内容」弹窗",
+      "pass": true,
+      "detail": {
+        "title": "提示词内容",
+        "width": 880,
+        "height": 419,
+        "text": "提示词内容\n自动保存\n\n\n",
+        "hasEditor": true
+      }
+    },
+    {
+      "id": "T1.2",
+      "name": "标题修改后失焦（点弹窗内）即保存且弹窗不关闭",
+      "pass": true,
+      "detail": {
+        "titleAfterBlur": "记事本 4-验收A",
+        "dialogStillOpen": true
+      }
+    },
+    {
+      "id": "T1.3",
+      "name": "标题修改后按回车保存",
+      "pass": true,
+      "detail": {
+        "name": "记事本 4-验收B"
+      }
+    },
+    {
+      "id": "T1.4",
+      "name": "标题编辑按 Esc 取消且不关闭弹窗、不保存",
+      "pass": true,
+      "detail": {
+        "inputExists": false,
+        "title": "记事本 4-验收B",
+        "dialogOpen": true,
+        "apiAfterEsc": "记事本 4-验收B"
+      }
+    },
+    {
+      "id": "T1.5",
+      "name": "清空标题后点击弹窗外不保存空名，保持原名",
+      "pass": true,
+      "detail": {
+        "apiAfterEmpty": "记事本 4-验收B"
+      }
+    },
+    {
+      "id": "T1.1",
+      "name": "标题未失焦点击弹窗外：弹窗关闭且标题已保存，重开/刷新后仍为新标题",
+      "pass": true,
+      "detail": {
+        "reopenedTitle": "记事本 4-验收C",
+        "reloadedTitle": "记事本 4-验收C"
+      }
+    },
+    {
+      "id": "T1.6",
+      "name": "标题保存失败时留在弹窗并保留草稿，恢复后重试可成功保存",
+      "pass": true,
+      "detail": {
+        "dialogOpen": true,
+        "inputValue": "失败标题",
+        "toastText": "模拟标题保存失败"
+      }
+    },
+    {
+      "id": "T2.1",
+      "name": "右/下/右下角热区透明无边框，cursor 正确，弹窗边框保持 12px 圆角与 1px 细线",
+      "pass": true,
+      "detail": {
+        "initialRect": {
+          "left": 360,
+          "top": 260.5,
+          "right": 1240,
+          "bottom": 639.5,
+          "width": 880,
+          "height": 379,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "handles": {
+          "e": {
+            "x": 1235,
+            "y": 450,
+            "width": 8,
+            "height": 361,
+            "cursor": "col-resize",
+            "bg": "rgba(0, 0, 0, 0)",
+            "borderWidth": "0px",
+            "left": 1231,
+            "top": 269.5,
+            "right": 1239,
+            "bottom": 630.5
+          },
+          "s": {
+            "x": 797,
+            "y": 634.5,
+            "width": 856,
+            "height": 8,
+            "cursor": "row-resize",
+            "bg": "rgba(0, 0, 0, 0)",
+            "borderWidth": "0px",
+            "left": 369,
+            "top": 630.5,
+            "right": 1225,
+            "bottom": 638.5
+          },
+          "se": {
+            "x": 1232,
+            "y": 631.5,
+            "width": 14,
+            "height": 14,
+            "cursor": "nwse-resize",
+            "bg": "rgba(0, 0, 0, 0)",
+            "borderWidth": "0px",
+            "left": 1225,
+            "top": 624.5,
+            "right": 1239,
+            "bottom": 638.5
+          }
+        }
+      }
+    },
+    {
+      "id": "T2.2",
+      "name": "拖右边 120px：宽度 +240、右缘跟手 120px、高度不变，panel_width 落库",
+      "pass": true,
+      "detail": {
+        "initialRect": {
+          "left": 360,
+          "top": 260.5,
+          "right": 1240,
+          "bottom": 639.5,
+          "width": 880,
+          "height": 379,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "rectE": {
+          "left": 240,
+          "top": 260.5,
+          "right": 1360,
+          "bottom": 639.5,
+          "width": 1120,
+          "height": 379,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "panel_width": 1120,
+        "panel_height": null
+      }
+    },
+    {
+      "id": "T2.3",
+      "name": "拖下边 100px：高度 +200、下缘跟手 100、中心不变，panel_height 落库",
+      "pass": true,
+      "detail": {
+        "rectE": {
+          "left": 240,
+          "top": 260.5,
+          "right": 1360,
+          "bottom": 639.5,
+          "width": 1120,
+          "height": 379,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "rectS": {
+          "left": 240,
+          "top": 160.5,
+          "right": 1360,
+          "bottom": 739.5,
+          "width": 1120,
+          "height": 579,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "panel_width": 1120,
+        "panel_height": 579
+      }
+    },
+    {
+      "id": "T2.4",
+      "name": "拖右下角 (60,80)：宽 +120、高 +160，中心不变，两字段同时落库",
+      "pass": true,
+      "detail": {
+        "rectS": {
+          "left": 240,
+          "top": 160.5,
+          "right": 1360,
+          "bottom": 739.5,
+          "width": 1120,
+          "height": 579,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "rectSE": {
+          "left": 180,
+          "top": 80.5,
+          "right": 1420,
+          "bottom": 819.5,
+          "width": 1240,
+          "height": 739,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "panel_width": 1240,
+        "panel_height": 739
+      }
+    },
+    {
+      "id": "T2.12",
+      "name": "拖出弹窗外松开：不选中文本、不关闭弹窗、最小宽度 420 生效",
+      "pass": true,
+      "detail": {
+        "rectClamped": {
+          "left": 590,
+          "top": 80.5,
+          "right": 1010,
+          "bottom": 819.5,
+          "width": 420,
+          "height": 739,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "afterOutsideDrag": {
+          "selection": "",
+          "dialogOpen": true,
+          "bodyUserSelect": "",
+          "bodyCursor": ""
+        },
+        "panel_width": 420
+      }
+    },
+    {
+      "id": "T2.6",
+      "name": "关闭后重新打开，弹窗保持调整后的宽高",
+      "pass": true,
+      "detail": {
+        "finalW": 420,
+        "finalH": 739,
+        "rectReopen": {
+          "left": 590,
+          "top": 80.5,
+          "right": 1010,
+          "bottom": 819.5,
+          "width": 420,
+          "height": 739,
+          "radius": "12px",
+          "borderWidth": "1px"
+        }
+      }
+    },
+    {
+      "id": "T2.7",
+      "name": "清空 localStorage 并刷新后尺寸仍保持（后端持久化，不依赖本地存储）",
+      "pass": true,
+      "detail": {
+        "finalW": 420,
+        "finalH": 739,
+        "rectReload": {
+          "left": 590,
+          "top": 80.5,
+          "right": 1010,
+          "bottom": 819.5,
+          "width": 420,
+          "height": 739,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "lsKeys": []
+      }
+    },
+    {
+      "id": "T2.8",
+      "name": "其他记事本保持默认宽度 880，不受影响；全局记事本尺寸同样可持久化",
+      "pass": true,
+      "detail": {
+        "otherWidth": 880,
+        "globalOk": true
+      }
+    },
+    {
+      "id": "T2.9",
+      "name": "最大化时四边 44px 且无拖拽热区，还原后恢复保存尺寸",
+      "pass": true,
+      "detail": {
+        "expandedInfo": {
+          "left": 44,
+          "top": 44,
+          "right": 1556,
+          "bottom": 856,
+          "handles": 0,
+          "w": 1600,
+          "h": 900
+        },
+        "rectRestored": {
+          "left": 590,
+          "top": 80.5,
+          "right": 1010,
+          "bottom": 819.5,
+          "width": 420,
+          "height": 739,
+          "radius": "12px",
+          "borderWidth": "1px"
+        },
+        "finalW": 420,
+        "finalH": 739
+      }
+    },
+    {
+      "id": "T2.11",
+      "name": "超大保存尺寸在 1280×720 视口下被约束在视口内（≤1248×664）",
+      "pass": true,
+      "detail": {
+        "left": 16,
+        "top": 28,
+        "right": 1264,
+        "bottom": 692,
+        "width": 1248,
+        "height": 664,
+        "radius": "12px",
+        "borderWidth": "1px"
+      }
+    },
+    {
+      "id": "T2.10",
+      "name": "后端拒绝非法尺寸（负数/非数字/超范围）返回 400 且数据不变",
+      "pass": true,
+      "detail": {
+        "bad1": 400,
+        "bad2": 400,
+        "bad3": 400,
+        "stillBig": {
+          "w": 2400,
+          "h": 1800
+        }
+      }
+    },
+    {
+      "id": "T4.1",
+      "name": "模块弹窗宽度 293px（880 的 1/3）",
+      "pass": true,
+      "detail": {
+        "title": "模块",
+        "width": 293,
+        "height": 123,
+        "text": "模块\n自动保存",
+        "hasEditor": false
+      }
+    },
+    {
+      "id": "T4.2",
+      "name": "模块输入为多行 textarea，rows=2，默认高度约两行（56–64px）",
+      "pass": true,
+      "detail": {
+        "tag": "TEXTAREA",
+        "rows": 2,
+        "height": 58,
+        "lineHeight": 20,
+        "paddingTop": 8,
+        "paddingBottom": 8,
+        "borderWidth": 1,
+        "value": ""
+      }
+    },
+    {
+      "id": "T4.2b",
+      "name": "模块多行内容可换行并自动保存（两行均落库）",
+      "pass": true,
+      "detail": {
+        "savedModule": "验收第一行\n验收第二行"
+      }
+    },
+    {
+      "id": "T4.4",
+      "name": "编号列只读：双击不打开编辑弹窗；工具弹窗宽度仍为 880px 且输入为单行",
+      "pass": true,
+      "detail": {
+        "codeDialogOpen": false,
+        "codeReadonly": {
+          "readonly": "true",
+          "role": null,
+          "tabindex": null
+        },
+        "toolDialog": {
+          "title": "使用工具",
+          "width": 880,
+          "height": 100,
+          "text": "使用工具\n自动保存",
+          "hasEditor": false
+        }
+      }
+    },
+    {
+      "id": "T6.6",
+      "name": "移动端侧边栏隐藏，顶栏最左侧为打开菜单按钮，抽屉可开可关且无重复收起按钮",
+      "pass": true,
+      "detail": {
+        "mobile": {
+          "sidebarDisplay": "none",
+          "firstLabel": "打开菜单",
+          "toggles": 0
+        },
+        "drawerRect": {
+          "left": 12,
+          "top": 12,
+          "width": 185,
+          "height": 820
+        }
+      }
+    },
+    {
+      "id": "T6.7",
+      "name": "深色模式下地面/侧栏/内容卡片使用 openfilm 深色令牌（panel / raised），浅色内容卡仍为 raised",
+      "pass": true,
+      "detail": {
+        "dark": {
+          "isDark": true,
+          "contentBg": "rgb(32, 32, 32)",
+          "sidebarBg": "rgb(25, 25, 25)",
+          "contentBorder": "rgba(240, 240, 255, 0.075)"
+        },
+        "lightBg": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "id": "T6.8",
+      "name": "演示页筛选栏在内容区滚动容器内吸附顶部（不出现 64px 空白）",
+      "pass": true,
+      "detail": {
+        "found": true,
+        "scrollTop": 240,
+        "barTop": 97,
+        "mainTop": 77,
+        "offset": 20
+      }
+    },
+    {
+      "id": "T6.9",
+      "name": "/projects、/demo/overview、/admin（本地模式进入平台总后台：账号与统计）均正常渲染",
+      "pass": true,
+      "detail": {
+        "projectsOk": true,
+        "overviewOk": true,
+        "adminOk": true
+      }
+    },
+    {
+      "id": "G2",
+      "name": "运行期控制台 0 错误、无未捕获异常",
+      "pass": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ],
+  "screenshots": [
+    "验收-01-卡片化布局.png",
+    "验收-02-新增内容弹窗与顶部提示条.png",
+    "验收-03-状态列与状态弹窗.png",
+    "验收-04-记事本弹窗调整大小.png",
+    "验收-05-模块弹窗.png",
+    "验收-06-移动端抽屉.png",
+    "验收-07-深色模式.png"
+  ],
+  "fatal": null,
+  "runtimeErrors": [],
+  "finishedAt": "2026-12-18T19:59:24.331Z",
+  "summary": {
+    "total": 52,
+    "passed": 52,
+    "failed": [],
+    "fatal": null
+  }
+}
