@@ -1,0 +1,534 @@
+{
+  "startedAt": "2026-12-19T08:55:18.138Z",
+  "assertions": [
+    {
+      "id": "T-03c",
+      "name": "index.html 在首屏绘制前同步设置主题（class + data-theme）并加载预加载桥",
+      "pass": true,
+      "detail": {
+        "hasPrePaint": true,
+        "hasNativeBridge": true
+      }
+    },
+    {
+      "id": "T-01",
+      "name": "浅色根令牌符合 openfilm 体系口径",
+      "pass": true,
+      "detail": {
+        "mismatch": [],
+        "tokens": {
+          "--bg": "#ededed",
+          "--surface": "#ffffff",
+          "--surface-panel": "#f8f8f8",
+          "--accent": "#006b73",
+          "--primary": "#1c1c1c",
+          "--on-primary": "#ffffff",
+          "--text-1": "#1c1c1c",
+          "--text-2": "#525252",
+          "--text-3": "#666666"
+        }
+      }
+    },
+    {
+      "id": "T-03a",
+      "name": "浅色状态 <html class=\"dark\"> 与 data-theme 同步",
+      "pass": true,
+      "detail": {
+        "isDark": false,
+        "dataTheme": "light"
+      }
+    },
+    {
+      "id": "T-04a",
+      "name": "浅色三级表面：地面 / 侧栏(panel) / 内容卡片(raised) 两两可分",
+      "pass": true,
+      "detail": {
+        "shell": "rgb(237, 237, 237)",
+        "sidebar": "rgb(248, 248, 248)",
+        "content": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "id": "T-06a",
+      "name": "浅色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
+      "pass": true,
+      "detail": {
+        "bar": null,
+        "navBg": "color(srgb 0 0.419608 0.45098 / 0.11)",
+        "navColor": "rgb(28, 28, 28)"
+      }
+    },
+    {
+      "id": "T-09a",
+      "name": "浅色对比度：正文≥10、说明/弱文/强调/状态≥4.5、主按钮前景≥10",
+      "pass": true,
+      "detail": {
+        "text1": 17.04,
+        "text2": 7.81,
+        "text3": 5.74,
+        "accent": 6.27,
+        "onPrimary": 17.04,
+        "success": 6.64,
+        "warning": 6.43,
+        "danger": 6.05,
+        "info": 6.03
+      }
+    },
+    {
+      "id": "T-03d",
+      "name": "主题切换按钮实时同步 class 与 data-theme 并持久化",
+      "pass": true,
+      "detail": {
+        "isDark": true,
+        "dataTheme": "dark",
+        "stored": "dark"
+      }
+    },
+    {
+      "id": "T-08a",
+      "name": "浅色弹窗使用 raised 表面、12px 圆角与阴影，遮罩为半透明黑",
+      "pass": true,
+      "detail": {
+        "bg": "rgb(255, 255, 255)",
+        "radius": 12,
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.12) 0px 12px 32px 0px, rgba(0, 0, 0, 0.055) 0px 4px 8px 0px",
+        "width": 512,
+        "overlayBg": "rgba(0, 0, 0, 0.4)"
+      }
+    },
+    {
+      "id": "T-11a",
+      "name": "浅色校验错误提示条背景非透明（原失效透明度类已修复）且文字为危险色",
+      "pass": true,
+      "detail": {
+        "bg": "color(srgb 0.72549 0.176471 0.156863 / 0.1)",
+        "color": "rgb(185, 45, 40)",
+        "borderColor": "rgb(229, 231, 235)"
+      }
+    },
+    {
+      "id": "T-02",
+      "name": "深色根令牌符合 openfilm 体系口径",
+      "pass": true,
+      "detail": {
+        "mismatch": [],
+        "tokens": {
+          "--bg": "#141414",
+          "--surface": "#202020",
+          "--surface-panel": "#191919",
+          "--accent": "#00bec8",
+          "--primary": "#ebebed",
+          "--on-primary": "#0a0a0c",
+          "--text-1": "#f0f0f0",
+          "--text-2": "#a3a3a3",
+          "--text-3": "#8c8c94"
+        }
+      }
+    },
+    {
+      "id": "T-03b",
+      "name": "深色状态 <html class=\"dark\"> 与 data-theme 同步",
+      "pass": true,
+      "detail": {
+        "isDark": true,
+        "dataTheme": "dark"
+      }
+    },
+    {
+      "id": "T-04b",
+      "name": "深色三级表面：地面 / 侧栏(panel) / 内容卡片(raised) 两两可分",
+      "pass": true,
+      "detail": {
+        "shell": "rgb(20, 20, 20)",
+        "sidebar": "rgb(25, 25, 25)",
+        "content": "rgb(32, 32, 32)"
+      }
+    },
+    {
+      "id": "T-06b",
+      "name": "深色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
+      "pass": true,
+      "detail": {
+        "bar": null,
+        "navBg": "color(srgb 0 0.745098 0.784314 / 0.15)",
+        "navColor": "rgb(240, 240, 240)"
+      }
+    },
+    {
+      "id": "T-09b",
+      "name": "深色对比度：正文≥10、说明/弱文/强调/状态≥4.5、主按钮前景≥10",
+      "pass": true,
+      "detail": {
+        "text1": 14.3,
+        "text2": 6.46,
+        "text3": 4.88,
+        "accent": 7.14,
+        "onPrimary": 16.61,
+        "success": 7.22,
+        "warning": 8.52,
+        "danger": 5.31,
+        "info": 6.68
+      }
+    },
+    {
+      "id": "T-08b",
+      "name": "深色弹窗使用 raised 表面（#202020）、12px 圆角与阴影",
+      "pass": true,
+      "detail": {
+        "bg": "rgb(32, 32, 32)",
+        "radius": 12,
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.5) 0px 16px 40px 0px, rgba(0, 0, 0, 0.3) 0px 4px 10px 0px"
+      }
+    },
+    {
+      "id": "T-02",
+      "name": "深色根令牌符合 openfilm 体系口径",
+      "pass": true,
+      "detail": {
+        "mismatch": [],
+        "tokens": {
+          "--bg": "#141414",
+          "--surface": "#202020",
+          "--surface-panel": "#191919",
+          "--accent": "#00bec8",
+          "--primary": "#ebebed",
+          "--on-primary": "#0a0a0c",
+          "--text-1": "#f0f0f0",
+          "--text-2": "#a3a3a3",
+          "--text-3": "#8c8c94"
+        }
+      }
+    },
+    {
+      "id": "T-03b",
+      "name": "深色状态 <html class=\"dark\"> 与 data-theme 同步",
+      "pass": true,
+      "detail": {
+        "isDark": true,
+        "dataTheme": "dark"
+      }
+    },
+    {
+      "id": "T-04b",
+      "name": "深色三级表面：地面 / 侧栏(panel) / 内容卡片(raised) 两两可分",
+      "pass": true,
+      "detail": {
+        "shell": "rgb(20, 20, 20)",
+        "sidebar": "rgb(25, 25, 25)",
+        "content": "rgb(32, 32, 32)"
+      }
+    },
+    {
+      "id": "T-05b",
+      "name": "深色主操作按钮为墨色（primary / on-primary）",
+      "pass": true,
+      "detail": {
+        "bg": "rgb(235, 235, 237)",
+        "color": "rgb(10, 10, 12)"
+      }
+    },
+    {
+      "id": "T-06b",
+      "name": "深色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
+      "pass": true,
+      "detail": {
+        "bar": null,
+        "navBg": "color(srgb 0 0.745098 0.784314 / 0.15)",
+        "navColor": "rgb(240, 240, 240)"
+      }
+    },
+    {
+      "id": "T-07b",
+      "name": "深色表格层级：表头=panel 底、行=raised 底、列分隔线可见、状态胶囊有浅底",
+      "pass": true,
+      "detail": {
+        "headerBg": "rgb(25, 25, 25)",
+        "rowBg": "rgb(32, 32, 32)",
+        "divider": "rgba(240, 240, 255, 0.055)",
+        "badgeBg": "rgba(255, 255, 255, 0.08)"
+      }
+    },
+    {
+      "id": "T-09b",
+      "name": "深色对比度：正文≥10、说明/弱文/强调/状态≥4.5、主按钮前景≥10",
+      "pass": true,
+      "detail": {
+        "text1": 14.3,
+        "text2": 6.46,
+        "text3": 4.88,
+        "accent": 7.14,
+        "onPrimary": 16.61,
+        "success": 7.22,
+        "warning": 8.52,
+        "danger": 5.31,
+        "info": 6.68
+      }
+    },
+    {
+      "id": "T-01",
+      "name": "浅色根令牌符合 openfilm 体系口径",
+      "pass": true,
+      "detail": {
+        "mismatch": [],
+        "tokens": {
+          "--bg": "#ededed",
+          "--surface": "#ffffff",
+          "--surface-panel": "#f8f8f8",
+          "--accent": "#006b73",
+          "--primary": "#1c1c1c",
+          "--on-primary": "#ffffff",
+          "--text-1": "#1c1c1c",
+          "--text-2": "#525252",
+          "--text-3": "#666666"
+        }
+      }
+    },
+    {
+      "id": "T-03a",
+      "name": "浅色状态 <html class=\"dark\"> 与 data-theme 同步",
+      "pass": true,
+      "detail": {
+        "isDark": false,
+        "dataTheme": "light"
+      }
+    },
+    {
+      "id": "T-04a",
+      "name": "浅色三级表面：地面 / 侧栏(panel) / 内容卡片(raised) 两两可分",
+      "pass": true,
+      "detail": {
+        "shell": "rgb(237, 237, 237)",
+        "sidebar": "rgb(248, 248, 248)",
+        "content": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "id": "T-05a",
+      "name": "浅色主操作按钮为墨色（primary / on-primary）",
+      "pass": true,
+      "detail": {
+        "bg": "rgb(28, 28, 28)",
+        "color": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "id": "T-06a",
+      "name": "浅色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
+      "pass": true,
+      "detail": {
+        "bar": null,
+        "navBg": "color(srgb 0 0.419608 0.45098 / 0.11)",
+        "navColor": "rgb(28, 28, 28)"
+      }
+    },
+    {
+      "id": "T-07a",
+      "name": "浅色表格层级：表头=panel 底、行=raised 底、列分隔线可见、状态胶囊有浅底",
+      "pass": true,
+      "detail": {
+        "headerBg": "rgb(248, 248, 248)",
+        "rowBg": "rgb(255, 255, 255)",
+        "divider": "rgba(0, 0, 0, 0.055)",
+        "badgeBg": "rgba(0, 0, 0, 0.055)"
+      }
+    },
+    {
+      "id": "T-09a",
+      "name": "浅色对比度：正文≥10、说明/弱文/强调/状态≥4.5、主按钮前景≥10",
+      "pass": true,
+      "detail": {
+        "text1": 17.04,
+        "text2": 7.81,
+        "text3": 5.74,
+        "accent": 6.27,
+        "onPrimary": 17.04,
+        "success": 6.64,
+        "warning": 6.43,
+        "danger": 6.05,
+        "info": 6.03
+      }
+    },
+    {
+      "id": "T-10b",
+      "name": "浏览器保留旧 vantage-accent=indigo 时 --accent 仍为青绿（令牌唯一权威）",
+      "pass": true,
+      "detail": {
+        "accent": "#006b73"
+      }
+    },
+    {
+      "id": "D-01",
+      "name": "侧栏出现「数据与备份」且 /data 页面渲染成功",
+      "pass": true,
+      "detail": {
+        "hasTitle": true,
+        "navDataActive": true,
+        "path": "/data"
+      }
+    },
+    {
+      "id": "D-02",
+      "name": "/data 展示客户端版本、端口、数据文件与备份目录（来自 client:hello）",
+      "pass": true,
+      "detail": {
+        "infoText": "本机客户端\n\n浏览器宿主：页面在浏览器中运行，数据由本机进程读写。\n\nv0.12.1\n版本\n0.12.1\n本机地址\nhttp://127.0.0.1:42733端口 42733\n数据文件\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hH1v6P\\home\\data\\db.json\n备份目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hH1v6P\\home\\data\\backups\n启动时间\n2026-12-19 00:55\n数据目录\nC:\\Users\\PC\\AppData\\Local\\Temp\\pd-theme-verify-hH1v6P\\home\\data\n在资源管理器中显示数据文件\n打开数据目录\n打开备份目录"
+      }
+    },
+    {
+      "id": "D-03",
+      "name": "快照列表展示 data/backups 中的按天快照（含当日快照）",
+      "pass": true,
+      "detail": {
+        "items": 7,
+        "names": [
+          "db-2026-12-19.json",
+          "db-2026-12-18.json",
+          "db-2026-12-17.json",
+          "db-2026-11-10.json"
+        ]
+      }
+    },
+    {
+      "id": "D-04",
+      "name": "点击「立即备份」生成当日快照并提示",
+      "pass": true,
+      "detail": {
+        "toastText": true
+      }
+    },
+    {
+      "id": "D-05",
+      "name": "快照恢复前弹出确认弹窗并说明安全副本；取消不改数据",
+      "pass": true,
+      "detail": {
+        "text": "恢复快照\n\n将用快照 db-2026-12-19.json 覆盖当前全部数据：当前 14 个项目 · 17 条提示词 会回到生成该快照时的状态。恢复前会自动把当前数据另存为 db.before-restore-*.json 安全副本。\n\n取消\n确认恢复\n关闭"
+      }
+    },
+    {
+      "id": "D-05b",
+      "name": "取消恢复后数据保持不变",
+      "pass": true,
+      "detail": {
+        "before": 14,
+        "after": 14
+      }
+    },
+    {
+      "id": "D-01b",
+      "name": "本地模式下 /admin 进入平台总后台（账号与统计）",
+      "pass": true,
+      "detail": {
+        "path": "/admin",
+        "hasAdmin": true,
+        "hasAccounts": true
+      }
+    },
+    {
+      "id": "T-02",
+      "name": "深色根令牌符合 openfilm 体系口径",
+      "pass": true,
+      "detail": {
+        "mismatch": [],
+        "tokens": {
+          "--bg": "#141414",
+          "--surface": "#202020",
+          "--surface-panel": "#191919",
+          "--accent": "#00bec8",
+          "--primary": "#ebebed",
+          "--on-primary": "#0a0a0c",
+          "--text-1": "#f0f0f0",
+          "--text-2": "#a3a3a3",
+          "--text-3": "#8c8c94"
+        }
+      }
+    },
+    {
+      "id": "T-03b",
+      "name": "深色状态 <html class=\"dark\"> 与 data-theme 同步",
+      "pass": true,
+      "detail": {
+        "isDark": true,
+        "dataTheme": "dark"
+      }
+    },
+    {
+      "id": "T-04b",
+      "name": "深色三级表面：地面 / 侧栏(panel) / 内容卡片(raised) 两两可分",
+      "pass": true,
+      "detail": {
+        "shell": "rgb(20, 20, 20)",
+        "sidebar": "rgb(25, 25, 25)",
+        "content": "rgb(32, 32, 32)"
+      }
+    },
+    {
+      "id": "T-06b",
+      "name": "深色当前导航项只有选中底与一级文字色（左侧青绿竖条已移除）",
+      "pass": true,
+      "detail": {
+        "bar": null,
+        "navBg": "color(srgb 0 0.745098 0.784314 / 0.15)",
+        "navColor": "rgb(240, 240, 240)"
+      }
+    },
+    {
+      "id": "T-09b",
+      "name": "深色对比度：正文≥10、说明/弱文/强调/状态≥4.5、主按钮前景≥10",
+      "pass": true,
+      "detail": {
+        "text1": 14.3,
+        "text2": 6.46,
+        "text3": 4.88,
+        "accent": 7.14,
+        "onPrimary": 16.61,
+        "success": 7.22,
+        "warning": 8.52,
+        "danger": 5.31,
+        "info": 6.68
+      }
+    },
+    {
+      "id": "T-10a",
+      "name": "用户端页面无旧靛蓝/紫色品牌色残留",
+      "pass": true,
+      "detail": {
+        "hits": []
+      }
+    },
+    {
+      "id": "T-11b",
+      "name": "深色表头/行/分隔线层级与浅色一致（panel/raised/可见细线）",
+      "pass": true,
+      "detail": {
+        "headerBg": "rgb(25, 25, 25)",
+        "rowBg": "rgb(32, 32, 32)"
+      }
+    },
+    {
+      "id": "T-12",
+      "name": "全流程控制台错误为 0",
+      "pass": true,
+      "detail": {
+        "errs": []
+      }
+    }
+  ],
+  "screenshots": [
+    "色彩-01-浅色我的项目.png",
+    "色彩-02-深色我的项目.png",
+    "色彩-04-深色项目详情.png",
+    "色彩-03-浅色项目详情.png",
+    "色彩-05-浅色数据与备份.png",
+    "色彩-06-浅色后台概览.png",
+    "色彩-07-深色数据与备份.png"
+  ],
+  "fatal": null,
+  "finalUrl": "http://127.0.0.1:42733/data",
+  "finishedAt": "2026-12-19T08:55:29.548Z",
+  "summary": {
+    "total": 45,
+    "passed": 45,
+    "failed": 0,
+    "fatal": false
+  }
+}
