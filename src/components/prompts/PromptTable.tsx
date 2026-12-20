@@ -534,6 +534,8 @@ function CellEditor({
       if (event.key !== 'Escape' || saveStateRef.current === 'saving') return;
       // 原图预览弹窗在最上层：Esc 仅关闭预览
       if (document.querySelector('[data-attachment-lightbox]')) return;
+      /* 嵌套浮层（表格菜单等 Radix Popover）已在 document 上处理并 preventDefault：Esc 只关浮层，不关闭整个编辑弹窗 */
+      if (event.defaultPrevented) return;
       event.preventDefault();
       void closeRef.current();
     };

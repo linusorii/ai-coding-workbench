@@ -40,11 +40,8 @@ import {
   type AttachmentMeta,
 } from '@/cloud/attachments';
 import {
-  clipboardErrorText,
-  materializeRichClipboard,
-  reportClipboardCopy,
+  dispatchSnapshotToClipboard,
   snapshotFromHtml,
-  writeRichClipboard,
   type RichSelectionSnapshot,
 } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
@@ -233,19 +230,14 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         return false;
       },
       /**
-       * 复制/剪切 = 物化后的完整剪贴板。
-       * 返回 false 让 ProseMirror 先完成默认处理（复制文字基线 / 剪切删除与可撤销历史），
-       * 本模块随后异步覆盖为含图片的载荷；物化仍在进行时粘贴也至少有文字。
+       * 复制/剪切 = 自包含的完整剪贴板（详见 `@/lib/clipboard` 顶部说明）。
+       * 我们在事件里同步完成快照与写入（无附件时纯同步；含附件时先写名称基线再原子覆盖），
+       * 并返回 true 接管默认处理，避免 ProseMirror 再写一份带 `/api/files/` 死链的旧内容。
+       * 剪切在快照之后自行删除选区（保留可撤销历史）。
        */
       handleDOMEvents: {
-        copy: (view) => {
-          copySelection(view);
-          return false;
-        },
-        cut: (view) => {
-          copySelection(view);
-          return false;
-        },
+        copy: (view, event) => copySelection(view, event, false),
+        cut: (view, event) => copySelection(view, event, true),
       },
       handleDrop: (view, event, _slice, moved) => {
         if (moved) return false;
@@ -356,18 +348,19 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   }
 
   /**
-   * 复制/剪切共用：同步快照后异步物化并覆盖剪贴板。
-   * 快照必须先于剪切的删除发生，因此调用点在默认处理之前；写入失败显式提示，不静默丢图。
+   * 复制/剪切共用：同步快照（必须早于剪切的删除）→ 写入剪贴板。
+   * 返回 true 表示已接管（阻止默认行为）；空选区返回 false 交回默认处理。
    */
-  function copySelection(view: EditorView): void {
+  function copySelection(view: EditorView, event: ClipboardEvent, cut: boolean): boolean {
     const snapshot = snapshotEditorSelection(view);
-    if (!snapshot) return;
-    void materializeRichClipboard(snapshot)
-      .then(async (payload) => {
-        await writeRichClipboard(payload);
-        reportClipboardCopy(payload);
-      })
-      .catch((cause) => toast.error(clipboardErrorText(cause)));
+    if (!snapshot) return false;
+    const mode = dispatchSnapshotToClipboard(snapshot, event.clipboardData);
+    if (mode === 'none') return false;
+    event.preventDefault();
+    if (cut) {
+      view.dispatch(view.state.tr.deleteSelection().scrollIntoView().setMeta('uiEvent', 'cut'));
+    }
+    return true;
   }
 
   /**

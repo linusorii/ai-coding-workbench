@@ -4,7 +4,7 @@
  * 覆盖 docs/验收/2026-12-20-富文本表格支持-验收文档.md 的 A / B / C / D / E / F 用例：
  *   A 清洗与摘要：table/th/td/colspan 保留、script/style/onclick/外部图片剥离、looksRich 识别表格、richToText 行列分隔
  *   B 粘贴：外部 HTML 表格、合并单元格、含内联图片的表格（重新上传为附件）、Excel 风格（表格 + 位图文件优先表格）
- *   C 工具栏：位置/高度/未在表格内禁用、5×6 网格插入、上下插入行、左右插入列、删行删列、合并/拆分、表头切换、删除表格
+ *   C 工具栏：位置/高度/未在表格内禁用、5×8 网格插入（40 格铺满、z-index 160 压过弹窗、选中仅边框变色）、上下插入行、左右插入列、删行删列、合并/拆分、表头切换、删除表格
  *   D 多入口与只读：提示词内容、提炼总结、记事本自动保存、项目详情只读渲染与 computed style
  *   E 复制闭环：复制含表格内容 → HTML 含 table、文本单元格 Tab 分隔；粘回仍为表格且图片重新物化
  *   F 回归：src/index.css 只新增不删改
@@ -694,11 +694,17 @@ try {
     const r = pop.getBoundingClientRect();
     const disabled = {};
     for (const el of pop.querySelectorAll('[data-table-action]')) disabled[el.getAttribute('data-table-action')] = el.disabled;
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 120));
+    const dialog = pop.closest('[data-cell-editor]') || document.querySelector('[data-cell-editor]');
     return {
       rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom, vw: innerWidth, vh: innerHeight },
       cells: pop.querySelectorAll('[data-table-cell]').length,
       disabled,
       hint: pop.textContent.includes('将光标置于表格内'),
+      zIndex: getComputedStyle(pop).zIndex,
+      dialogZ: dialog ? getComputedStyle(dialog).zIndex : null,
+      hitInsidePopover: hit ? pop.contains(hit) : false,
+      hitTag: hit ? hit.tagName : null,
     };
   })()`);
   const gridCell24 = await locate('[data-table-popover] [data-table-cell="2-4"]');
@@ -708,9 +714,9 @@ try {
   results.evidence.c02 = { popoverState, sizeLabel };
   assert(
     'C-02',
-    '表格菜单：5×6 网格（30 格）、面板在视口内、不在表格内时各项操作禁用并给出提示',
+    '表格菜单：5×8 网格（40 格）、面板在视口内、不在表格内时各项操作禁用并给出提示',
     popoverState &&
-      popoverState.cells === 30 &&
+      popoverState.cells === 40 &&
       popoverState.rect.left >= 0 && popoverState.rect.top >= 0 &&
       popoverState.rect.right <= popoverState.rect.vw && popoverState.rect.bottom <= popoverState.rect.vh &&
       popoverState.hint === true &&
@@ -720,36 +726,79 @@ try {
       popoverState.disabled.toggleHeaderRow === true,
     results.evidence.c02,
   );
+  assert(
+    'C-02z',
+    '表格下拉浮层位于弹窗之上（z-index 160 > 弹窗 50，elementFromPoint 命中浮层内部）',
+    popoverState && popoverState.zIndex === '160' &&
+      Number(popoverState.dialogZ) < Number(popoverState.zIndex) &&
+      popoverState.hitInsidePopover === true,
+    { zIndex: popoverState?.zIndex, dialogZ: popoverState?.dialogZ, hitInsidePopover: popoverState?.hitInsidePopover, hitTag: popoverState?.hitTag },
+  );
+  const cellSelectionStyle = await evJson(`(() => {
+    const active = document.querySelector('[data-table-popover] [data-table-cell="2-4"]');
+    const inactive = document.querySelector('[data-table-popover] [data-table-cell="4-7"]');
+    const read = (el) => {
+      const cs = getComputedStyle(el);
+      return { borderTopColor: cs.borderTopColor, outlineStyle: cs.outlineStyle, outlineWidth: cs.outlineWidth, outlineColor: cs.outlineColor, boxShadow: cs.boxShadow, backgroundColor: cs.backgroundColor };
+    };
+    return active && inactive ? { active: read(active), inactive: read(inactive) } : null;
+  })()`);
+  results.evidence.c02s = cellSelectionStyle;
+  assert(
+    'C-02s',
+    '网格方块选中态只改边框色（brand ≠ 默认），不出现 outline / box-shadow / 背景高亮',
+    Boolean(cellSelectionStyle) &&
+      cellSelectionStyle.active.borderTopColor !== cellSelectionStyle.inactive.borderTopColor &&
+      (cellSelectionStyle.active.outlineStyle === 'none' || cellSelectionStyle.active.outlineColor === 'rgba(0, 0, 0, 0)') &&
+      cellSelectionStyle.active.outlineColor === cellSelectionStyle.inactive.outlineColor &&
+      cellSelectionStyle.active.boxShadow === 'none' &&
+      cellSelectionStyle.active.backgroundColor === cellSelectionStyle.inactive.backgroundColor,
+    cellSelectionStyle,
+  );
   assert('C-02b', '悬停网格显示尺寸提示「2 行 × 4 列」', sizeLabel.includes('2 行') && sizeLabel.includes('4 列'), { sizeLabel });
   const gridMetrics = await evJson(`(() => {
-    const grid = document.querySelector('[data-table-popover] [role="group"]');
-    if (!grid) return null;
+    const grid = document.querySelector('[data-table-popover] [data-table-grid]');
+    const pop = document.querySelector('[data-table-popover]');
+    if (!grid || !pop) return null;
     const cs = getComputedStyle(grid);
+    const popRect = pop.getBoundingClientRect();
+    const popCs = getComputedStyle(pop);
+    const popContentRight = popRect.right - parseFloat(popCs.borderRightWidth || '0') - parseFloat(popCs.paddingRight || '0');
+    const popContentWidth = popRect.width - parseFloat(popCs.borderLeftWidth || '0') - parseFloat(popCs.borderRightWidth || '0') - parseFloat(popCs.paddingLeft || '0') - parseFloat(popCs.paddingRight || '0');
+    const gridRect = grid.getBoundingClientRect();
     const cells = [...grid.children].map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
     const round = (v) => Math.round(v * 10) / 10;
-    const firstRow = cells.slice(0, 6);
+    const firstRow = cells.slice(0, 8);
     const colGaps = firstRow.slice(1).map((c, i) => round(c.x - (firstRow[i].x + firstRow[i].w)));
-    const rowGaps = [6, 12, 18, 24].map((start) => round(cells[start].y - (cells[start - 6].y + cells[start - 6].h)));
+    const rowGaps = [8, 16, 24, 32].map((start) => round(cells[start].y - (cells[start - 8].y + cells[start - 8].h)));
+    const lastCell = cells[cells.length - 1];
     return {
       gridTemplateColumns: cs.gridTemplateColumns,
       rowGap: cs.rowGap,
       columnGap: cs.columnGap,
       cellWidths: firstRow.map((c) => round(c.w)),
-      cellHeights: cells.slice(0, 6).map((c) => round(c.h)),
+      cellHeights: cells.slice(0, 8).map((c) => round(c.h)),
       colGaps,
       rowGaps,
+      gridWidth: round(gridRect.width),
+      gridRightInset: round(popContentRight - gridRect.right),
+      lastCellRightGap: round(gridRect.right - (lastCell.x + lastCell.w)),
+      popInnerWidth: round(popContentWidth),
     };
   })()`);
   results.evidence.g01 = gridMetrics;
   assert(
     'G-01',
-    '插入网格列宽固定 18px、行列间距一致（gap 4px）且相邻排列',
+    '插入网格 5 行 × 8 列（40 格）、8 列等宽等高（正方形 ≥18px）、gap 4px、横向铺满菜单内容区（右侧无留白）',
     gridMetrics &&
-      gridMetrics.gridTemplateColumns.split(' ').length === 6 &&
-      gridMetrics.gridTemplateColumns.split(' ').every((value) => value === '18px') &&
-      gridMetrics.cellWidths.every((w) => w === 18) && gridMetrics.cellHeights.every((h) => h === 18) &&
+      gridMetrics.gridTemplateColumns.split(' ').length === 8 &&
+      new Set(gridMetrics.gridTemplateColumns.split(' ')).size === 1 &&
+      gridMetrics.cellWidths.length === 8 && gridMetrics.cellWidths.every((w) => w >= 18) &&
+      gridMetrics.cellWidths.every((w, i) => Math.abs(w - gridMetrics.cellHeights[i]) <= 0.5) &&
       gridMetrics.rowGap === '4px' && gridMetrics.columnGap === '4px' &&
-      gridMetrics.colGaps.every((gap) => gap === 4) && gridMetrics.rowGaps.every((gap) => gap === 4),
+      gridMetrics.colGaps.every((gap) => Math.abs(gap - 4) <= 0.2) && gridMetrics.rowGaps.every((gap) => Math.abs(gap - 4) <= 0.2) &&
+      Math.abs(gridMetrics.gridRightInset) <= 0.6 && Math.abs(gridMetrics.lastCellRightGap - 4) <= 0.6 &&
+      Math.abs(gridMetrics.gridWidth - gridMetrics.popInnerWidth) <= 1.2,
     gridMetrics,
   );
   await shot('表格-02-工具栏菜单.png');
@@ -904,7 +953,7 @@ try {
   results.evidence.g02 = customInserted;
   assert(
     'G-02',
-    '自定义行列数插入 4 行 × 7 列（超出 5×6 网格）：行数 4、列数 7、首行 7 个表头单元格',
+    '自定义行列数插入 4 行 × 7 列（小于 5×8 网格）：行数 4、列数 7、首行 7 个表头单元格',
     customInserted.rowCount === 4 && customInserted.colCount === 7 && customInserted.th === 7 && customInserted.rows.every((row) => row.length === 7),
     { rowCount: customInserted.rowCount, colCount: customInserted.colCount, th: customInserted.th },
   );

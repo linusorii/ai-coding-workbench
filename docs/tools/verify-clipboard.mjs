@@ -514,6 +514,55 @@ try {
   const txtAbs = absOf(txt.storage_path);
   results.evidence.expectedPaths = { dataDir: DATA_DIR, img1Abs, img2Abs, img3Abs, txtAbs };
 
+  /* S-01：无附件选区同步写入（零延迟、不依赖异步 API） */
+  await ev(`window.__pdClipSpy = { calls: 0 }; true`);
+  await ev(`(() => {
+    const proto = navigator.clipboard;
+    if (!proto || proto.__pdSpy) return false;
+    const original = proto.write;
+    proto.__pdSpy = true;
+    proto.write = function (...args) { window.__pdClipSpy.calls += 1; return original.apply(this, args); };
+    return true;
+  })()`);
+  const plainRange = await evJson(`(() => {
+    const p = document.querySelector('[data-cell-editor] .rt-content p');
+    if (!p) return null;
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return { text: (selection.toString() || '').slice(0, 40) };
+  })()`);
+  await sleep(120);
+  await CTRL.c();
+  const clipPlain = await waitClipboard(
+    (clip) => clip.text.includes('复制验收第一段') && clip.html.includes('复制验收第一段') && !clip.types.includes('image/png'),
+    '纯文字选区复制',
+  );
+  const spyCalls = await ev(`window.__pdClipSpy.calls`);
+  const syncClipboard = await evJson(`(() => {
+    const data = new DataTransfer();
+    const editor = document.querySelector('[data-cell-editor] .rt-content');
+    const event = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: data });
+    editor.dispatchEvent(event);
+    return { defaultPrevented: event.defaultPrevented, text: data.getData('text/plain').slice(0, 40), html: data.getData('text/html').slice(0, 60) };
+  })()`);
+  results.evidence.s01 = { plainRange, types: clipPlain.types, text: clipPlain.text.slice(0, 60), htmlLen: clipPlain.html.length, asyncWriteCalls: spyCalls, syncClipboard };
+  assert(
+    'S-01',
+    '无附件选区复制：在 copy 事件内同步写入 text/plain + text/html（preventDefault），不调用异步 navigator.clipboard.write',
+    Boolean(plainRange?.text) &&
+      clipPlain.types.includes('text/plain') && clipPlain.types.includes('text/html') &&
+      clipPlain.text.trim() === '复制验收第一段：影片域输入框聚焦后边框变亮。' &&
+      clipPlain.html.includes('复制验收第一段') &&
+      syncClipboard.defaultPrevented === true &&
+      syncClipboard.text === plainRange.text &&
+      syncClipboard.html.includes('复制验收第一段') &&
+      spyCalls === 0,
+    results.evidence.s01,
+  );
+
   /* P-01..P-02：全选复制（图文 + 文件混合）→ text/plain 绝对路径、HTML alt 绝对路径、无死链、无位图 */
   await ctrlKey('a', 'KeyA', 65);
   await sleep(150);
@@ -990,6 +1039,7 @@ try {
   await openCellEditor();
   await ctrlKey('a', 'KeyA', 65);
   await ev(`Object.defineProperty(navigator.clipboard, 'write', { value: () => Promise.reject(new Error('denied by test')), configurable: true }); true`);
+  await ev(`delete window.promptdeskDesktop; true`);
   await CTRL.c();
   await waitFor(
     () => ev(`([...document.querySelectorAll('[data-sonner-toast]')].some((el) => /复制失败/.test(el.innerText)))`),

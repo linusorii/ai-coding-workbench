@@ -45,6 +45,15 @@ contextBridge.exposeInMainWorld('promptdeskDesktop', {
       return () => ipcRenderer.removeListener('update:event', wrapped);
     },
   },
+  /** 富文本剪贴板：由主进程原子写入 text/plain + text/html (+ 单图 image/png)，不受窗口失焦影响 */
+  clipboard: {
+    writeRich: (payload) =>
+      ipcRenderer.invoke('desktop:clipboard-write', {
+        text: typeof payload?.text === 'string' ? payload.text : '',
+        html: typeof payload?.html === 'string' ? payload.html : '',
+        png: payload?.png ?? null,
+      }),
+  },
   /** 网站登录态保活：probe 自动探测间隔（保存站点时）、run 立即保活一次、state 查看上次结果 */
   keepalive: {
     probe: (url) => ipcRenderer.invoke('keepalive:probe', typeof url === 'string' ? url : ''),

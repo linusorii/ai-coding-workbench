@@ -12,7 +12,7 @@
  *   · 外链用系统浏览器打开、阻止窗口内跳转到宿主以外的地址；
  *   · 记忆窗口位置与大小；退出时关闭宿主并清理 runtime.json。
  */
-import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeTheme, screen, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, Menu, Tray, dialog, ipcMain, nativeTheme, screen, shell } from 'electron';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -136,6 +136,25 @@ ipcMain.handle('keepalive:probe', (_event, url) =>
 );
 ipcMain.handle('keepalive:state', () => (keepalive ? keepalive.state() : { running: false, lastRun: null }));
 ipcMain.handle('keepalive:run', () => (keepalive ? keepalive.runNow() : null));
+
+/* 富文本剪贴板原子写入：渲染层把物化好的 text/plain + text/html (+ 单图 image/png) 交过来，
+   由主进程用 W3C ClipboardItem + clipboard.write 一次提交。
+   主进程写入不依赖渲染端文档焦点：原生右键菜单弹出、窗口失焦后依然成功（navigator.clipboard.write 会 NotAllowedError）。 */
+ipcMain.handle('desktop:clipboard-write', async (_event, payload) => {
+  try {
+    const text = typeof payload?.text === 'string' ? payload.text : '';
+    const html = typeof payload?.html === 'string' ? payload.html : '';
+    const record = { 'text/plain': text, 'text/html': html };
+    if (payload?.png) {
+      const bytes = payload.png instanceof Uint8Array ? payload.png : new Uint8Array(payload.png);
+      record['image/png'] = new Blob([bytes], { type: 'image/png' });
+    }
+    await clipboard.write([new ClipboardItem(record)]);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
 
 /* 自动更新：状态机在主进程（updater.mjs），渲染层只读状态与触发动作 */
 ipcMain.handle('update:check', () => (updater ? updater.check() : { status: 'error', message: '更新器未就绪' }));

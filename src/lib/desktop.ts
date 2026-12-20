@@ -101,6 +101,11 @@ export interface DesktopWindowInfo {
   platform: string;
 }
 
+/** 富文本剪贴板原子写入（主进程 ClipboardItem + clipboard.write；不受渲染端焦点影响） */
+export interface DesktopClipboardBridge {
+  writeRich(payload: { text: string; html: string; png: Uint8Array | null }): Promise<{ ok: boolean; error?: string }>;
+}
+
 export interface DesktopBridge {
   platform: string;
   /**
@@ -112,6 +117,7 @@ export interface DesktopBridge {
   /** 只同步窗口按钮的符号色；底色恒为透明，跟随页面背景 */
   setOverlay?: (colors: { color?: string; symbolColor: string }) => void;
   info: () => Promise<DesktopWindowInfo>;
+  clipboard?: DesktopClipboardBridge;
   website?: DesktopWebsiteBridge;
   update?: DesktopUpdateBridge;
   keepalive?: DesktopKeepaliveBridge;

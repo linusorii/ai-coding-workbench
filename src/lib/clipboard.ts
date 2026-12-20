@@ -1,6 +1,7 @@
 import { toast } from 'sonner';
 import { loadAttachmentBlob } from '@/cloud/attachments';
 import { getClientBridge } from './native';
+import { desktopBridge } from './desktop';
 import { tr } from './i18n';
 
 /**
@@ -16,8 +17,14 @@ import { tr } from './i18n';
  *   · image/png：仅在「选区恰好是一张图片」时附带——混合内容里再塞一张位图，目标应用会把它
  *     追加到文本末尾（只剩一张、位置也不对）；混合内容靠 HTML 内联 + 纯文本路径完整表达。
  *
- * 复制时序：调用方先让默认序列化写入文字基线，本模块随后异步覆盖为完整载荷。
- * 这样物化尚未完成时粘贴仍能得到文字（与改前一致），不会出现「剪贴板是空的」。
+ * 写入时序（v0.14.8 起，复制链路分两条路，彻底摆脱“需要文档焦点”的异步 API）：
+ *   · 无附件选区（纯文本 / 表格 / 历史内联图）：在 copy/cut 事件里**同步**写
+ *     `event.clipboardData`（text/plain + text/html）并 preventDefault，零延迟、不依赖焦点，
+ *     原生右键菜单与快捷键等价；
+ *   · 含附件选区：先同步写「名称基线」（保证 0ms 粘贴也有文字，不会空），再把附件物化为
+ *     自包含载荷后原子覆盖：桌面端走 Electron 主进程 `ClipboardItem` + `clipboard.write`
+ *     （主进程写入不受窗口失焦 / 原生菜单影响），浏览器宿主持有焦点时回退 `navigator.clipboard.write`。
+ *   · 每次复制/剪切领取递增序号：物化期间又发生了新的复制，旧写入直接放弃，避免迟到覆盖。
  */
 
 const IMAGE_MIME = /^image\/(png|jpeg|webp|gif|bmp|avif)$/i;
@@ -321,8 +328,26 @@ export async function materializeRichClipboard(
   return { html: holder.innerHTML, text, png, images, files, missing };
 }
 
-/** 写入系统剪贴板：text/plain + text/html（仅选区为单张图片时再附 image/png 位图），一次原子提交 */
-export async function writeRichClipboard(payload: ClipboardPayload): Promise<void> {
+/** 写入系统剪贴板：text/plain + text/html（仅选区为单张图片时再附 image/png 位图），一次原子提交。
+ *
+ * 两条通道：
+ *   1. 桌面客户端：经 Electron 主进程 `ClipboardItem` + `clipboard.write([item])` 写入。
+ *      主进程写入不依赖渲染端文档焦点——原生右键菜单弹出、窗口失焦后依然成功。
+ *   2. 浏览器宿主：`navigator.clipboard.write`（仅在文档有焦点时可用）。
+ */
+export async function writeRichClipboard(payload: ClipboardPayload, sequence?: number): Promise<void> {
+  if (sequence !== undefined && !isCurrentClipboardSequence(sequence)) return;
+  const bridge = desktopBridge()?.clipboard;
+  if (bridge?.writeRich) {
+    const text = payload.text;
+    const html = payload.html;
+    let png: Uint8Array | null = null;
+    if (payload.png) png = new Uint8Array(await payload.png.arrayBuffer());
+    if (sequence !== undefined && !isCurrentClipboardSequence(sequence)) return;
+    const result = await bridge.writeRich({ text, html, png });
+    if (!result?.ok) throw new Error(result?.error || tr('主进程写入剪贴板失败'));
+    return;
+  }
   if (typeof navigator === 'undefined' || !navigator.clipboard?.write) {
     throw new Error(tr('当前环境不支持写入剪贴板'));
   }
@@ -335,6 +360,95 @@ export async function writeRichClipboard(payload: ClipboardPayload): Promise<voi
 }
 
 /**
+ * 剪贴板写入序号：每次复制/剪切领取递增序号；异步物化完成后若已有更新的复制，
+ * 本次迟到的写入直接放弃，避免旧内容覆盖新选区。
+ */
+let writeSequence = 0;
+export function nextClipboardWriteSequence(): number {
+  writeSequence += 1;
+  return writeSequence;
+}
+export function isCurrentClipboardSequence(sequence: number): boolean {
+  return sequence === writeSequence;
+}
+
+/** 快照中的附件节点是否需要读取字节物化（历史内联 data URL 图不需要） */
+export function snapshotNeedsMaterialization(snapshot: RichSelectionSnapshot): boolean {
+  const holder = document.createElement('div');
+  holder.innerHTML = snapshot.html;
+  return collectAttachments(holder).length > 0;
+}
+
+/** 同步载荷：不含需物化的附件时，纯 DOM 计算即可得到完整 text/html + text/plain（不读字节、不依赖焦点） */
+export function syncClipboardPayload(snapshot: RichSelectionSnapshot): ClipboardPayload {
+  const holder = document.createElement('div');
+  holder.innerHTML = snapshot.html;
+  return { html: holder.innerHTML, text: selectionText(holder), png: null, images: 0, files: 0, missing: 0 };
+}
+
+/** 含附件选区的同步基线：附件引用先替换为名称 / `[图片: 名称]`（无死链、无悬空 href），异步物化后再原子覆盖 */
+export function attachmentBaseline(snapshot: RichSelectionSnapshot): { html: string; text: string } {
+  const holder = document.createElement('div');
+  holder.innerHTML = snapshot.html;
+  for (const item of collectAttachments(holder)) {
+    item.element.replaceWith(document.createTextNode(item.image ? `[图片: ${item.name}]` : item.name));
+  }
+  return { html: holder.innerHTML, text: selectionText(holder) };
+}
+
+/** 在 copy/cut 事件里同步写系统剪贴板（text/plain + text/html）并清掉默认写入 */
+export function writeClipboardEventData(data: DataTransfer, html: string, text: string): void {
+  data.clearData();
+  data.setData('text/html', html);
+  data.setData('text/plain', text);
+}
+
+/**
+ * 把编辑器/只读视图的选区快照写进剪贴板（copy/cut 事件共用，调用方负责 preventDefault）。
+ *   · 无附件：同步写入，零延迟；返回 'sync'；
+ *   · 含附件：同步写名称基线，异步物化后原子覆盖；返回 'async'；
+ * 异步失败显式 toast，旧序号的迟到写入自动放弃。
+ */
+export function dispatchSnapshotToClipboard(
+  snapshot: RichSelectionSnapshot,
+  data: DataTransfer | null,
+): 'sync' | 'async' | 'none' {
+  if (!snapshotNeedsMaterialization(snapshot)) {
+    nextClipboardWriteSequence();
+    const payload = syncClipboardPayload(snapshot);
+    if (!data) return 'none';
+    writeClipboardEventData(data, payload.html, payload.text);
+    return 'sync';
+  }
+  if (data) {
+    const baseline = attachmentBaseline(snapshot);
+    writeClipboardEventData(data, baseline.html, baseline.text);
+  }
+  const sequence = nextClipboardWriteSequence();
+  void materializeRichClipboard(snapshot)
+    .then(async (payload) => {
+      if (!isCurrentClipboardSequence(sequence)) return;
+      await writeRichClipboard(payload, sequence);
+      reportClipboardCopy(payload);
+    })
+    .catch((cause) => toast.error(clipboardErrorText(cause)));
+  return 'async';
+}
+
+/**
+ * 只读富文本视图的 copy 事件入口：与编辑器走同一套分流（同步 / 基线 + 异步原子覆盖）。
+ * 返回 true 表示已接管（调用方应 preventDefault）；无选区返回 false 保持默认行为。
+ */
+export function handleRichContentCopy(root: HTMLElement | null, event: ClipboardEvent): boolean {
+  const snapshot = snapshotRichSelection(root);
+  if (!snapshot) return false;
+  const mode = dispatchSnapshotToClipboard(snapshot, event.clipboardData);
+  if (mode === 'none') return false;
+  event.preventDefault();
+  return true;
+}
+
+/**
  * 复制整条链路（快照 → 物化 → 写入）。返回 null 表示选区为空、不归本模块管辖。
  * 写剪贴板失败会抛错，由调用方显式提示——不允许静默失败。
  */
@@ -342,7 +456,8 @@ export async function copyRichSelection(root: HTMLElement | null): Promise<Clipb
   const snapshot = snapshotRichSelection(root);
   if (!snapshot) return null;
   const payload = await materializeRichClipboard(snapshot);
-  await writeRichClipboard(payload);
+  const sequence = nextClipboardWriteSequence();
+  await writeRichClipboard(payload, sequence);
   return payload;
 }
 

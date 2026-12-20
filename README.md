@@ -174,6 +174,11 @@ ON CONFLICT (user_id) DO NOTHING;
 
 ## 验证记录
 
+- **2026-12-20 表格下拉浮层、网格方块样式与复制链路根治（v0.14.8）**：
+  - 浮层层级唯一真源 `src/lib/zLayers.ts`：菜单类浮层（Popover / DropdownMenu / Select / ContextMenu / HoverCard / Tooltip / Menubar）统一 `z-[160]`，高于所有弹窗（50/80–90/100/120），弹窗内表格下拉不再被遮挡；附件缩略图 190 / 原图 200 保持最高。
+  - 表格插入网格改为 5 行 × 8 列（40 格）铺满菜单宽度；选中态只变边框色（`border-brand`），不叠加全局焦点外框；最大化编辑器内 Esc 只关浮层不关弹窗。
+  - 复制链路分流：无附件选区在 `copy/cut` 事件里**同步**写 `text/plain` + `text/html`（不依赖异步 API 与焦点）；含附件选区先同步写名称基线，再物化后用 Electron 主进程 `ClipboardItem` + `clipboard.write([item])` **原子覆盖**（`desktop:clipboard-write`，不受窗口失焦 / 原生右键菜单影响）；写序号防迟到覆盖，失败显式提示。
+  - 验收：`verify-editor-tables` 32/32、`verify-clipboard` 28/28、新增 `verify-desktop-clipboard`（真机 Electron + 系统剪贴板）10/10。
 - **2026-12-19 附件绝对路径、位图通道收敛、附件标签右键菜单与选中态边框（v0.14.3）**：
   - 剪贴板文本层改用绝对路径：`text/plain` 中图片为 `[图片: <绝对路径>]`、文件为 `<绝对路径>`，`text/html` 的 `img alt` 同样为绝对路径；绝对路径 = 宿主 `hello().dataDir`（缓存）+ 附件 `data-path` 按平台分隔符拼接，纯文本在物化后的 DOM 上统一生成（单一真源）；无 `data-path` 的历史节点/内联 data 图退回原名。
   - 位图通道收敛：`image/png` 仅当选区恰好一张图片时写入；图文混合/多图/文件不再写位图（避免目标端只把第一张图追加到文字末尾）。提示文案改为「非图片附件以绝对路径复制，文件本体仍在项目附件中」。

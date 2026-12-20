@@ -1,6 +1,5 @@
 import { useRef } from 'react';
-import { toast } from 'sonner';
-import { clipboardErrorText, copyRichSelection, reportClipboardCopy } from '@/lib/clipboard';
+import { handleRichContentCopy } from '@/lib/clipboard';
 import { sanitizeRich, toEditorHtml } from '@/lib/richtext';
 import { cn } from '@/lib/utils';
 import { useAttachmentPreview } from './useAttachmentPreview';
@@ -22,12 +21,9 @@ export function RichContentView({ value, className }: { value: string | null; cl
         ref={ref}
         className={cn('rt-view', className)}
         {...containerProps}
-        onCopy={() => {
-          void copyRichSelection(ref.current)
-            .then((payload) => {
-              if (payload) reportClipboardCopy(payload);
-            })
-            .catch((cause) => toast.error(clipboardErrorText(cause)));
+        onCopy={(event) => {
+          /* 同步分流：无附件立即写入；含附件先写名称基线再原子覆盖（不会失败成空/死链） */
+          handleRichContentCopy(ref.current, event.nativeEvent);
         }}
         dangerouslySetInnerHTML={{ __html: sanitizeRich(toEditorHtml(value)) }}
       />

@@ -168,6 +168,11 @@
     outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
     outline-offset: 2px;
   }
+  /* 表格插入网格方块：选中态只改边框色，不叠加全局焦点外框 */
+  [data-table-cell]:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+  }
 
   /* Slim scrollbars for app surfaces */
   * {

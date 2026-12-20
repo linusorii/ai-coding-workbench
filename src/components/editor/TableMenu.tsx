@@ -6,9 +6,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
-/** 插入网格的最大范围（行 × 列） */
+/** 插入网格的最大范围（行 × 列）：8 列横向铺满整个菜单宽度，不再在右侧留空 */
 const MAX_ROWS = 5;
-const MAX_COLS = 6;
+const MAX_COLS = 8;
 /** 自定义行列数上限（行 / 列） */
 const CUSTOM_MAX_ROWS = 50;
 const CUSTOM_MAX_COLS = 20;
@@ -151,6 +151,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
         aria-label={tr('表格操作')}
         data-table-popover=""
         className="w-[244px] p-2"
+        onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <div className="mb-1.5 flex items-center justify-between px-1">
@@ -164,7 +165,8 @@ export function TableMenu({ editor }: { editor: Editor }) {
         <div
           role="group"
           aria-label={tr('选择表格行列数')}
-          className="grid grid-cols-[repeat(6,18px)] gap-1 px-1"
+          data-table-grid=""
+          className="grid grid-cols-8 gap-1 px-1"
           onMouseLeave={() => setHover(null)}
         >
           {Array.from({ length: MAX_ROWS }, (_, rowIndex) =>
@@ -179,10 +181,8 @@ export function TableMenu({ editor }: { editor: Editor }) {
                   data-table-cell={`${rows}-${cols}`}
                   aria-label={tr('插入 {rows} 行 {cols} 列表格', { rows, cols })}
                   className={cn(
-                    'h-[18px] w-[18px] rounded-[3px] border p-0 transition-colors',
-                    active
-                      ? 'border-brand bg-brand-soft'
-                      : 'border-line-strong bg-surface-2 hover:border-brand',
+                    'aspect-square w-full rounded-[3px] border bg-surface-2 p-0 outline-none transition-colors focus:outline-none focus-visible:outline-none focus-visible:ring-0',
+                    active ? 'border-brand' : 'border-line-strong hover:border-brand',
                   )}
                   onMouseEnter={() => setHover({ rows, cols })}
                   onFocus={() => setHover({ rows, cols })}
