@@ -1,0 +1,316 @@
+import { useMemo, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Save } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  createPlatformSharedNotebook,
+  listAdminSharedNotebooks,
+  updateAdminSharedNotebook,
+} from '@/cloud/data';
+import type { SharedNotebook, SharedReviewStatus } from '@/cloud/types';
+import { RichTextEditor, type RichTextEditorHandle } from '@/components/editor/RichTextEditor';
+import { formatDateTime } from '@/lib/datetime';
+import { tr } from '@/lib/i18n';
+import { EMPTY_SHARED_FILTERS, type SharedFilterState } from '@/lib/sharedContent';
+import { richToText, toEditorHtml } from '@/lib/richtext';
+import { Empty, Loading, Modal, PageHead } from '../ui';
+import {
+  SharedAdminFilters,
+  SharedReviewSelect,
+  SharedSourceBadge,
+} from '../shared';
+import { errorText } from '../errorText';
+
+/**
+ * 总后台 · 共享记事本管理：
+ *   · 列表上方：搜索框 + 来源分类（用户分享/平台分享）+ 审核状态（全部/待审核/审核通过/无效/异议）；
+ *   · 用户分享默认待审核；平台分享由管理员在这里新建（直接审核通过）并可编辑/删除；
+ *   · 状态可选：待审核 / 审核通过 / 无效 / 异议 / 删除（删除后从列表与用户端消失）。
+ */
+export default function AdminSharedNotebooks() {
+  const queryClient = useQueryClient();
+  const { data, isPending, error } = useQuery({
+    queryKey: ['admin', 'shared-notebooks'],
+    queryFn: listAdminSharedNotebooks,
+  });
+  const [filters, setFilters] = useState<SharedFilterState>(EMPTY_SHARED_FILTERS);
+  const [editing, setEditing] = useState<{ mode: 'create' } | { mode: 'edit'; item: SharedNotebook } | null>(null);
+
+  const review = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: SharedReviewStatus }) =>
+      updateAdminSharedNotebook(id, { review_status: status }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'shared-notebooks'] });
+      toast.success(tr('审核状态已更新'));
+    },
+    onError: (cause: unknown) => {
+      toast.error(errorText(cause, tr('操作失败')));
+    },
+  });
+
+  const rows = useMemo(() => data ?? [], [data]);
+  const visible = useMemo(() => {
+    const key = filters.keyword.trim().toLowerCase();
+    return rows.filter((row) => {
+      if (filters.source !== 'all' && row.source_kind !== filters.source) return false;
+      if (filters.status !== 'all' && row.review_status !== filters.status) return false;
+      if (!key) return true;
+      return [
+        row.code,
+        row.name,
+        richToText(row.content),
+        row.source_owner_name ?? '',
+        row.source_owner_email ?? '',
+        row.source_context ?? '',
+      ]
+        .join('\n')
+        .toLowerCase()
+        .includes(key);
+    });
+  }, [rows, filters]);
+
+  if (isPending) return <Loading />;
+  if (error) {
+    return (
+      <div className="card text-[13px] text-red-600">
+        {tr('共享记事本加载失败：{error}', {
+          error: error instanceof Error ? error.message : tr('未知错误'),
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <PageHead
+        title={tr('共享记事本')}
+        desc={tr('管理用户分享与平台分享的共享记事本。用户分享默认「待审核」，审核通过后才会下发给用户端；平台可新建平台分享并编辑内容。')}
+        extra={
+          <button
+            type="button"
+            data-admin-shared-create=""
+            className="btn btn-primary h-9"
+            onClick={() => setEditing({ mode: 'create' })}
+          >
+            <Plus size={14} /> {tr('新建平台分享')}
+          </button>
+        }
+      />
+
+      <div className="mb-3 flex flex-wrap items-center gap-2" data-admin-shared-toolbar="">
+        <SharedAdminFilters value={filters} onChange={setFilters} />
+      </div>
+
+      <div className="mb-3 flex flex-wrap gap-2 text-[12px] text-ink-2">
+        <span className="rounded-full border border-gray-200 bg-white px-3 py-1">
+          {tr('当前结果：')}
+          <b className="font-mono text-ink">{visible.length}</b>
+        </span>
+        <span className="rounded-full border border-gray-200 bg-white px-3 py-1">
+          {tr('待审核：')}
+          <b className="font-mono text-ink">{rows.filter((row) => row.review_status === 'pending').length}</b>
+        </span>
+        <span className="rounded-full border border-gray-200 bg-white px-3 py-1">
+          {tr('来源：来源分类支持「用户分享 / 平台分享」，状态筛选不含已删除项。')}
+        </span>
+      </div>
+
+      <div className="card !p-0 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1080px]">
+            <thead>
+              <tr>
+                <th className="th w-[90px]">{tr('编号')}</th>
+                <th className="th w-[170px]">{tr('名称')}</th>
+                <th className="th">{tr('内容摘要')}</th>
+                <th className="th w-[170px]">{tr('来源')}</th>
+                <th className="th w-[120px]">{tr('来源上下文')}</th>
+                <th className="th w-[128px]">{tr('审核状态')}</th>
+                <th className="th w-[132px]">{tr('更新时间')}</th>
+                <th className="th th-ops w-[104px]">{tr('操作')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.id} data-admin-shared-row={row.id} className="align-top hover:bg-gray-50/60">
+                  <td className="td font-mono text-[11px] text-ink-2">{row.code}</td>
+                  <td className="td">
+                    <div className="max-w-[170px] truncate text-[12.5px] font-medium text-ink" title={row.name}>
+                      {row.name}
+                    </div>
+                    <div className="max-w-[170px] truncate font-mono text-[10px] text-ink-3">{row.did}</div>
+                  </td>
+                  <td className="td">
+                    <div className="clamp-2 max-w-[340px] whitespace-pre-wrap text-[12px] leading-5 text-ink-2">
+                      {richToText(row.content).trim() || tr('（无文字内容）')}
+                    </div>
+                  </td>
+                  <td className="td">
+                    <SharedSourceBadge
+                      kind={row.source_kind}
+                      owner={row.source_owner_name ? `${row.source_owner_name}${row.source_owner_email ? ` · ${row.source_owner_email}` : ''}` : ''}
+                    />
+                  </td>
+                  <td className="td max-w-[120px] truncate text-[11.5px] text-ink-2">{row.source_context || '—'}</td>
+                  <td className="td">
+                    <SharedReviewSelect
+                      itemId={row.id}
+                      value={row.review_status}
+                      onChange={(status) => review.mutate({ id: row.id, status })}
+                    />
+                    {row.reviewed_at ? (
+                      <div className="mt-1 whitespace-nowrap text-[10px] text-ink-3">
+                        {formatDateTime(row.reviewed_at)}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="td whitespace-nowrap text-[11.5px] text-ink-2">
+                    {formatDateTime(row.updated_at)}
+                  </td>
+                  <td className="td">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        data-admin-shared-edit={row.id}
+                        className="btn btn-sm"
+                        onClick={() => setEditing({ mode: 'edit', item: row })}
+                      >
+                        {tr('查看 / 编辑')}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {visible.length === 0 ? (
+          <Empty
+            text={
+              filters.keyword.trim() || filters.source !== 'all' || filters.status !== 'all'
+                ? tr('没有匹配的共享记事本')
+                : tr('还没有共享记事本分享')
+            }
+          />
+        ) : null}
+      </div>
+
+      {editing ? (
+        <SharedNotebookFormModal
+          key={editing.mode === 'edit' ? editing.item.id : 'create'}
+          mode={editing.mode}
+          item={editing.mode === 'edit' ? editing.item : null}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function SharedNotebookFormModal({
+  mode,
+  item,
+  onClose,
+}: {
+  mode: 'create' | 'edit';
+  item: SharedNotebook | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(item?.name ?? '');
+  const [content, setContent] = useState(item ? toEditorHtml(item.content) : '<p></p>');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const editorRef = useRef<RichTextEditorHandle | null>(null);
+
+  const submit = async (): Promise<void> => {
+    setError('');
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError(tr('请填写名称'));
+      return;
+    }
+    const html = editorRef.current?.getHTML() ?? content;
+    if (!richToText(html).trim() && !/<img\b/i.test(html) && !/<table\b/i.test(html)) {
+      setError(tr('请填写共享记事本内容'));
+      return;
+    }
+    setSaving(true);
+    try {
+      if (mode === 'create') {
+        await createPlatformSharedNotebook({ name: trimmed, content: html });
+        toast.success(tr('平台分享已创建并直接审核通过'));
+      } else if (item) {
+        await updateAdminSharedNotebook(item.id, { name: trimmed, content: html });
+        toast.success(tr('共享记事本已保存'));
+      }
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'shared-notebooks'] });
+      onClose();
+    } catch (cause) {
+      setError(errorText(cause, tr('保存失败')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={mode === 'create' ? tr('新建平台分享记事本') : tr('编辑共享记事本 · {code}', { code: item?.code ?? '' })}
+      width="820px"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            {tr('取消')}
+          </button>
+          <button
+            type="button"
+            data-admin-shared-submit=""
+            className="btn btn-primary"
+            disabled={saving}
+            onClick={() => void submit()}
+          >
+            <Save size={14} /> {saving ? tr('保存中…') : tr('保存')}
+          </button>
+        </>
+      }
+    >
+      {item ? (
+        <div className="mb-3 flex flex-wrap gap-2 text-[11.5px] text-ink-2">
+          <span className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1 font-mono">{item.code}</span>
+          <span className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1">{tr('来源：')}{tr(item.source_kind === 'platform' ? '平台分享' : '用户分享')}</span>
+          <span className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1">
+            {tr('来源上下文：')}{item.source_context || '—'}
+          </span>
+          {item.source_owner_email ? (
+            <span className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1">{item.source_owner_email}</span>
+          ) : null}
+        </div>
+      ) : null}
+      <label className="flabel mb-3">
+        {tr('名称')}
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          data-admin-shared-name=""
+          className="input"
+          placeholder={tr('共享记事本名称')}
+        />
+      </label>
+      <div className="mb-1.5 text-[11px] uppercase tracking-wide text-ink-3">{tr('正文（富文本）')}</div>
+      <RichTextEditor
+        ref={editorRef}
+        initialHtml={content}
+        placeholder={tr('输入共享记事本正文')}
+        minHeight={240}
+        maxHeight={360}
+        onChange={setContent}
+      />
+      {error ? (
+        <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-600">
+          {error}
+        </div>
+      ) : null}
+    </Modal>
+  );
+}

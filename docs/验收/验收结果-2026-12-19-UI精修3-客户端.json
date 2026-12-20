@@ -1,0 +1,286 @@
+{
+  "startedAt": "2026-12-19T08:10:17.419Z",
+  "assertions": [
+    {
+      "id": "C-01",
+      "name": "首次启动创建客户端数据目录并从仓库遗留数据迁移（只复制）",
+      "pass": true,
+      "detail": {
+        "homeDbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a\\data\\db.json",
+        "migratedCounts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 9,
+          "groups": 3
+        },
+        "legacyCounts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 9,
+          "groups": 3
+        },
+        "runtime": {
+          "app": "promptdesk",
+          "version": "0.12.0",
+          "pid": 41048,
+          "port": 42620,
+          "origin": "http://127.0.0.1:42620",
+          "key": "6b56245be57c6bf6d79ab3f47c09f2c76f029ebb12c104fd",
+          "startedAt": "2026-12-19T08:10:17.514Z",
+          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a",
+          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a\\data",
+          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a\\data\\db.json"
+        }
+      }
+    },
+    {
+      "id": "C-02",
+      "name": "runtime.json 字段完整且与监听一致",
+      "pass": true,
+      "detail": {
+        "app": "promptdesk",
+        "version": "0.12.0",
+        "port": 42620,
+        "origin": "http://127.0.0.1:42620",
+        "keyLength": 48,
+        "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a\\data"
+      }
+    },
+    {
+      "id": "C-03",
+      "name": "无凭证访问 /api/projects 返回 401 且无通配 CORS",
+      "pass": true,
+      "detail": {
+        "status": 401,
+        "acao": null
+      }
+    },
+    {
+      "id": "C-04",
+      "name": "无凭证访问 / 返回 401 说明页",
+      "pass": true,
+      "detail": {
+        "status": 401,
+        "snippet": "<!doctype html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewp"
+      }
+    },
+    {
+      "id": "C-05",
+      "name": "跨源 Origin 即使携带有效 key 也返回 403",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": {
+          "error": "拒绝跨源请求"
+        }
+      }
+    },
+    {
+      "id": "C-06",
+      "name": "入口 ?key= 下发 HttpOnly + SameSite=Strict 会话 Cookie 并 302 去掉 key",
+      "pass": true,
+      "detail": {
+        "status": 302,
+        "location": "/",
+        "setCookie": "pd_session=<key>; HttpOnly; SameSite=Strict; Path=/"
+      }
+    },
+    {
+      "id": "C-07",
+      "name": "账号登录后，会话 Cookie 与 x-pd-key + 账号会话均可访问数据接口",
+      "pass": true,
+      "detail": {
+        "cookieStatus": 200,
+        "headerStatus": 200,
+        "count": 14
+      }
+    },
+    {
+      "id": "C-08",
+      "name": "client:hello 返回版本、端口与数据路径",
+      "pass": true,
+      "detail": {
+        "hello": {
+          "flavor": "web",
+          "mode": "client",
+          "version": "0.12.0",
+          "port": 42620,
+          "origin": "http://127.0.0.1:42620",
+          "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a",
+          "dataDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a\\data",
+          "dbFile": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a\\data\\db.json",
+          "backupsDir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a\\data\\backups",
+          "startedAt": "2026-12-19T08:10:17.514Z"
+        }
+      }
+    },
+    {
+      "id": "C-09",
+      "name": "client:export-backup 写出完整备份文件",
+      "pass": true,
+      "detail": {
+        "result": {
+          "saved": true,
+          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\client-export.json"
+        },
+        "projects": 14
+      }
+    },
+    {
+      "id": "C-13",
+      "name": "POST/GET /api/backups 生成并列出当日快照",
+      "pass": true,
+      "detail": {
+        "backupName": "db-2026-12-19.json",
+        "items": 7,
+        "dir": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\home-a\\data\\backups"
+      }
+    },
+    {
+      "id": "C-14",
+      "name": "POST /api/backups/restore 恢复到快照并留下恢复前安全副本；非法文件名 400",
+      "pass": true,
+      "detail": {
+        "deletedGone": true,
+        "badRestore": 400,
+        "restore": {
+          "restored": true,
+          "name": "db-2026-12-19.json",
+          "safety": "db.before-restore-2026-12-19T08-10-17.json",
+          "counts": {
+            "projects": 15,
+            "prompts": 17,
+            "notebooks": 9,
+            "groups": 3
+          }
+        },
+        "safetyFiles": [
+          "db.before-restore-2026-12-19T08-10-17.json"
+        ]
+      }
+    },
+    {
+      "id": "C-10",
+      "name": "client:pick-backup 读取备份并返回预览计数",
+      "pass": true,
+      "detail": {
+        "picked": {
+          "picked": true,
+          "name": "client-export.json",
+          "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\client-export.json",
+          "size": 1824623,
+          "counts": {
+            "projects": 14,
+            "prompts": 17,
+            "notebooks": 9,
+            "groups": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "C-11",
+      "name": "client:confirm-import 写入备份（复用导入写入口）",
+      "pass": true,
+      "detail": {
+        "imported": {
+          "ok": true,
+          "value": {
+            "imported": true,
+            "counts": {
+              "projects": 14,
+              "prompts": 17,
+              "notebooks": 9,
+              "groups": 3
+            },
+            "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-client-verify-4kPHNL\\client-export.json"
+          }
+        }
+      }
+    },
+    {
+      "id": "C-12",
+      "name": "未知通道与非法 reveal 目标返回 ok:false 且不崩溃",
+      "pass": true,
+      "detail": {
+        "unknown": {
+          "ok": false,
+          "error": "没有这个宿主通道：client:no-such-channel"
+        },
+        "badReveal": {
+          "ok": false,
+          "error": "未知的显示目标：nope"
+        }
+      }
+    },
+    {
+      "id": "C-19",
+      "name": "POST /api/import 覆盖式导入返回统计且与备份一致",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "counts": {
+          "projects": 14,
+          "prompts": 17,
+          "notebooks": 9,
+          "groups": 3
+        }
+      }
+    },
+    {
+      "id": "C-15",
+      "name": "已有实例在运行时第二个宿主直接退出 0 并复用入口（runtime 不变）",
+      "pass": true,
+      "detail": {
+        "code": 0,
+        "stdout": "AI创作工作栈 客户端已在运行：http://127.0.0.1:42620（已为您打开页面）"
+      }
+    },
+    {
+      "id": "C-17",
+      "name": "client:quit 关闭宿主并删除 runtime.json",
+      "pass": true,
+      "detail": {
+        "quit": {
+          "ok": true,
+          "value": {
+            "ok": true
+          }
+        },
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "runtimeRemoved": true,
+        "portClosed": true
+      }
+    },
+    {
+      "id": "C-16",
+      "name": "首选端口被非本应用占用时自动顺延到空闲端口",
+      "pass": true,
+      "detail": {
+        "busyPort": 42621,
+        "chosen": 42622,
+        "origin": "http://127.0.0.1:42622"
+      }
+    },
+    {
+      "id": "C-18",
+      "name": "未构建时带凭证访问 / 返回 503 说明（提示先构建）",
+      "pass": true,
+      "detail": {
+        "status": 503,
+        "snippet": "尚未构建前端：请先运行 npm run build，或直接使用 一键启动.bat（会自动构建）。"
+      }
+    }
+  ],
+  "fatal": null,
+  "finishedAt": "2026-12-19T08:10:18.982Z",
+  "summary": {
+    "total": 19,
+    "passed": 19,
+    "failed": 0,
+    "fatal": false
+  }
+}
