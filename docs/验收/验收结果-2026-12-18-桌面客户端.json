@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T20:25:42.432Z",
+  "startedAt": "2026-12-20T17:49:56.785Z",
   "mode": "source",
   "assertions": [
     {
@@ -31,8 +31,8 @@
       "name": "获取邮箱验证码后直接回显并自动填入验证码输入框",
       "pass": true,
       "detail": {
-        "code": "059920",
-        "hint": "验证码已发送，并已回显到下方输入框（演示模式）。"
+        "code": "922764",
+        "hint": "验证码已发送，并已回显到上方输入框（演示模式）。"
       }
     },
     {
@@ -40,11 +40,11 @@
       "name": "桌面窗口加载本机页面：标题/窗口顶栏为「AI创作工作栈」、无副标题、地址不含启动密钥、原生标题栏已隐藏",
       "pass": true,
       "detail": {
-        "href": "http://127.0.0.1:42433/projects",
+        "href": "http://127.0.0.1:42435/projects",
         "title": "AI创作工作栈 — AI创作资源管理",
         "theme": "light",
         "hasKeyInUrl": false,
-        "origin": "http://127.0.0.1:42433",
+        "origin": "http://127.0.0.1:42435",
         "visible": "visible",
         "viewport": [
           1320,
@@ -60,15 +60,18 @@
         "windowInfo": {
           "platform": "win32",
           "titleBarStyle": "hidden",
+          "titleBarHeight": 36,
           "overlay": {
             "color": "rgba(0,0,0,0)",
             "symbolColor": "#1c1c1c",
             "height": 36
           },
-          "maximized": false
+          "maximized": false,
+          "visible": true,
+          "tray": true
         },
         "desktopBridge": "object",
-        "runtimeOrigin": "http://127.0.0.1:42433",
+        "runtimeOrigin": "http://127.0.0.1:42435",
         "expectedOverlay": "rgba(0,0,0,0)",
         "productName": "AI创作工作栈"
       }
@@ -79,8 +82,8 @@
       "pass": true,
       "detail": {
         "flavor": "desktop",
-        "version": "0.10.0",
-        "port": 42433,
+        "version": "0.14.9",
+        "port": 42435,
         "homeMatches": true
       }
     },
@@ -125,9 +128,9 @@
             "current": null
           },
           {
-            "text": "AI编程项目",
+            "text": "创作项目",
             "links": [],
-            "current": "AI编程项目"
+            "current": "创作项目"
           }
         ],
         "tenantVisible": false
@@ -135,7 +138,7 @@
     },
     {
       "id": "D-05b",
-      "name": "面包屑为「AI项目 › AI编程项目」：无租户名，AI项目可点击，当前页 aria-current",
+      "name": "面包屑为「AI项目 › 创作项目」：无租户名，AI项目可点击，当前页 aria-current",
       "pass": true,
       "detail": {
         "crumbs": [
@@ -147,9 +150,9 @@
             "current": null
           },
           {
-            "text": "AI编程项目",
+            "text": "创作项目",
             "links": [],
-            "current": "AI编程项目"
+            "current": "创作项目"
           }
         ],
         "tenantVisible": false
@@ -175,7 +178,7 @@
     },
     {
       "id": "D-05e",
-      "name": "详情页面包屑「AI项目 › AI编程项目 › 项目详情」，点击 AI项目 回到 /projects",
+      "name": "详情页面包屑「AI项目 › 创作项目 › 项目详情」，点击 AI项目 回到 /projects",
       "pass": true,
       "detail": {
         "detailPath": "/projects/15",
@@ -187,7 +190,7 @@
             ]
           },
           {
-            "text": "AI编程项目",
+            "text": "创作项目",
             "links": [
               "/projects"
             ]
@@ -207,12 +210,15 @@
       "detail": {
         "platform": "win32",
         "titleBarStyle": "hidden",
+        "titleBarHeight": 36,
         "overlay": {
           "color": "rgba(0,0,0,0)",
           "symbolColor": "#f0f0f0",
           "height": 36
         },
-        "maximized": false
+        "maximized": false,
+        "visible": true,
+        "tray": true
       }
     },
     {
@@ -267,7 +273,8 @@
           "页面模版"
         ],
         "topbarButtons": [
-          "全局记事本"
+          "共享记事本0",
+          "全局记事本2"
         ]
       }
     },
@@ -371,7 +378,7 @@
             "pressed": "true"
           }
         ],
-        "navTexts": "AI Creation Workstack\nAI Creation Resource Management\nAI Projects\nAI Coding Projects\nResources\nWebsite Links\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
+        "navTexts": "AI Creation Workstack\nAI Creation Resource Management\nAI Projects\nCreation Projects\nResources\nWebsite Links\nPage Templates\nOverview\nAnalytics\nReports\nCustomers\nData & Backup\nSettings\nO\nowner\nowner@example.com"
       }
     },
     {
@@ -417,60 +424,31 @@
     },
     {
       "id": "D-05n",
-      "name": "后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台仅概览/用户账号/项目统计 3 项",
+      "name": "桌面客户端访问 /admin 不进入平台后台，直接回到工作台",
       "pass": true,
       "detail": {
-        "path": "/admin",
-        "overlay": {
-          "color": "rgba(0,0,0,0)",
-          "symbolColor": "#1c1c1c",
-          "height": 36
-        },
-        "headerBg": "rgb(255, 255, 255)",
-        "nav": [
-          "运营概览",
-          "用户账号",
-          "项目统计"
-        ]
+        "path": "/projects",
+        "hasAdminRoot": false
       }
     },
     {
       "id": "D-05o",
-      "name": "后台用户账号列表显示账号、邮箱、状态、项目数、提示词数；搜索图标不压占位文字",
+      "name": "桌面客户端界面没有后台入口（无 /admin 链接、无「管理后台」按钮）",
       "pass": true,
       "detail": {
-        "headers": [
-          "账号",
-          "邮箱",
-          "状态",
-          "项目数",
-          "提示词数",
-          "创建时间",
-          "操作"
-        ],
-        "row": "owner u1 owner@example.com 正常 14 17 2026-12-18 12:25 查看 停用",
-        "search": {
-          "paddingLeft": 34,
-          "iconRight": 1126.3333740234375,
-          "textStart": 1137.3333740234375
-        }
-      }
-    },
-    {
-      "id": "D-05p",
-      "name": "账号详情只列出项目与提示词数量，不展示任何提示词内容",
-      "pass": true,
-      "detail": {
-        "hasProjectNames": true,
-        "hasContentHeader": false
+        "hasAdminEntry": false
       }
     },
     {
       "id": "D-05q",
-      "name": "离开后台回到工作台后窗口按钮区域保持透明底（不残留后台纯白）",
+      "name": "工作台窗口按钮区域保持透明底（后台已不在客户端，不再有纯白残留）",
       "pass": true,
       "detail": {
-        "restoreOverlay": "rgba(0,0,0,0)"
+        "overlay": {
+          "color": "rgba(0,0,0,0)",
+          "symbolColor": "#1c1c1c",
+          "height": 36
+        }
       }
     },
     {
@@ -498,12 +476,12 @@
       "name": "「立即备份」通过宿主写入当日快照并在页面提示",
       "pass": true,
       "detail": {
-        "beforeMtime": 1797625544044.3757,
-        "afterMtime": 1797625554481.2742,
+        "beforeMtime": 1797788999203.2336,
+        "afterMtime": 1797789009287.9731,
         "backups": [
-          "db-2026-12-18.json"
+          "db-2026-12-20.json"
         ],
-        "size": 1825235
+        "size": 1826151
       }
     },
     {
@@ -524,8 +502,8 @@
       "detail": {
         "picked": true,
         "name": "export-test.json",
-        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-yCtKMt\\home\\export-test.json",
-        "size": 1825235,
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-fWf4kn\\home\\export-test.json",
+        "size": 1826151,
         "counts": {
           "projects": 14,
           "prompts": 17,
@@ -546,7 +524,101 @@
           "notebooks": 11,
           "groups": 3
         },
-        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-yCtKMt\\home\\export-test.json"
+        "source": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-desktop-verify-fWf4kn\\home\\export-test.json"
+      }
+    },
+    {
+      "id": "D-13",
+      "name": "点原生关闭按钮不退出：窗口收进通知区域（托盘）、进程与页面存活，托盘恢复后再次可见",
+      "pass": true,
+      "detail": {
+        "trayInfo": {
+          "platform": "win32",
+          "titleBarStyle": "hidden",
+          "titleBarHeight": 36,
+          "overlay": {
+            "color": "rgba(0,0,0,0)",
+            "symbolColor": "#1c1c1c",
+            "height": 36
+          },
+          "maximized": false,
+          "visible": true,
+          "tray": true
+        },
+        "closeResult": {
+          "ok": true,
+          "visible": false
+        },
+        "hiddenInfo": {
+          "platform": "win32",
+          "titleBarStyle": "hidden",
+          "titleBarHeight": 36,
+          "overlay": {
+            "color": "rgba(0,0,0,0)",
+            "symbolColor": "#1c1c1c",
+            "height": 36
+          },
+          "maximized": false,
+          "visible": false,
+          "tray": true
+        },
+        "pageAlive": true,
+        "showResult": {
+          "ok": true,
+          "visible": true
+        },
+        "shownInfo": {
+          "platform": "win32",
+          "titleBarStyle": "hidden",
+          "titleBarHeight": 36,
+          "overlay": {
+            "color": "rgba(0,0,0,0)",
+            "symbolColor": "#1c1c1c",
+            "height": 36
+          },
+          "maximized": false,
+          "visible": true,
+          "tray": true
+        }
+      }
+    },
+    {
+      "id": "D-14",
+      "name": "账号菜单「检查更新」失败后变为「重试检查」并给出失败原因，再次触发能重新进入检查（error 态不被幂等保护挡住）",
+      "pass": true,
+      "detail": {
+        "mode": "source",
+        "updateBridgeReady": true,
+        "updateEntryText": "检查更新",
+        "updateState": {
+          "status": "error",
+          "version": "",
+          "percent": 0,
+          "message": "开发模式未配置更新源",
+          "currentVersion": "0.14.9",
+          "checkedAt": null
+        },
+        "retryEntry": {
+          "text": "重试检查\n失败",
+          "title": "开发模式未配置更新源"
+        },
+        "retryResult": {
+          "status": "error",
+          "version": "",
+          "percent": 0,
+          "message": "开发模式未配置更新源",
+          "currentVersion": "0.14.9",
+          "checkedAt": null
+        },
+        "retryState": {
+          "status": "error",
+          "version": "",
+          "percent": 0,
+          "message": "开发模式未配置更新源",
+          "currentVersion": "0.14.9",
+          "checkedAt": null
+        },
+        "updateDialogExists": false
       }
     },
     {
@@ -566,15 +638,14 @@
     "桌面-03-深色我的项目.png",
     "桌面-05-设置中文.png",
     "桌面-06-设置英文.png",
-    "桌面-07-后台概览.png",
     "桌面-02-数据与备份.png"
   ],
   "fatal": null,
   "consoleErrors": [],
-  "finishedAt": "2026-12-18T20:25:55.515Z",
+  "finishedAt": "2026-12-20T17:50:11.940Z",
   "summary": {
-    "total": 29,
-    "passed": 29,
+    "total": 30,
+    "passed": 30,
     "failed": []
   }
 }

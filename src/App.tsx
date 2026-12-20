@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import Layout from '@/components/Layout'
 import RouteFallback from '@/components/RouteFallback'
 import { RequireAdmin, RequireAuth } from '@/components/auth/guards'
+import { hasPlatformAdminSurface } from '@/lib/surface';
 import { LOCAL_MODE } from '@/local-mode';
 
 /**
@@ -80,23 +81,29 @@ export default function App() {
       <Route path="/login" element={<Suspense fallback={<RouteFallback />}><Login /></Suspense>} />
       <Route path="/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
 
-      {/* 总后台独立登录页（手机号 + 密码），不套后台外壳也不套工作台外壳 */}
-      <Route path="/admin/login" element={<Suspense fallback={<RouteFallback />}><AdminLogin /></Suspense>} />
-
       {/*
-        平台总后台：本机版只管理账号与项目 / 提示词数量统计，不读取、不展示提示词内容；
-        首个登录账号即管理员，后续账号由管理员在后台启用 / 停用。
+        平台总后台只在浏览器（线上站点）注册：桌面客户端是用户端，不内置后台。
+        客户端访问 /admin 会落到下面的工作台路由（未知路径 → 项目列表）。
       */}
-      <Route
-        path="/admin/*"
-        element={
-          <RequireAdmin>
-            <Suspense fallback={<RouteFallback />}>
-              <AdminApp />
-            </Suspense>
-          </RequireAdmin>
-        }
-      />
+      {hasPlatformAdminSurface() ? (
+        <>
+          {/* 总后台独立登录页（手机号 + 密码），不套后台外壳也不套工作台外壳 */}
+          <Route path="/admin/login" element={<Suspense fallback={<RouteFallback />}><AdminLogin /></Suspense>} />
+          <Route
+            path="/admin/*"
+            element={
+              <RequireAdmin>
+                <Suspense fallback={<RouteFallback />}>
+                  <AdminApp />
+                </Suspense>
+              </RequireAdmin>
+            }
+          />
+        </>
+      ) : (
+        /* 桌面客户端没有后台：直接访问 /admin 回工作台，不展示 404 */
+        <Route path="/admin/*" element={<Navigate to="/projects" replace />} />
+      )}
 
       <Route
         element={

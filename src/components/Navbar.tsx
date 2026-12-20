@@ -34,6 +34,7 @@ import { UpdateReadyDialog } from '@/components/update/UpdateReadyDialog';
 import { useDesktopUpdate } from '@/components/update/useDesktopUpdate';
 import type { Messages } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { hasPlatformAdminSurface } from '@/lib/surface';
 
 /**
  * 侧边导航：一级菜单分组 + 二级页面。
@@ -378,7 +379,7 @@ function SidebarBody({
               </>
             ) : (
               <>
-                {isAdmin ? (
+                {hasPlatformAdminSurface() && isAdmin ? (
                   <DropdownMenuItem onSelect={() => navigate('/admin')}>
                     <ShieldCheck size={15} className="mr-2" /> {t.topbar.admin}
                   </DropdownMenuItem>

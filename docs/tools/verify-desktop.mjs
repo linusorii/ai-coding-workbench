@@ -548,75 +548,22 @@ async function main() {
   const redirectState = await evJson(`({ path: location.pathname, h1: document.querySelector('[data-settings-page] h1')?.textContent, lang: document.documentElement.lang })`);
   assert('D-05m', '旧地址 /demo/settings 重定向到 /settings，语言保持中文', redirectState.path === '/settings' && redirectState.h1 === '设置' && redirectState.lang === 'zh-CN', redirectState);
 
-  /* D-05n 后台：顶栏窗口按钮区域与白色头部同色；仅账号与数量统计 */
+  /* 表面边界：桌面客户端是用户端，不提供平台总后台（后台只在线上浏览器） */
   await ev(`location.href = '/admin'`);
   await sleep(1200);
-  await waitFor(() => ev(`location.pathname === '/admin' && !!document.querySelector('.padmin-root') && document.body.innerText.includes('运营概览')`), 15000, 200, '后台概览');
-  const admin = await evJson(`(async () => {
+  await waitFor(() => ev(`location.pathname === '/projects'`), 15000, 200, '桌面端 /admin 回到工作台');
+  const surface = await evJson(`(async () => {
     const info = await window.promptdeskDesktop.info();
-    const header = document.querySelector('.padmin-root header');
     return {
       path: location.pathname,
+      hasAdminRoot: !!document.querySelector('.padmin-root'),
+      hasAdminEntry: [...document.querySelectorAll('a,button')].some((el) => el.getAttribute('href') === '/admin' || el.textContent.trim() === '管理后台'),
       overlay: info.overlay,
-      headerBg: header ? getComputedStyle(header).backgroundColor : null,
-      nav: [...document.querySelectorAll('.padmin-root aside a')].map((a) => a.textContent.trim()),
-      body: document.body.innerText,
     };
   })()`);
-  assert('D-05n', '后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台导航含概览/用户账号/创作项目/共享记事本/共享网站链接 5 项',
-    admin.overlay?.color === 'rgba(0,0,0,0)' &&
-      admin.overlay?.symbolColor === '#1c1c1c' &&
-      admin.headerBg === 'rgb(255, 255, 255)' &&
-      JSON.stringify(admin.nav) === JSON.stringify(['运营概览', '用户账号', '创作项目', '共享记事本', '共享网站链接']) &&
-      admin.body.includes('提示词总数'),
-    { path: admin.path, overlay: admin.overlay, headerBg: admin.headerBg, nav: admin.nav },
-  );
-  await shot(`${PREFIX}-07-后台概览.png`);
-
-  /* D-05o 用户账号：账号列表统计项目数 / 提示词数，详情只看数量不看内容 */
-  await ev(`document.querySelector('.padmin-root aside a[href="/admin/accounts"]').click()`);
-  await waitFor(() => ev(`document.body.innerText.includes('owner@example.com') && !!document.querySelector('.padmin-root table')`), 10000, 150, '后台用户账号列表');
-  const accountsPage = await evJson(`({
-    headers: [...document.querySelectorAll('.padmin-root thead th')].map((th) => th.textContent.trim()),
-    row: (() => { const tr = [...document.querySelectorAll('.padmin-root tbody tr')].find((row) => row.innerText.includes('owner@example.com')); return tr ? tr.innerText.replace(/\\s+/g, ' ').trim() : null; })(),
-    search: (() => {
-      const input = document.querySelector('.padmin-root input[placeholder="搜索账号名或邮箱"]');
-      if (!input) return null;
-      const icon = input.parentElement?.querySelector('svg');
-      const ir = icon?.getBoundingClientRect();
-      const pad = parseFloat(getComputedStyle(input).paddingLeft);
-      return { paddingLeft: pad, iconRight: ir ? ir.right : null, textStart: input.getBoundingClientRect().left + pad };
-    })(),
-  })`);
-  assert('D-05o', '后台用户账号列表显示账号、邮箱、状态、项目数、提示词数；搜索图标不压占位文字',
-    accountsPage.headers.includes('账号') &&
-      accountsPage.headers.includes('邮箱') &&
-      accountsPage.headers.includes('项目数') &&
-      accountsPage.headers.includes('提示词数') &&
-      (accountsPage.row || '').includes('owner@example.com') &&
-      /\b14\b/.test(accountsPage.row || '') &&
-      /\b17\b/.test(accountsPage.row || '') &&
-      accountsPage.search &&
-      accountsPage.search.paddingLeft >= 30 &&
-      accountsPage.search.iconRight !== null &&
-      accountsPage.search.textStart >= accountsPage.search.iconRight + 2,
-    accountsPage,
-  );
-  await ev(`(() => { const b = [...document.querySelectorAll('.padmin-root tbody button')].find((x) => x.textContent.trim() === '查看'); b?.click(); })()`);
-  await waitFor(() => ev(`document.body.innerText.includes('账号详情')`), 5000, 150, '账号详情弹窗');
-  const detail = await evJson(`({
-    text: document.body.innerText,
-    hasProjectNames: document.body.innerText.includes('Web Audio API代码播放器') || document.body.innerText.includes('printfilm'),
-    hasContentHeader: /提示词内容|提炼总结/.test(document.body.innerText),
-  })`);
-  assert('D-05p', '账号详情只列出项目与提示词数量，不展示任何提示词内容',
-    detail.text.includes('项目与提示词数量') && detail.hasContentHeader === false,
-    { hasProjectNames: detail.hasProjectNames, hasContentHeader: detail.hasContentHeader },
-  );
-  await ev(`location.href = '/projects'`);
-  await waitFor(() => ev(`location.pathname === '/projects' && !!document.querySelector('[data-project-card]')`), 15000, 200, '从后台返回工作台');
-  const restoreOverlay = await evJson(`(await window.promptdeskDesktop.info()).overlay?.color`);
-  assert('D-05q', '离开后台回到工作台后窗口按钮区域保持透明底（不残留后台纯白）', restoreOverlay === 'rgba(0,0,0,0)', { restoreOverlay });
+  assert('D-05n', '桌面客户端访问 /admin 不进入平台后台，直接回到工作台', surface.path === '/projects' && surface.hasAdminRoot === false, { path: surface.path, hasAdminRoot: surface.hasAdminRoot });
+  assert('D-05o', '桌面客户端界面没有后台入口（无 /admin 链接、无「管理后台」按钮）', surface.hasAdminEntry === false, { hasAdminEntry: surface.hasAdminEntry });
+  assert('D-05q', '工作台窗口按钮区域保持透明底（后台已不在客户端，不再有纯白残留）', surface.overlay?.color === 'rgba(0,0,0,0)', { overlay: surface.overlay });
 
   /* D-06 进入 /data 数据与备份页（客户端信息为桌面形态） */
   await ev(`(() => { const link = [...document.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/data'); if (!link) return false; link.click(); return true; })()`);

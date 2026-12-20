@@ -2,7 +2,6 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ChevronRight, Menu, PanelLeft, ShieldCheck } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useAuth } from '@/cloud/auth';
-import { LOCAL_MODE } from '@/local-mode';
 import { Button } from '@/components/ui/button';
 import { GlobalNotebooksButton } from '@/components/GlobalNotebooksButton';
 import { SharedNotebooksButton } from '@/components/SharedNotebooksButton';
@@ -11,6 +10,7 @@ import { SharedWebsiteLinksButton } from '@/components/SharedWebsiteLinksButton'
 import { SharedSyncWatcher } from '@/components/SharedSyncWatcher';
 import { useI18n } from '@/lib/i18n';
 import type { Messages } from '@/lib/i18n';
+import { hasPlatformAdminSurface } from '@/lib/surface';
 
 /**
  * 顶栏：面包屑 + 全局动作。
@@ -160,7 +160,7 @@ export default function Topbar({
           <GlobalNotebooksButton />
         )}
 
-        {!LOCAL_MODE && isAdmin ? (
+        {hasPlatformAdminSurface() && isAdmin ? (
           <button
             type="button"
             onClick={() => navigate('/admin')}
