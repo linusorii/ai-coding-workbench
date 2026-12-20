@@ -8,10 +8,10 @@
 
 ## 桌面客户端（安装包）
 
-| 系统 | 安装包（v0.14.2，产物统一命名 `ai-coding-workbench`） | 当前状态 |
+| 系统 | 安装包（v0.14.3，产物统一命名 `ai-coding-workbench`） | 当前状态 |
 |---|---|---|
-| Windows x64 | `ai-coding-workbench-setup-0.14.2-x64.exe`（NSIS，122,260,524 字节，CI 产物） | **CI 与本地同源产出，已实测安装 / 启动 / 卸载**（安装包验收 35/35）；安装后为 `AI创作工作栈.exe` |
-| macOS（Apple 芯片 / Intel） | `ai-coding-workbench-0.14.2-arm64.dmg` / `ai-coding-workbench-0.14.2-x64.dmg`（另附 `-arm64-mac.zip` / `-x64-mac.zip`） | **由 GitHub Actions 的 macOS runner 一次构建双架构**并挂到 Release；`latest-mac.yml` 同时含两个架构（x64 与 arm64 各自可更新）；未签名：首次右键打开 |
+| Windows x64 | `ai-coding-workbench-setup-0.14.3-x64.exe`（NSIS，122,260,508 字节，CI 产物） | **CI 与本地同源产出，已实测安装 / 启动 / 卸载**（安装包验收 35/35）；安装后为 `AI创作工作栈.exe` |
+| macOS（Apple 芯片 / Intel） | `ai-coding-workbench-0.14.3-arm64.dmg` / `ai-coding-workbench-0.14.3-x64.dmg`（另附 `-arm64-mac.zip` / `-x64-mac.zip`） | **由 GitHub Actions 的 macOS runner 一次构建双架构**并挂到 Release；`latest-mac.yml` 同时含两个架构（x64 与 arm64 各自可更新）；未签名：首次右键打开 |
 | Linux x64 | 不再发布 | 已从 CI 与发布流程移除 |
 
 - **安装即用**：双击安装包按向导安装（Windows 默认装在当前用户目录，可改目录，自动创建桌面 / 开始菜单快捷方式），
@@ -173,6 +173,14 @@ ON CONFLICT (user_id) DO NOTHING;
 校验中显示进度，校验失败显示可重试的说明——网络问题不会被说成权限问题。
 
 ## 验证记录
+
+- **2026-12-19 附件绝对路径、位图通道收敛、附件标签右键菜单与选中态边框（v0.14.3）**：
+  - 剪贴板文本层改用绝对路径：`text/plain` 中图片为 `[图片: <绝对路径>]`、文件为 `<绝对路径>`，`text/html` 的 `img alt` 同样为绝对路径；绝对路径 = 宿主 `hello().dataDir`（缓存）+ 附件 `data-path` 按平台分隔符拼接，纯文本在物化后的 DOM 上统一生成（单一真源）；无 `data-path` 的历史节点/内联 data 图退回原名。
+  - 位图通道收敛：`image/png` 仅当选区恰好一张图片时写入；图文混合/多图/文件不再写位图（避免目标端只把第一张图追加到文字末尾）。提示文案改为「非图片附件以绝对路径复制，文件本体仍在项目附件中」。
+  - 右键菜单补全：主进程右键时向页面注入自包含 DOM 探针（`pageContext`）补全真实选区（range / `.ProseMirror-selectednode`）与可编辑状态，附件标签落点抑制链接项；`menuTemplate(state, { reload })` / `resolveMenuState` 可测试，点击走显式 `webContents` 方法。
+  - 附件标签选中态：去掉 2px 外描边，改 `border-width: 2px; padding: 1px`（原 1px/2px 等量回收，盒尺寸不变），取消选中自动恢复；未改颜色 token。
+  - 验收：`verify-clipboard` **27/27**（含 `resolveMenuState` stub 走真实代码、标签边框 computed style）；真机 Electron（隔离实例）确认混合复制无 `image/png` 且文本含绝对路径、单图复制含 `image/png`、右键附件标签弹 4 项菜单；回归弹窗与粘贴 60、项目详情 55、网站链接 59、桌面源码 31；安装包 **35/35**（`--installer=release/ai-coding-workbench-setup-0.14.3-x64.exe`，真实安装 / 启动 / 卸载）。
+  - Release `v0.14.3`：Windows exe + blockmap + `latest.yml`；mac 4 包 + 4 blockmap + `latest-mac.yml`（CI 双架构单 job）。
 
 - **2026-12-19 富文本复制/剪切带图片与窗口右键菜单（v0.14.2）**：
   - 新增 `src/lib/clipboard.ts` 作为唯一剪贴板物化层：选区快照 → 图片转内联 data URL（第一张同时转 PNG 位图）→ 文件转文件名文本 → 一次写入 `text/plain` + `text/html`（+ `image/png`）；复制/剪切后附件不再只剩文件名，粘贴到 Word / AI 对话框可直接看到图。
