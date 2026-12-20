@@ -3,13 +3,18 @@ import { createRequire } from 'node:module';
 /**
  * 窗口层右键菜单。
  *
- * Electron 不提供默认右键菜单：不注册 `context-menu` 就没有任何复制/剪切入口
- * （可编辑区、只读富文本、内嵌浏览都一样）。这里按点击目标给出「编辑 / 选区 / 链接 / 图片」
- * 菜单项，点击一律走显式 `webContents` 方法——不依赖菜单 role 对焦点目标的推断，
- * 也不受「菜单打开时焦点是否还在页面」影响。
+ * Electron 不提供默认右键菜单：不注册 `context-menu` 就没有任何复制/剪切入口（可编辑区、只读富文本、内嵌浏览都一样）。
  *
- * `menuTemplate` 是不 import electron 的纯函数，验收脚本可在 Node 里直接断言菜单结构；
- * Menu 构建与 popup 只发生在 `attachContextMenu` 内。
+ * Chromium 的 context-menu 参数只描述「右键落点 + 纯文本选区」：
+ *   · 附件标签是 contenteditable=false 的原子节点 → isEditable=false；
+ *   · ProseMirror 节点选区没有纯文本 → selectionText 为空；
+ *   · 附件 <a href="/api/files/…"> 会被当成普通外链。
+ * 因此菜单状态以页面 DOM 的真实情况补全（`pageContext` 经 executeJavaScript 注入页面）：
+ * 是否真的有选区（range 或 `.ProseMirror-selectednode` 节点选区）、落点是否在可编辑根内、
+ * 是否点在附件标签上（附件链接只是本地引用，抑制无用的「在浏览器中打开」）。
+ *
+ * `pageContext` / `menuStateFromParams` / `resolveMenuState` / `menuTemplate` 不 import electron，
+ * 验收脚本可在 Node 里直接调用/断言；`attachContextMenu` 才注册菜单与点击动作。
  */
 
 const SEPARATOR = { type: 'separator' };
@@ -19,12 +24,69 @@ const EXTERNAL_LINK = /^https?:\/\//i;
 const require = createRequire(import.meta.url);
 
 /**
- * @param {{ selectionText?: string, isEditable?: boolean, linkURL?: string, mediaType?: string, hasImageContents?: boolean }} params
- * @param {{ reload?: boolean, hasLink?: boolean, externalLink?: boolean, hasImage?: boolean }} options
+ * 页面侧 DOM 探针。**必须自包含**：主进程把它序列化后在页面主世界执行，
+ * 不能引用模块作用域变量；参数为右键落点（viewport CSS px，与 Electron context-menu params 同坐标）。
  */
-export function menuTemplate(params, options = {}) {
-  const hasSelection = Boolean(String(params.selectionText ?? '').trim());
-  const editable = Boolean(params.isEditable);
+export function pageContext(args) {
+  const selection = window.getSelection();
+  const rangeSelected = Boolean(selection && selection.rangeCount > 0 && !selection.isCollapsed);
+  const selectedText = selection ? String(selection.toString()) : '';
+  const atomSelected = Boolean(document.querySelector('.ProseMirror-selectednode'));
+  const hit = document.elementFromPoint(args.x, args.y);
+  const target = hit && hit.nodeType === 1 ? hit : hit && hit.parentElement;
+  const editable = Boolean(
+    target && target.closest('.ProseMirror, [contenteditable="true"], [contenteditable=""], input, textarea'),
+  );
+  const attachment = Boolean(target && target.closest('[data-attachment]'));
+  return {
+    hasSelection: rangeSelected || atomSelected || selectedText.trim().length > 0,
+    editable,
+    attachment,
+  };
+}
+
+/** Chromium context-menu 参数 → 菜单状态（同步基线） */
+export function menuStateFromParams(params) {
+  return {
+    editable: Boolean(params.isEditable),
+    hasSelection: Boolean(String(params.selectionText ?? '').trim()),
+    linkURL: typeof params.linkURL === 'string' ? params.linkURL : '',
+    hasImage: params.mediaType === 'image' && Boolean(params.hasImageContents),
+  };
+}
+
+/**
+ * 用页面 DOM 探针补全菜单状态；探针失败时保持 params 基线。
+ * 附件标签上的链接项一律抑制：那是本地附件引用，不是可在外打开的外链。
+ */
+export async function resolveMenuState(webContents, params) {
+  const base = menuStateFromParams(params);
+  try {
+    const code = `(${pageContext.toString()})(${JSON.stringify({
+      x: Number(params.x) || 0,
+      y: Number(params.y) || 0,
+    })})`;
+    const dom = await webContents.executeJavaScript(code, true);
+    if (!dom || typeof dom !== 'object') return base;
+    return {
+      editable: base.editable || Boolean(dom.editable),
+      hasSelection: base.hasSelection || Boolean(dom.hasSelection),
+      linkURL: dom.attachment ? '' : base.linkURL,
+      hasImage: base.hasImage,
+    };
+  } catch {
+    return base;
+  }
+}
+
+/**
+ * @param {{ editable?: boolean, hasSelection?: boolean, linkURL?: string, hasImage?: boolean }} state
+ * @param {{ reload?: boolean }} [options]
+ */
+export function menuTemplate(state, { reload = false } = {}) {
+  const hasSelection = Boolean(state.hasSelection);
+  const editable = Boolean(state.editable);
+  const linkURL = typeof state.linkURL === 'string' ? state.linkURL : '';
   const items = [];
 
   if (editable) {
@@ -41,18 +103,18 @@ export function menuTemplate(params, options = {}) {
     );
   }
 
-  if (options.hasLink) {
+  if (linkURL) {
     if (items.length) items.push(SEPARATOR);
     items.push({ id: 'copyLink', label: '复制链接地址', enabled: true });
-    if (options.externalLink) items.push({ id: 'openLink', label: '在浏览器中打开', enabled: true });
+    if (EXTERNAL_LINK.test(linkURL)) items.push({ id: 'openLink', label: '在浏览器中打开', enabled: true });
   }
 
-  if (options.hasImage) {
+  if (state.hasImage) {
     if (items.length) items.push(SEPARATOR);
     items.push({ id: 'copyImage', label: '复制图片', enabled: true });
   }
 
-  if (options.reload) {
+  if (reload) {
     if (items.length) items.push(SEPARATOR);
     items.push({ id: 'reload', label: '重新加载', enabled: true });
   }
@@ -68,30 +130,26 @@ export function attachContextMenu(webContents, { window, reload = false } = {}) 
   const { Menu, clipboard, shell } = require('electron');
 
   webContents.on('context-menu', (_event, params) => {
-    const linkURL = typeof params.linkURL === 'string' ? params.linkURL : '';
-    const hasLink = linkURL.length > 0;
-    const hasImage = params.mediaType === 'image' && Boolean(params.hasImageContents);
-    const template = menuTemplate(params, {
-      reload,
-      hasLink,
-      externalLink: hasLink && EXTERNAL_LINK.test(linkURL),
-      hasImage,
-    });
-    if (!template.length) return;
+    void (async () => {
+      const state = await resolveMenuState(webContents, params);
+      if (webContents.isDestroyed()) return;
+      const template = menuTemplate(state, { reload });
+      if (!template.length) return;
 
-    const actions = {
-      cut: () => webContents.cut(),
-      copy: () => webContents.copy(),
-      paste: () => webContents.paste(),
-      selectAll: () => webContents.selectAll(),
-      copyLink: () => void clipboard.writeText(linkURL),
-      openLink: () => void shell.openExternal(linkURL),
-      copyImage: () => webContents.copyImageAt(params.x, params.y),
-      reload: () => webContents.reload(),
-    };
-    const withClicks = template.map((item) =>
-      item.type === 'separator' ? item : { ...item, click: actions[item.id] },
-    );
-    Menu.buildFromTemplate(withClicks).popup({ window });
+      const actions = {
+        cut: () => webContents.cut(),
+        copy: () => webContents.copy(),
+        paste: () => webContents.paste(),
+        selectAll: () => webContents.selectAll(),
+        copyLink: () => void clipboard.writeText(state.linkURL),
+        openLink: () => void shell.openExternal(state.linkURL),
+        copyImage: () => webContents.copyImageAt(params.x, params.y),
+        reload: () => webContents.reload(),
+      };
+      const withClicks = template.map((item) =>
+        item.type === 'separator' ? item : { ...item, click: actions[item.id] },
+      );
+      Menu.buildFromTemplate(withClicks).popup({ window });
+    })();
   });
 }

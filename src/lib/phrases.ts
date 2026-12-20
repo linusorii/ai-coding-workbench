@@ -106,8 +106,8 @@ export const EN_PHRASES: Record<string, string> = {
   '复制失败：{reason}': 'Copy failed: {reason}',
   '当前环境不支持写入剪贴板': 'Clipboard write is not supported in this environment.',
   '{count} 个附件读取失败，已跳过': '{count} attachment(s) could not be read and were skipped.',
-  '非图片附件只复制文件名，文件本体仍在项目附件中':
-    'Non-image attachments are copied as file names only; the files stay in the project attachments.',
+  '非图片附件以绝对路径复制，文件本体仍在项目附件中':
+    'Non-image attachments are copied as absolute paths; the files stay in the project attachments.',
   '图片保存失败': 'Failed to save the image',
   '复制总结': 'Copy summary',
   '复制数据文件路径': 'Copy data file path',

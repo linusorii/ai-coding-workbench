@@ -448,9 +448,10 @@ select:focus-visible,
   border-color: var(--accent);
   color: var(--accent-strong);
 }
+/* 选中态只在标签自身边框上体现：边框 1px→2px、内边距 2px→1px（整体尺寸不变、无跳动），取消选中即恢复 */
 .rt-content [data-attachment].ProseMirror-selectednode {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  border-width: 2px;
+  padding: 1px;
 }
 
 /* Electron 自绘窗口顶栏：整条可拖动；内部的交互元素需要显式 no-drag。 */

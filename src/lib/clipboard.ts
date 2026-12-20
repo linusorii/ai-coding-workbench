@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import { loadAttachmentBlob } from '@/cloud/attachments';
+import { getClientBridge } from './native';
 import { tr } from './i18n';
 
 /**
@@ -8,10 +9,12 @@ import { tr } from './i18n';
  * 正文本体只存引用（`<a data-attachment href="/api/files/:id/raw">`），这是正确的存储形态；
  * 但剪贴板是跨应用的「内容载体」——目标应用读不到本地服务、也拿不到会话，引用必须在这一层
  * 变成自包含内容，否则复制出去只剩文件名（本次需求的核心缺陷）：
- *   · 图片 → `<img src="data:image/...">`（富文本目标直接显示）+ 第一张的 PNG 位图
- *     （AI 对话框等按「图片文件」接收的通道）；
- *   · 非图片文件 → 文件名文本（Electron 45 / Web 剪贴板均不提供写 CF_HDROP 任意文件的通道，
- *     这是平台边界；文件本体仍在项目附件目录，不伪装成已复制文件）。
+ *   · text/html：图片 → `<img src="data:image/...">`（富文本目标直接显示，alt 为绝对路径，
+ *     目标丢弃图片时回退出来的也是可定位路径）；文件 → 绝对路径文本（HTML 没有「文件标签」）。
+ *   · text/plain：AI 对话框等只读纯文本的目标拿不到内联图/附件字节；图片 `[图片: <绝对路径>]`、
+ *     文件 `<绝对路径>`，让模型/用户能直接定位磁盘上的原文件（路径 = 宿主 dataDir + 附件存储路径）。
+ *   · image/png：仅在「选区恰好是一张图片」时附带——混合内容里再塞一张位图，目标应用会把它
+ *     追加到文本末尾（只剩一张、位置也不对）；混合内容靠 HTML 内联 + 纯文本路径完整表达。
  *
  * 复制时序：调用方先让默认序列化写入文字基线，本模块随后异步覆盖为完整载荷。
  * 这样物化尚未完成时粘贴仍能得到文字（与改前一致），不会出现「剪贴板是空的」。
@@ -29,22 +32,48 @@ const BLOCK_TAGS = new Set([
 ]);
 
 export interface RichSelectionSnapshot {
-  /** 选区克隆出的 HTML（尚未物化） */
+  /** 选区克隆出的 HTML（尚未物化）；纯文本在物化后统一生成，避免两份表示各自演化 */
   html: string;
-  /** 面向纯文本目标的文本：图片为 `[图片: 存储名]`，文件为存储名 */
-  text: string;
 }
 
 export interface ClipboardPayload {
-  /** 物化后的 HTML：图片内联 data URL，附件链接已换成文件名文本 */
+  /** 物化后的 HTML：图片内联 data URL（alt 为绝对路径），文件为绝对路径文本 */
   html: string;
   text: string;
-  /** 第一张图片的 PNG 位图（系统位图通道）；无图或无法转码时为 null */
+  /** 仅当选区恰好为一张图片时的 PNG 位图（系统位图通道）；其余情况为 null */
   png: Blob | null;
   images: number;
   files: number;
   /** 读取失败被跳过的附件数 */
   missing: number;
+}
+
+/** 本机数据目录（宿主 hello 的唯一事实）：成功缓存一次，失败允许下次重试 */
+let dataDirPromise: Promise<string> | null = null;
+
+function loadDataDir(): Promise<string> {
+  if (!dataDirPromise) {
+    const task = (async () => {
+      const hello = await getClientBridge().hello();
+      const dataDir = String(hello?.dataDir ?? '');
+      if (!dataDir) throw new Error('未取得本机数据目录');
+      return dataDir;
+    })();
+    dataDirPromise = task;
+    task.catch(() => {
+      if (dataDirPromise === task) dataDirPromise = null;
+    });
+  }
+  return dataDirPromise;
+}
+
+/** 附件存储路径（相对数据目录，正斜杠）→ 与数据目录同源分隔符的绝对路径 */
+function absoluteAttachmentPath(dataDir: string, storagePath: string): string {
+  const relative = storagePath.replace(/^\/+/, '');
+  if (!dataDir || !relative) return '';
+  const separator = dataDir.includes('\\') ? '\\' : '/';
+  const base = dataDir.replace(/[\\/]+$/, '');
+  return `${base}${separator}${relative.split(/[\\/]+/).join(separator)}`;
 }
 
 function attachmentKind(element: HTMLElement, mime: string): 'image' | 'file' {
@@ -70,9 +99,9 @@ function stripEditorArtifacts(holder: HTMLElement): void {
 }
 
 /**
- * 选区 → 自包含文本。
+ * 选区 DOM → 自包含文本（在物化后的 DOM 上执行：图片 alt 已是绝对路径、文件已替换为绝对路径文本）。
  * 不依赖 innerText（离线节点没有布局），按节点语义手工换行：
- * 块级元素收尾换行、br 换行、图片给 `[图片: 名]`、附件按类型给文件名或图片占位。
+ * 块级元素收尾换行、br 换行、图片给 `[图片: alt]`、残留附件标签按类型给占位文本。
  */
 function selectionText(root: HTMLElement): string {
   let out = '';
@@ -106,8 +135,15 @@ function selectionText(root: HTMLElement): string {
   return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+function snapshotFromHolder(holder: HTMLElement): RichSelectionSnapshot | null {
+  const html = holder.innerHTML;
+  if (!html.replace(/<br\s*\/?>/gi, '').trim()) return null;
+  return { html };
+}
+
 /**
- * 克隆当前选区。选区折叠、为空、或完全不在 root 内时返回 null（调用方保持默认行为）。
+ * DOM 选区快照（只读富文本视图用；编辑器走 ProseMirror 选区快照，见 `snapshotFromHtml`）。
+ * 选区折叠、为空、或完全不在 root 内时返回 null（调用方保持默认行为）。
  * `cloneContents()` 同步完成，因此剪切也能在删除发生前拿到完整内容。
  */
 export function snapshotRichSelection(root: HTMLElement | null): RichSelectionSnapshot | null {
@@ -119,9 +155,15 @@ export function snapshotRichSelection(root: HTMLElement | null): RichSelectionSn
   const holder = document.createElement('div');
   holder.appendChild(range.cloneContents());
   stripEditorArtifacts(holder);
-  const html = holder.innerHTML;
-  if (!html.replace(/<br\s*\/?>/gi, '').trim()) return null;
-  return { html, text: selectionText(holder) };
+  return snapshotFromHolder(holder);
+}
+
+/** 已序列化的选区 HTML → 快照（编辑器从 ProseMirror 选区序列化后走这里） */
+export function snapshotFromHtml(html: string): RichSelectionSnapshot | null {
+  const holder = document.createElement('div');
+  holder.innerHTML = html;
+  stripEditorArtifacts(holder);
+  return snapshotFromHolder(holder);
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -158,6 +200,8 @@ interface PendingAttachment {
   element: HTMLElement;
   id: number;
   name: string;
+  /** 相对数据目录的存储路径（data-path）；历史节点可能没有 → 空串 */
+  storagePath: string;
   image: boolean;
 }
 
@@ -174,6 +218,7 @@ function collectAttachments(holder: HTMLElement): PendingAttachment[] {
         element,
         id: Number(matched[1]),
         name: element.getAttribute('alt')?.trim() || '附件',
+        storagePath: '',
         image: true,
       });
       return;
@@ -185,6 +230,7 @@ function collectAttachments(holder: HTMLElement): PendingAttachment[] {
       element,
       id,
       name: element.getAttribute('data-name') || (element.textContent ?? '').trim() || '附件',
+      storagePath: element.getAttribute('data-path') ?? '',
       image: attachmentKind(element, mime) === 'image',
     });
   });
@@ -192,8 +238,12 @@ function collectAttachments(holder: HTMLElement): PendingAttachment[] {
 }
 
 /**
- * 物化：附件按文档顺序读取原始字节；图片替换为内联 `<img>`，文件替换为文件名文本。
- * 单个附件失败只跳过自己（替换为可读占位并计入 missing），不影响其余内容。
+ * 物化：附件按文档顺序读取原始字节。
+ *   · 图片 → `<img src="data:…" alt="<绝对路径>">`；
+ *   · 文件 → `<绝对路径>` 文本；
+ *   · 失败的 → 仍用绝对路径（可由 data-path 推出）占位并计入 missing；缺 data-path 的历史节点才退回名称。
+ * 纯文本在物化后的 DOM 上统一生成：图片 `[图片: <绝对路径>]`、文件 `<绝对路径>`。
+ * 位图通道只在「选区恰好一张图片、没有其它内容」时提供。
  */
 export async function materializeRichClipboard(
   snapshot: RichSelectionSnapshot,
@@ -201,6 +251,14 @@ export async function materializeRichClipboard(
   const holder = document.createElement('div');
   holder.innerHTML = snapshot.html;
   const pending = collectAttachments(holder);
+  let dataDir = '';
+  if (pending.length) {
+    try {
+      dataDir = await loadDataDir();
+    } catch {
+      dataDir = '';
+    }
+  }
   const blobs: Array<Blob | null> = new Array(pending.length).fill(null);
   let images = 0;
   let files = 0;
@@ -212,24 +270,25 @@ export async function materializeRichClipboard(
       const index = cursor;
       cursor += 1;
       const item = pending[index];
+      const label = absoluteAttachmentPath(dataDir, item.storagePath) || item.name;
       try {
         const blob = await loadAttachmentBlob(item.id);
         if (item.image) {
           const dataUrl = await blobToDataUrl(blob);
           const image = document.createElement('img');
           image.setAttribute('src', dataUrl);
-          image.setAttribute('alt', item.name);
+          image.setAttribute('alt', label);
           image.setAttribute('style', 'max-width:100%;height:auto');
           item.element.replaceWith(image);
           blobs[index] = blob;
           images += 1;
         } else {
-          item.element.replaceWith(document.createTextNode(item.name));
+          item.element.replaceWith(document.createTextNode(label));
           files += 1;
         }
       } catch {
         item.element.replaceWith(
-          document.createTextNode(item.image ? `[图片: ${item.name}]` : item.name),
+          document.createTextNode(item.image ? `[图片: ${label}]` : label),
         );
         missing += 1;
       }
@@ -239,12 +298,19 @@ export async function materializeRichClipboard(
     Array.from({ length: Math.max(1, Math.min(LOAD_CONCURRENCY, pending.length)) }, worker),
   );
 
+  const text = selectionText(holder);
   const firstImage = blobs.find((blob): blob is Blob => blob !== null) ?? null;
-  const png = firstImage ? await toPngBlob(firstImage) : null;
-  return { html: holder.innerHTML, text: snapshot.text, png, images, files, missing };
+  const singleImage =
+    images === 1 &&
+    files === 0 &&
+    missing === 0 &&
+    holder.querySelectorAll('img').length === 1 &&
+    (holder.textContent ?? '').trim() === '';
+  const png = singleImage && firstImage ? await toPngBlob(firstImage) : null;
+  return { html: holder.innerHTML, text, png, images, files, missing };
 }
 
-/** 写入系统剪贴板：text/plain + text/html（+ 有图片时的 image/png 位图），一次原子提交 */
+/** 写入系统剪贴板：text/plain + text/html（仅选区为单张图片时再附 image/png 位图），一次原子提交 */
 export async function writeRichClipboard(payload: ClipboardPayload): Promise<void> {
   if (typeof navigator === 'undefined' || !navigator.clipboard?.write) {
     throw new Error(tr('当前环境不支持写入剪贴板'));
@@ -269,14 +335,14 @@ export async function copyRichSelection(root: HTMLElement | null): Promise<Clipb
   return payload;
 }
 
-/** 复制结果的用户提示：失败附件报错优先；含文件时说明平台边界，不假装文件已复制 */
+/** 复制结果的用户提示：失败附件报错优先；含文件时说明以绝对路径传递，不假装文件已复制 */
 export function reportClipboardCopy(payload: ClipboardPayload): void {
   if (payload.missing > 0) {
     toast.error(tr('{count} 个附件读取失败，已跳过', { count: payload.missing }));
     return;
   }
   if (payload.files > 0) {
-    toast.info(tr('非图片附件只复制文件名，文件本体仍在项目附件中'), { id: 'pd-clipboard-file-boundary' });
+    toast.info(tr('非图片附件以绝对路径复制，文件本体仍在项目附件中'), { id: 'pd-clipboard-file-boundary' });
   }
 }
 

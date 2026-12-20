@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
+import { DOMSerializer } from '@tiptap/pm/model';
+import type { EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Image from '@tiptap/extension-image';
@@ -39,8 +41,9 @@ import {
   clipboardErrorText,
   materializeRichClipboard,
   reportClipboardCopy,
-  snapshotRichSelection,
+  snapshotFromHtml,
   writeRichClipboard,
+  type RichSelectionSnapshot,
 } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
@@ -145,6 +148,20 @@ function attachmentAnchor(meta: AttachmentMeta): HTMLAnchorElement {
   return anchor;
 }
 
+/**
+ * 编辑器选区 → 快照 HTML。
+ * ProseMirror 的 `state.selection` 是编辑器选区的唯一真源：节点选区（选中的附件原子）
+ * 在 DOM 里可能折叠且没有纯文本，靠 `window.getSelection()` 会取不到内容。
+ */
+function snapshotEditorSelection(view: EditorView): RichSelectionSnapshot | null {
+  if (view.state.selection.empty) return null;
+  const holder = document.createElement('div');
+  holder.appendChild(
+    DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.selection.content().content),
+  );
+  return snapshotFromHtml(holder.innerHTML);
+}
+
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor(
   { promptId, notebookId, projectId, initialHtml, placeholder, onChange, minHeight = 240, maxHeight, fill = false, onSubmit, onBusyChange },
   ref,
@@ -207,11 +224,11 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
        */
       handleDOMEvents: {
         copy: (view) => {
-          copySelection(view.dom as HTMLElement);
+          copySelection(view);
           return false;
         },
         cut: (view) => {
-          copySelection(view.dom as HTMLElement);
+          copySelection(view);
           return false;
         },
       },
@@ -327,8 +344,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
    * 复制/剪切共用：同步快照后异步物化并覆盖剪贴板。
    * 快照必须先于剪切的删除发生，因此调用点在默认处理之前；写入失败显式提示，不静默丢图。
    */
-  function copySelection(root: HTMLElement | null): void {
-    const snapshot = snapshotRichSelection(root);
+  function copySelection(view: EditorView): void {
+    const snapshot = snapshotEditorSelection(view);
     if (!snapshot) return;
     void materializeRichClipboard(snapshot)
       .then(async (payload) => {

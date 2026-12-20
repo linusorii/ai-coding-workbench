@@ -1,17 +1,18 @@
 /**
- * 富文本剪贴板与窗口右键菜单 —— 端到端验收（CDP 无头 Chrome）。
+ * 富文本剪贴板、窗口右键菜单与标签选中态 —— 端到端验收（CDP 无头 Chrome）。
  *
- * 覆盖 docs/验收/2026-12-19-富文本剪贴板-验收文档.md 的用例：
- *   M-01..M-09 右键菜单模板（纯函数）与菜单项启用条件
- *   C-01..C-13 复制：文字 / 单图 / 三图 / 图文混合 / 文件 / 历史内联图 / 跨段 / 系统格式
+ * 覆盖 docs/验收/2026-12-19-富文本剪贴板-验收文档.md 与 2026-12-20-剪贴板绝对路径与右键菜单-验收文档.md：
+ *   M-01..M-12 右键菜单模板（纯函数）+ pageContext / resolveMenuState 真实代码路径
+ *   C/P        复制：文字 / 单图位图 / 多图无位图 / 图文混合 / 文件绝对路径 / 历史内联图
+ *   B-00..B-02 附件标签选中态：边框 2px + padding 1px、无 outline、盒尺寸不变、取消选中恢复
  *   X-01..X-02 剪切与撤销
  *   P-01       复制内容粘回本应用 → 图片重新物化为附件，正文不写 base64
  *   V-01       只读详情区复制同样物化
- *   E-01/E-02  空选区与选区外不接管
- *   R-06       颜色 token 未改动
+ *   E-01       空选区不接管
+ *   R-04       src/index.css 只改选中态、颜色 token 零改动
  *
- * 判据以「从系统剪贴板读回的内容」为准（`navigator.clipboard.read()` + PowerShell 格式列表），
- * 而不是只断言内部变量——目标应用看到什么，就断言什么。
+ * 判据以「从剪贴板读回的内容」为准（`navigator.clipboard.read()`），而不是只断言内部变量。
+ * Windows 系统剪贴板格式由 Electron 真机验收覆盖（无头 Chrome 的写入不进系统剪贴板）。
  *
  * 用法：node docs/tools/verify-clipboard.mjs [chromePath]
  * 结果：docs/验收/验收结果-2026-12-19-剪贴板.json + 截图 docs/验收/剪贴板-*.png
@@ -29,7 +30,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { menuTemplate } from '../../desktop/context-menu.mjs';
+import { menuTemplate, pageContext, resolveMenuState } from '../../desktop/context-menu.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CHROME = process.argv[2] || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -256,9 +257,12 @@ async function openCellEditor() {
   await click('[data-cell-editor] .rt-content');
   await sleep(220);
 }
-async function closeCellEditor() {
+async function pressEscape() {
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+}
+async function closeCellEditor() {
+  await pressEscape();
   await waitFor(() => ev(`!document.querySelector('[data-cell-editor]')`), 6000, 120, '编辑弹窗关闭');
 }
 
@@ -290,17 +294,7 @@ async function waitClipboard(predicate, label, timeout = 12000) {
     return clip && !clip.error && predicate(clip) ? clip : null;
   }, timeout, 160, label);
 }
-/** Windows 系统剪贴板格式（PNG / HTML Format 是目标应用真正拿到的通道） */
-function systemClipboardFormats() {
-  const script =
-    "Add-Type -AssemblyName System.Windows.Forms; $d=[System.Windows.Forms.Clipboard]::GetDataObject(); if ($null -eq $d) { '' } else { ($d.GetFormats() | ForEach-Object { $_ }) -join '|' }";
-  const out = spawnSync('powershell.exe', ['-NoProfile', '-STA', '-Command', script], {
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: 15000,
-  });
-  return (out.stdout || '').trim();
-}
+/** Windows 系统剪贴板格式由 Electron 真机验收覆盖（无头 Chrome 的写入不进系统剪贴板） */
 
 /** 等待编辑器内的附件标签数量 */
 async function waitAttachmentCount(expected, timeout = 15000) {
@@ -316,21 +310,16 @@ async function waitAttachmentCount(expected, timeout = 15000) {
 
 try {
   /* 0. 右键菜单模板（纯函数，不需要启动应用） */
-  const editableSelected = menuTemplate(
-    { isEditable: true, selectionText: '选中的文字' },
-    { hasLink: false, externalLink: false, hasImage: false },
-  );
-  const editableEmpty = menuTemplate({ isEditable: true, selectionText: '' }, { hasLink: false });
-  const readOnlySelected = menuTemplate({ isEditable: false, selectionText: '文字' }, { hasLink: false });
-  const withLink = menuTemplate(
-    { isEditable: true, selectionText: '文字', linkURL: 'https://example.com/a' },
-    { hasLink: true, externalLink: true, hasImage: false },
-  );
-  const emptyPage = menuTemplate({ isEditable: false, selectionText: '' }, { hasLink: false, reload: false });
-  const embedded = menuTemplate(
-    { isEditable: true, selectionText: 'x' },
-    { hasLink: false, reload: true },
-  );
+  const editableSelected = menuTemplate({ editable: true, hasSelection: true });
+  const editableEmpty = menuTemplate({ editable: true, hasSelection: false });
+  const readOnlySelected = menuTemplate({ editable: false, hasSelection: true });
+  const withLink = menuTemplate({
+    editable: true,
+    hasSelection: true,
+    linkURL: 'https://example.com/a',
+  });
+  const emptyPage = menuTemplate({ editable: false, hasSelection: false });
+  const embedded = menuTemplate({ editable: true, hasSelection: true }, { reload: true });
   const ids = (list) => list.filter((item) => item.type !== 'separator').map((item) => item.id);
   const enabled = (list, id) => list.find((item) => item.id === id)?.enabled;
 
@@ -366,8 +355,9 @@ try {
   );
   assert(
     'M-06',
-    '链接右键：复制链接地址 + 在浏览器中打开',
-    JSON.stringify(ids(withLink)) === JSON.stringify(['cut', 'copy', 'paste', 'selectAll', 'copyLink', 'openLink']),
+    '外链右键：复制链接地址 + 在浏览器中打开',
+    JSON.stringify(ids(withLink)) ===
+      JSON.stringify(['cut', 'copy', 'paste', 'selectAll', 'copyLink', 'openLink']),
     withLink,
   );
   assert('M-08', '内嵌网站视图右键：编辑项 + 重新加载', ids(embedded).includes('reload'), embedded);
@@ -515,26 +505,38 @@ try {
   results.evidence.editorHtmlPreview = await ev(
     `(document.querySelector('[data-cell-editor] .rt-content')?.innerHTML || '').slice(0, 600)`,
   );
+  const pathSep = String(DATA_DIR).includes('\\') ? '\\' : '/';
+  const absOf = (storagePath) =>
+    `${String(DATA_DIR).replace(/[\\/]+$/, '')}${pathSep}${String(storagePath).split('/').join(pathSep)}`;
+  const img1Abs = absOf(img1.storage_path);
+  const img2Abs = absOf(img2.storage_path);
+  const img3Abs = absOf(img3.storage_path);
+  const txtAbs = absOf(txt.storage_path);
+  results.evidence.expectedPaths = { dataDir: DATA_DIR, img1Abs, img2Abs, img3Abs, txtAbs };
+
+  /* P-01..P-02：全选复制（图文 + 文件混合）→ text/plain 绝对路径、HTML alt 绝对路径、无死链、无位图 */
   await ctrlKey('a', 'KeyA', 65);
   await sleep(150);
   await CTRL.c();
   const clipAll = await waitClipboard(
-    (clip) => clip.types.includes('image/png') && clip.html.includes('<img'),
-    '全选复制后剪贴板出现图片',
+    (clip) => (clip.html.match(/<img/g) || []).length === 3 && clip.text.includes(img1Abs),
+    '全选复制后剪贴板出现三张内联图与绝对路径',
   );
   results.evidence.c03 = {
     types: clipAll.types,
     imgCount: (clipAll.html.match(/<img/g) || []).length,
     dataUrlCount: (clipAll.html.match(/data:image\/png;base64,/g) || []).length,
     hasApiLink: clipAll.html.includes('/api/files/'),
-    text: clipAll.text.slice(0, 200),
+    text: clipAll.text.slice(0, 400),
     pngBytes: clipAll.pngBytes,
   };
   assert(
     'C-03',
-    '三张截图全部物化为内联 data URL（顺序与正文一致）',
+    '三张截图全部物化为内联 data URL（alt 为绝对路径，顺序与正文一致）',
     (clipAll.html.match(/<img/g) || []).length === 3 &&
-      (clipAll.html.match(/data:image\/png;base64,/g) || []).length === 3,
+      (clipAll.html.match(/data:image\/png;base64,/g) || []).length === 3 &&
+      clipAll.html.includes(`alt="${img1Abs}"`) &&
+      clipAll.html.includes(`alt="${img3Abs}"`),
     results.evidence.c03,
   );
   assert(
@@ -545,59 +547,183 @@ try {
   );
   assert(
     'C-04',
-    '文字与图片混合复制：文字完整、图片占位为 [图片: 文件名]',
+    '文字与图片混合复制：文字完整、图片与文件均用绝对路径',
     clipAll.text.includes('复制验收第一段') &&
-      clipAll.text.includes('[图片: 截图-验收-01.png]') &&
-      clipAll.text.includes('[图片: 截图-验收-03.png]'),
-    { text: clipAll.text },
+      clipAll.text.includes(`[图片: ${img1Abs}]`) &&
+      clipAll.text.includes(`[图片: ${img2Abs}]`) &&
+      clipAll.text.includes(`[图片: ${img3Abs}]`) &&
+      clipAll.text.includes(txtAbs) &&
+      clipAll.html.includes(txtAbs),
+    { text: clipAll.text.slice(0, 400) },
+  );
+  assert(
+    'P-05',
+    '绝对路径与数据目录同源（分隔符一致、无重复斜杠）',
+    !clipAll.text.includes(`${pathSep}${pathSep}`) && !clipAll.text.includes('/projects/12/files/'),
+    { pathSep, sample: img1Abs },
   );
   assert(
     'C-12',
-    '系统剪贴板同时具备 text/plain、text/html 与 image/png 三个通道',
-    ['text/plain', 'text/html', 'image/png'].every((type) => clipAll.types.includes(type)) && clipAll.pngBytes > 0,
+    '图文混合内容不写 image/png 位图通道（避免目标端只把一张图追加到末尾）',
+    clipAll.types.includes('text/plain') &&
+      clipAll.types.includes('text/html') &&
+      !clipAll.types.includes('image/png'),
     { types: clipAll.types, pngBytes: clipAll.pngBytes },
   );
-  const formats = await waitFor(
-    () => {
-      const value = systemClipboardFormats();
-      return /HTML Format/i.test(value) && /\bPNG\b/i.test(value) ? value : null;
-    },
-    8000,
-    400,
-    '系统剪贴板出现 HTML Format 与 PNG',
-  ).catch(() => systemClipboardFormats());
-  results.evidence.systemFormats = formats;
-  assert(
-    'C-12b',
-    'Windows 系统剪贴板真实写入 HTML Format 与 PNG（其它应用可直接读取）',
-    /HTML Format/i.test(formats) && /\bPNG\b/i.test(formats),
-    { formats },
-  );
+  /* 无头 Chrome 的写入不进 Windows 系统剪贴板，系统格式由 Electron 真机验收覆盖（见验收文档） */
+  results.evidence.systemFormatsNote = 'headless-chrome-does-not-write-system-clipboard';
   await shot('01-复制三图.png');
 
-  /* 选区仅覆盖单个附件（NodeSelection） */
-  const nodeOnly = await evJson(`(() => {
-    const anchors = [...document.querySelectorAll('[data-cell-editor] .rt-content a[data-attachment]')];
-    const target = anchors[0];
-    if (!target) return null;
+  /* B-01：未选中时标签样式（边框 1px / 内边距 2px / 无 outline） */
+  const tagExpr = (name) => `(() => {
+    const el = document.querySelector('[data-cell-editor] .rt-content a[data-kind="image"][data-name="${name}"]');
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return JSON.stringify({
+      borderTopWidth: cs.borderTopWidth, paddingTop: cs.paddingTop,
+      outlineStyle: cs.outlineStyle, outlineWidth: cs.outlineWidth,
+      width: Math.round(r.width * 100) / 100, height: Math.round(r.height * 100) / 100,
+      selected: el.classList.contains('ProseMirror-selectednode'),
+    });
+  })()`;
+  const tagBefore = JSON.parse(await ev(tagExpr('截图-验收-01.png')));
+  results.evidence.tagBefore = tagBefore;
+  assert(
+    'B-00',
+    '未选中标签：边框 1px、内边距 2px、无 outline',
+    tagBefore.borderTopWidth === '1px' && tagBefore.paddingTop === '2px' && tagBefore.outlineStyle === 'none' && !tagBefore.selected,
+    tagBefore,
+  );
+
+  /* 单张图片：真实点击标签 → NodeSelection（Esc 只关预览）→ 选中态样式 + 右键上下文 + 位图通道 */
+  const imageTag = await evJson(`(() => {
+    const el = document.querySelector('[data-cell-editor] .rt-content a[data-kind="image"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, name: el.getAttribute('data-name') };
+  })()`);
+  await moveMouse(imageTag.x, imageTag.y);
+  await mouseClick(imageTag.x, imageTag.y);
+  await sleep(450);
+  await pressEscape(); // 只关原图预览，不改选区
+  await sleep(350);
+
+  /* B-01：选中态 = 自身边框加粗一倍（2px）+ padding 等量收回（1px），无 outline，盒尺寸不变 */
+  const tagSelected = JSON.parse(await ev(tagExpr('截图-验收-01.png')));
+  results.evidence.tagSelected = tagSelected;
+  assert(
+    'B-01',
+    '选中标签：自身边框 2px、内边距 1px、无彩色外描边，盒尺寸不变',
+    tagSelected.selected === true &&
+      tagSelected.borderTopWidth === '2px' &&
+      tagSelected.paddingTop === '1px' &&
+      tagSelected.outlineStyle === 'none' &&
+      Math.abs(tagSelected.width - tagBefore.width) <= 1 &&
+      Math.abs(tagSelected.height - tagBefore.height) <= 1,
+    { before: tagBefore, selected: tagSelected },
+  );
+  await shot('标签选中-01-边框加粗.png');
+
+  /* M-11：真实 resolveMenuState 代码路径 —— Chromium 参数为「不可编辑 + 空选区 + 附件链接」，
+     经页面 DOM 探针补全后应出 4 项编辑菜单且抑制附件链接项 */
+  const stubContents = { executeJavaScript: (code) => evJson(code) };
+  const tagParams = {
+    isEditable: false,
+    selectionText: '',
+    linkURL: `${BASE}/api/files/${img1.id}/raw`,
+    x: imageTag.x,
+    y: imageTag.y,
+    mediaType: 'none',
+    hasImageContents: false,
+  };
+  const tagPageCtx = await evJson(`(${pageContext.toString()})({x: ${imageTag.x}, y: ${imageTag.y}})`);
+  const resolvedTag = await resolveMenuState(stubContents, tagParams);
+  const tagMenu = menuTemplate(resolvedTag);
+  const tagMenuIds = tagMenu.filter((item) => item.type !== 'separator').map((item) => item.id);
+  results.evidence.m11 = { tagPageCtx, resolvedTag, tagMenuIds };
+  assert(
+    'M-11',
+    '右键附件标签：探测补全为可编辑+有选区，菜单出剪切/复制（可用）且无附件链接项',
+    tagPageCtx.attachment === true &&
+      tagPageCtx.editable === true &&
+      tagPageCtx.hasSelection === true &&
+      resolvedTag.editable === true &&
+      resolvedTag.hasSelection === true &&
+      resolvedTag.linkURL === '' &&
+      JSON.stringify(tagMenuIds) === JSON.stringify(['cut', 'copy', 'paste', 'selectAll']) &&
+      tagMenu.find((item) => item.id === 'copy')?.enabled === true &&
+      tagMenu.find((item) => item.id === 'cut')?.enabled === true,
+    results.evidence.m11,
+  );
+
+  /* C-01：仅一张图片 → text/plain 绝对路径 + HTML 内联图 + 位图通道（单图专属） */
+  await CTRL.c();
+  const clipOne = await waitClipboard(
+    (clip) => clip.types.includes('image/png') && clip.html.includes('data:image/png;base64,'),
+    '单张图片复制（含位图通道）',
+  );
+  results.evidence.c01 = {
+    types: clipOne.types,
+    text: clipOne.text,
+    pngBytes: clipOne.pngBytes,
+    altAbs: clipOne.html.includes(`alt="${img1Abs}"`),
+  };
+  assert(
+    'C-01',
+    '仅选中一张图片：含 text/plain + text/html + image/png，文本为 [图片: 绝对路径]',
+    clipOne.types.includes('text/plain') &&
+      clipOne.types.includes('text/html') &&
+      clipOne.types.includes('image/png') &&
+      clipOne.pngBytes > 0 &&
+      clipOne.html.includes(`alt="${img1Abs}"`) &&
+      clipOne.text.includes(`[图片: ${img1Abs}]`),
+    results.evidence.c01,
+  );
+  /* B-02：点击文本取消选中 → 标签恢复初始样式 */
+  const pRect = await evJson(`(() => {
+    const p = document.querySelector('[data-cell-editor] .rt-content p');
+    const r = p.getBoundingClientRect();
+    return { x: r.left + 18, y: r.top + 9 };
+  })()`);
+  await moveMouse(pRect.x, pRect.y);
+  await mouseClick(pRect.x, pRect.y);
+  await sleep(300);
+  const tagAfter = JSON.parse(await ev(tagExpr('截图-验收-01.png')));
+  results.evidence.tagAfter = tagAfter;
+  assert(
+    'B-02',
+    '取消选中后标签恢复：边框 1px、内边距 2px、无 outline、盒尺寸不变',
+    tagAfter.selected === false &&
+      tagAfter.borderTopWidth === '1px' &&
+      tagAfter.paddingTop === '2px' &&
+      tagAfter.outlineStyle === 'none' &&
+      Math.abs(tagAfter.width - tagBefore.width) <= 1 &&
+      Math.abs(tagAfter.height - tagBefore.height) <= 1,
+    tagAfter,
+  );
+
+  /* M-12：文本选区右键探针（可编辑 + 有选区 + 非附件） */
+  await ev(`(() => {
+    const p = document.querySelector('[data-cell-editor] .rt-content p');
     const range = document.createRange();
-    range.selectNode(target);
+    range.selectNodeContents(p);
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-    return { name: target.getAttribute('data-name') };
   })()`);
-  await sleep(180);
-  await CTRL.c();
-  const clipOne = await waitClipboard(
-    (clip) => clip.html.includes('<img') && (clip.html.match(/<img/g) || []).length === 1,
-    '仅选中单张附件复制',
-  );
+  await sleep(200);
+  const textPoint = await evJson(`(() => {
+    const p = document.querySelector('[data-cell-editor] .rt-content p');
+    const r = p.getBoundingClientRect();
+    return { x: r.left + 24, y: r.top + 10 };
+  })()`);
+  const textCtx = await evJson(`(${pageContext.toString()})({x: ${textPoint.x}, y: ${textPoint.y}})`);
   assert(
-    'C-09',
-    '只选中一个附件节点：剪贴板只有这一张图',
-    (clipOne.html.match(/<img/g) || []).length === 1 && clipOne.html.includes(nodeOnly?.name ?? ''),
-    { imgCount: (clipOne.html.match(/<img/g) || []).length, name: nodeOnly?.name },
+    'M-12',
+    '文本选区右键探针：editable=true、hasSelection=true、attachment=false',
+    textCtx.editable === true && textCtx.hasSelection === true && textCtx.attachment === false,
+    textCtx,
   );
 
   /* 仅选中文件附件 */
@@ -611,27 +737,40 @@ try {
     selection.addRange(range);
     return { name: target.getAttribute('data-name') };
   })()`);
-  await sleep(180);
+  await sleep(220);
   await CTRL.c();
   const clipFile = await waitClipboard(
-    (clip) => !clip.types.includes('image/png') && clip.text.includes('复制验收说明.txt') && !clip.html.includes('/api/files/'),
-    '仅选中文件附件复制（无位图通道）',
+    (clip) =>
+      !clip.types.includes('image/png') &&
+      !clip.text.includes('复制验收第一段') &&
+      clip.text.includes(txtAbs) &&
+      !clip.html.includes('/api/files/'),
+    '仅选中文件附件复制（绝对路径、无位图）',
   );
   const toastText = await ev(
     `([...document.querySelectorAll('[data-sonner-toast]')].map((el) => el.innerText).join(' | '))`,
   );
-  results.evidence.c05 = { types: clipFile.types, text: clipFile.text, toastText };
+  results.evidence.c05 = { types: clipFile.types, text: clipFile.text, html: clipFile.html.slice(0, 200), toastText };
   assert(
     'C-05',
-    '文件附件复制为文件名文本：无死链、无位图，并提示平台边界',
+    '文件附件复制为绝对路径：无死链、无位图，并提示文件本体位置',
     !clipFile.html.includes('/api/files/') &&
       !clipFile.types.includes('image/png') &&
-      clipFile.text.includes('复制验收说明.txt') &&
-      /非图片附件只复制文件名/.test(toastText),
+      clipFile.text.trim() === txtAbs &&
+      clipFile.html.includes(txtAbs) &&
+      /非图片附件以绝对路径复制/.test(toastText),
     results.evidence.c05,
   );
 
-  /* 空选区不接管 */
+  /* 空选区不接管：点击文本把选区折叠为空（ProseMirror 选区也为空），再触发 copy 事件 */
+  const collapsePoint = await evJson(`(() => {
+    const p = document.querySelector('[data-cell-editor] .rt-content p');
+    const r = p.getBoundingClientRect();
+    return { x: r.left + 30, y: r.top + 10 };
+  })()`);
+  await moveMouse(collapsePoint.x, collapsePoint.y);
+  await mouseClick(collapsePoint.x, collapsePoint.y);
+  await sleep(250);
   await ev(`window.getSelection().removeAllRanges(); true`);
   const defaultCopyPrevented = await evJson(`(async () => {
     const editor = document.querySelector('[data-cell-editor] .rt-content');
@@ -680,7 +819,10 @@ try {
   await ctrlKey('a', 'KeyA', 65);
   await sleep(150);
   await CTRL.c();
-  const clipForPaste = await waitClipboard((clip) => clip.types.includes('image/png'), '复制全篇用于粘回');
+  const clipForPaste = await waitClipboard(
+    (clip) => (clip.html.match(/<img/g) || []).length === 3 && clip.text.includes(img1Abs),
+    '复制全篇用于粘回',
+  );
   results.evidence.p01Clip = {
     imgCount: (clipForPaste.html.match(/<img/g) || []).length,
     dataUrlCount: (clipForPaste.html.match(/data:image\/png;base64,/g) || []).length,
@@ -796,8 +938,12 @@ try {
   );
   assert(
     'V-01',
-    '项目详情只读区复制同样把图片物化为内联内容',
-    Boolean(readOnlySelectedOk) && (clipReadOnly.html.match(/<img/g) || []).length >= 3,
+    '项目详情只读区复制同样把图片物化为内联内容（alt 与文本为绝对路径）',
+    Boolean(readOnlySelectedOk) &&
+      (clipReadOnly.html.match(/<img/g) || []).length >= 3 &&
+      clipReadOnly.html.includes(`alt="${img1Abs}"`) &&
+      clipReadOnly.text.includes(`[图片: ${img1Abs}]`) &&
+      clipReadOnly.text.includes(txtAbs),
     { imgCount: (clipReadOnly.html.match(/<img/g) || []).length },
   );
   await shot('03-只读复制.png');
@@ -825,12 +971,18 @@ try {
   );
   assert(
     'C-06',
-    '历史内联 data URL 图片在全选复制中原样保留（3 张附件物化 + 1 张历史图）',
+    '历史内联 data URL 图片原样保留（无磁盘路径，alt 保持原名）；附件图 alt 仍为绝对路径',
     Boolean(eggyPresent) &&
       (clipLegacy.html.match(/<img/g) || []).length === 4 &&
-      clipLegacy.html.includes('历史内联图.png') &&
+      clipLegacy.html.includes('alt="历史内联图.png"') &&
+      clipLegacy.text.trim().endsWith('[图片: 历史内联图.png]') &&
+      clipLegacy.html.includes(`alt="${img1Abs}"`) &&
       !clipLegacy.error,
-    { present: eggyPresent, imgCount: (clipLegacy.html.match(/<img/g) || []).length },
+    {
+      present: eggyPresent,
+      imgCount: (clipLegacy.html.match(/<img/g) || []).length,
+      legacyText: clipLegacy.text.slice(-160),
+    },
   );
   await closeCellEditor();
 
@@ -849,10 +1001,23 @@ try {
   assert('C-11', '剪贴板写入失败时显式报错，不静默', /复制失败/.test(failToast), { failToast });
   await closeCellEditor();
 
-  /* ============================================================== R-06：颜色 token */
-  const cssDiff = spawnSync('git', ['diff', '--name-only', '--', 'src/index.css'], { cwd: ROOT, encoding: 'utf8' });
-  results.evidence.cssDiff = (cssDiff.stdout || '').trim();
-  assert('R-06', '颜色 token 文件 src/index.css 零改动', !(cssDiff.stdout || '').trim(), { diff: results.evidence.cssDiff });
+  /* ============================================================== R-04：样式只改选中态，不动颜色 token */
+  const cssDiff = spawnSync('git', ['diff', '--', 'src/index.css'], { cwd: ROOT, encoding: 'utf8' });
+  const cssPatch = cssDiff.stdout || '';
+  const plusLines = cssPatch.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++'));
+  const minusLines = cssPatch.split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
+  results.evidence.cssDiff = { patch: cssPatch.slice(0, 600) };
+  assert(
+    'R-04',
+    'src/index.css 仅改标签选中态（去掉 outline、border-width 2px + padding 1px），颜色 token 零改动',
+    plusLines.some((line) => /border-width:\s*2px/.test(line)) &&
+      plusLines.some((line) => /padding:\s*1px/.test(line)) &&
+      !plusLines.some((line) => /outline/.test(line)) &&
+      !plusLines.some((line) => /--[\w-]+\s*:/.test(line)) &&
+      !minusLines.some((line) => /--[\w-]+\s*:/.test(line)) &&
+      cssPatch.includes('ProseMirror-selectednode'),
+    results.evidence.cssDiff,
+  );
 
   results.finishedAt = new Date().toISOString();
 } catch (error) {
