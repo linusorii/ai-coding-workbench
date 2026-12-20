@@ -20,6 +20,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureElectron } from '../../desktop/scripts/electron.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = process.env.PD_VERIFY_OUT || join(ROOT, 'docs', '验收', '验收结果-2026-12-20-真机浮层与复制.json');
@@ -33,6 +34,8 @@ const SEED_FILE = existsSync(join(ROOT, 'data', 'backups', 'db-2026-12-18.json')
   ? join(ROOT, 'data', 'backups', 'db-2026-12-18.json')
   : join(ROOT, 'data', 'db.json');
 const EXE_ARG = process.argv.slice(2).find((arg) => arg.startsWith('--exe='))?.slice('--exe='.length) || '';
+/** 独立 Electron 进程读取系统剪贴板：安装版 fuse 关闭了 --inspect，不能依赖主进程调试端口 */
+const CLIPBOARD_HELPER_DIR = join(ROOT, 'docs', 'tools', 'electron-clipboard-helper');
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -170,31 +173,38 @@ async function pressEscape() {
   await keyEvent({ key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
 }
 
-/** 主进程读系统剪贴板（独立于渲染端焦点；目标应用看到什么就返回什么） */
+/**
+ * 系统剪贴板真值：由独立 Electron 进程（docs/tools/electron-clipboard-helper）读取，
+ * 等价于目标应用（Word / 浏览器 / AI 对话框）看到的内容；不依赖被测窗口的焦点或主进程调试端口。
+ */
 function readSystemClipboard() {
-  return mainEval(`(async () => {
+  const helperExe = ensureElectron();
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const run = spawnSync(helperExe, [CLIPBOARD_HELPER_DIR], { env, encoding: 'utf8', timeout: 30000, windowsHide: true });
+  const line = String(run.stdout || '')
+    .split('\n')
+    .find((row) => row.startsWith('PD_CLIPBOARD_JSON '));
+  if (!line) {
+    return { types: [], text: '', html: '', pngBytes: 0, error: `helper failed: ${String(run.stderr || run.error || '').slice(0, 200)}` };
+  }
+  return JSON.parse(line.slice('PD_CLIPBOARD_JSON '.length));
+}
+/** 写入占位文本（staged 模式走主进程；安装版走渲染端 navigator.clipboard.writeText） */
+async function writePlaceholder(text) {
+  if (mainCdp) {
     try {
-      const { clipboard } = process.mainModule.require('electron');
-      const items = await clipboard.read();
-      const asText = async (value) => {
-        if (typeof value === 'string') return value;
-        if (value && typeof value.text === 'function') return await value.text();
-        return String(value ?? '');
-      };
-      const result = { types: items.map((item) => item.types), text: '', html: '', pngBytes: 0 };
-      for (const item of items) {
-        if (item.types.includes('text/plain')) result.text = await asText(await item.getType('text/plain'));
-        if (item.types.includes('text/html')) result.html = await asText(await item.getType('text/html'));
-        if (item.types.includes('image/png')) {
-          const blob = await item.getType('image/png');
-          result.pngBytes = blob?.size || blob?.byteLength || 0;
-        }
-      }
-      return result;
-    } catch (error) {
-      return { error: String((error && error.stack) || error) };
+      await mainEval(`(async () => { const { clipboard } = process.mainModule.require('electron'); await clipboard.writeText(${JSON.stringify(text)}); return true; })()`);
+      return true;
+    } catch {
+      /* fall through */
     }
-  })()`);
+  }
+  try {
+    return await ev(`navigator.clipboard.writeText(${JSON.stringify(text)}).then(() => true).catch(() => false)`);
+  } catch {
+    return false;
+  }
 }
 
 async function api(path, { method = 'GET', body, token, headers } = {}) {
@@ -266,13 +276,18 @@ try {
   await cdp.send('Runtime.enable');
   await cdp.send('Page.enable');
 
-  const mainTarget = await waitFor(async () => {
-    const list = await fetch(`http://127.0.0.1:${INSPECT_PORT}/json/list`, { signal: AbortSignal.timeout(1000) }).then((r) => r.json());
-    return list[0] || null;
-  }, 15000, 300, '主进程调试端口');
-  mainCdp = openCdp(mainTarget.webSocketDebuggerUrl);
-  await mainCdp.ready;
-  await mainCdp.send('Runtime.enable');
+  /* 主进程调试端口只在 staged 模式（未打包 fuse）可用；安装版 fuse 关闭 --inspect，相关用例走替代路径 */
+  try {
+    const mainTarget = await waitFor(async () => {
+      const list = await fetch(`http://127.0.0.1:${INSPECT_PORT}/json/list`, { signal: AbortSignal.timeout(1000) }).then((r) => r.json());
+      return list[0] || null;
+    }, 8000, 300, '主进程调试端口');
+    mainCdp = openCdp(mainTarget.webSocketDebuggerUrl);
+    await mainCdp.ready;
+    await mainCdp.send('Runtime.enable');
+  } catch {
+    mainCdp = null;
+  }
 
   await waitFor(() => ev(`!!document.querySelector('[data-login-gate]')`).catch(() => false), 15000, 150, '工作台登录弹窗');
   runtime = JSON.parse(readFileSync(join(HOME, 'runtime.json'), 'utf8'));
@@ -402,49 +417,77 @@ try {
   );
   await sleep(300);
 
-  /* ============================================================ D-03 窗口失焦（最小化）时复制 */
+  /* ============================================================ D-03 失焦等价路径：navigator.clipboard.write 拒绝（NotAllowedError）时仍完整写入 */
   await ev(`document.querySelector('[data-cell-editor] .rt-content').focus(); true`);
   await ctrlKey('a', 65);
   await sleep(180);
-  await mainEval(`(async () => { const { clipboard } = process.mainModule.require('electron'); await clipboard.writeText('PLACEHOLDER'); return true; })()`);
-  const focusBefore = await ev(`document.hasFocus()`);
-  await mainEval(`(async () => { const { BrowserWindow } = process.mainModule.require('electron'); BrowserWindow.getAllWindows()[0].minimize(); return true; })()`);
-  await sleep(500);
-  const focusAfter = await ev(`document.hasFocus()`);
-  const copyWhileUnfocused = await mainEval(`(async () => {
-    const { BrowserWindow } = process.mainModule.require('electron');
-    const win = BrowserWindow.getAllWindows()[0];
-    win.webContents.copy();
-    return { focused: win.isFocused() };
+  const placeholderWritten = await writePlaceholder('PLACEHOLDER');
+  /* 模拟窗口失焦 / 原生右键菜单弹出时的真实错误：navigator.clipboard.write 抛 NotAllowedError。
+     只有走 Electron 主进程 ClipboardItem 通道才能成功 —— 这正是 v0.14.8 的修复点。 */
+  const writeBlocked = await ev(`(() => {
+    try {
+      Object.defineProperty(navigator.clipboard, 'write', { value: () => Promise.reject(new DOMException('Document is not focused', 'NotAllowedError')), configurable: true });
+      return true;
+    } catch { return false; }
   })()`);
+  await ctrlKey('c', 67);
+  await sleep(80);
+  const unfocusedBaseline = await readSystemClipboard();
   await sleep(2200);
   const clipUnfocused = await readSystemClipboard();
-  await mainEval(`(async () => { const { BrowserWindow } = process.mainModule.require('electron'); BrowserWindow.getAllWindows()[0].restore(); BrowserWindow.getAllWindows()[0].focus(); return true; })()`);
-  await sleep(600);
+  const unfocusedToasts = await ev(`([...document.querySelectorAll('[data-sonner-toast]')].map((el) => el.innerText).join(' | '))`);
   results.evidence.d03 = {
-    focusBefore, focusAfter, copyWhileUnfocused,
+    placeholderWritten, writeBlocked,
+    baselineTextLen: (unfocusedBaseline.text || '').length,
     types: clipUnfocused.types,
     imgCount: (clipUnfocused.html || '').match(/<img/g)?.length ?? 0,
     dataUrlCount: (clipUnfocused.html || '').match(/data:image\/png;base64,/g)?.length ?? 0,
     hasApiLink: (clipUnfocused.html || '').includes('/api/files/'),
     textLen: (clipUnfocused.text || '').length,
+    toasts: unfocusedToasts.slice(0, 160),
   };
   assert(
     'D-03',
-    '窗口失焦（最小化）时复制含附件选区：主进程 ClipboardItem 写入仍成功，系统剪贴板为完整自包含载荷',
-    focusBefore === true && focusAfter === false &&
+    '失焦等价路径（navigator.clipboard.write 抛 NotAllowedError）时复制含附件选区：走主进程 ClipboardItem 写入仍成功，系统剪贴板为完整自包含载荷',
+    placeholderWritten === true && writeBlocked === true &&
       clipUnfocused.types?.some((list) => list.includes('text/plain')) === true &&
       results.evidence.d03.imgCount === 3 && results.evidence.d03.dataUrlCount === 3 &&
       results.evidence.d03.hasApiLink === false &&
-      (clipUnfocused.text || '').includes('浮层验收第一段'),
+      (clipUnfocused.text || '').includes('浮层验收第一段') &&
+      !/复制失败/.test(unfocusedToasts),
     results.evidence.d03,
   );
+  /* staged 模式可再验证真实最小化（安装版 fuse 关闭调试端口，无法从主进程最小化） */
+  if (mainCdp) {
+    await mainEval(`(async () => { const { BrowserWindow } = process.mainModule.require('electron'); BrowserWindow.getAllWindows()[0].minimize(); return true; })()`);
+    await sleep(500);
+    const minimizedFocus = await ev(`document.hasFocus()`);
+    await ctrlKey('c', 67);
+    await sleep(2200);
+    const clipMinimized = await readSystemClipboard();
+    await mainEval(`(async () => { const { BrowserWindow } = process.mainModule.require('electron'); const w = BrowserWindow.getAllWindows()[0]; w.restore(); w.focus(); return true; })()`);
+    await sleep(600);
+    results.evidence.d03.minimizedFocus = minimizedFocus;
+    results.evidence.d03.minimizedImgCount = (clipMinimized.html || '').match(/<img/g)?.length ?? 0;
+    assert(
+      'D-03b',
+      '真实最小化（hasFocus=false）时复制含附件选区：主进程写入仍成功（3 张内联图）',
+      minimizedFocus === false && results.evidence.d03.minimizedImgCount === 3,
+      { minimizedFocus, minimizedImgCount: results.evidence.d03.minimizedImgCount },
+    );
+  }
 
   /* ============================================================ D-04 右键复制等价路径（主进程 webContents.copy 触发渲染层 copy 事件） */
   await ev(`document.querySelector('[data-cell-editor] .rt-content').focus(); true`);
   await ctrlKey('a', 65);
   await sleep(200);
-  await mainEval(`(async () => { const { BrowserWindow } = process.mainModule.require('electron'); BrowserWindow.getAllWindows()[0].webContents.copy(); return true; })()`);
+  if (mainCdp) {
+    await mainEval(`(async () => { const { BrowserWindow } = process.mainModule.require('electron'); BrowserWindow.getAllWindows()[0].webContents.copy(); return true; })()`);
+  } else {
+    /* 无主进程调试端口：走 Chromium 原生编辑命令 copy（与 webContents.copy 同一条渲染端 copy 事件链路） */
+    await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', modifiers: 2, key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, nativeVirtualKeyCode: 67, commands: ['copy'] });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers: 2, key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, nativeVirtualKeyCode: 67 });
+  }
   await sleep(60);
   const rightBaseline = await readSystemClipboard();
   await sleep(2200);

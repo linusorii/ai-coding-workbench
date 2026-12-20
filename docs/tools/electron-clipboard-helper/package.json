@@ -1,0 +1,6 @@
+{
+  "name": "pd-clipboard-reader",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs"
+}
