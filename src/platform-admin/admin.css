@@ -107,6 +107,11 @@
   .padmin-root .nav-active {
     @apply bg-brand text-white font-medium hover:bg-brand;
   }
+  /* 深色侧栏的选中文字必须是浅色（与主内容区的深色选中文字相反），背景用半透明浅色高亮 */
+  .padmin-root aside ::selection {
+    background: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+  }
   .padmin-root .page-title {
     @apply text-xl font-semibold mb-1;
   }

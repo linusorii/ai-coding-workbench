@@ -143,7 +143,7 @@ export default function Topbar({
       <SharedSyncWatcher />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {/* 顶栏全局动作按内容域区分：
-            · AI编程项目：共享记事本 + 全局记事本；
+            · 创作项目：共享记事本 + 全局记事本；
             · 网站链接：共享网站链接 + 常用网站链接（常用链接取代全局记事本）；
             · 其它页面：保留全局记事本。 */}
         {onWebsites ? (

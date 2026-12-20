@@ -246,7 +246,7 @@ try {
   results.evidence.sharedApi = { adminListStatus: sharedList.status, rows: Array.isArray(sharedListJson) ? sharedListJson.length : null, firstHumanIsAdmin: firstHuman.account.is_admin, memberIsAdmin: member.account.is_admin, memberAdminStatus: memberLoginRes.status };
   assert('A-07', '管理员会话可访问共享网站链接后台接口（数组）；首个普通注册账号沿用管理员并接管旧数据，后续普通用户访问后台 403', sharedList.status === 200 && Array.isArray(sharedListJson) && firstHuman.account.is_admin === true && member.account.is_admin === false && memberLoginRes.status === 403, results.evidence.sharedApi);
 
-  /* ================================================================ UI：/admin 直达登录 */
+  /* ================================================================ UI：/admin 未登录 → 独立后台登录页 */
   const profile = mkdtempSync(join(tmpdir(), 'cdp-pd-admin-'));
   const adminLink = `${BASE}/admin?key=${encodeURIComponent(RUNTIME.key)}`;
   chrome = spawn(CHROME, [
@@ -281,76 +281,158 @@ try {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
   await cdp.send('Page.navigate', { url: adminLink });
-  await waitFor(() => ev(`document.readyState === 'complete' && !!document.querySelector('[data-login-gate]')`).catch(() => false), 15000, 150, '未登录访问 /admin 展示登录弹窗');
-  const gate = await evJson(`(() => {
-    const g = document.querySelector('[data-login-gate]');
+  await waitFor(() => ev(`document.readyState === 'complete' && location.pathname === '/admin/login' && !!document.querySelector('[data-admin-login]')`).catch(() => false), 15000, 150, '未登录访问 /admin 跳转独立后台登录页');
+  const loginPage = await evJson(`(() => {
+    const root = document.querySelector('[data-admin-login]');
     return {
       pathname: location.pathname,
-      hasGate: !!g,
-      passwordTabActive: document.querySelector('[data-login-mode="password"]')?.getAttribute('aria-selected'),
-      emailTabActive: document.querySelector('[data-login-mode="email"]')?.getAttribute('aria-selected'),
-      hasAccount: !!document.querySelector('[data-login-account]'),
-      hasPassword: !!document.querySelector('[data-login-password]'),
-      hasEmailInput: !!document.querySelector('[data-login-email]'),
-      closeButtons: g ? g.querySelectorAll('[aria-label*="关闭"], [data-dialog-close]').length : -1,
-      cardMaxHeight: g ? getComputedStyle(g).maxHeight : null,
+      search: location.search,
+      title: document.title,
+      hasLoginPage: !!root,
+      hasModal: !!document.querySelector('[data-login-gate]'),
+      hasPhone: !!document.querySelector('[data-admin-login-phone]'),
+      hasPassword: !!document.querySelector('[data-admin-login-password]'),
+      emailInputs: root ? root.querySelectorAll('input[type="email"]').length : -1,
+      codeInputs: root ? root.querySelectorAll('[data-login-code], [data-login-send-code]').length : -1,
+      oauthButtons: root ? root.querySelectorAll('[data-login-oauth]').length : -1,
+      registerLinks: root ? root.querySelectorAll('a[href*="register"]').length : -1,
+      registerText: root ? root.innerText.includes('注册') : null,
+      formWidth: root?.querySelector('form')?.getBoundingClientRect().width ?? null,
     };
   })()`);
-  results.evidence.gate = gate;
-  assert('B-03a', '未登录访问 /admin 直接展示登录弹窗，默认「账号密码登录」模式（账号/密码输入框可见，邮箱验证码表单未显示）', gate.pathname === '/admin' && gate.hasGate && gate.passwordTabActive === 'true' && gate.emailTabActive === 'false' && gate.hasAccount && gate.hasPassword && !gate.hasEmailInput && gate.closeButtons === 0, gate);
-  await shot('登录-01-后台登录弹窗.png');
+  results.evidence.loginPage = loginPage;
+  assert(
+    'B-01',
+    '未登录访问 /admin 跳转独立后台登录页 /admin/login：非弹窗、仅手机号 + 密码输入，无邮箱/验证码/第三方/注册入口',
+    loginPage.pathname === '/admin/login' && loginPage.search.includes('next=') && loginPage.hasLoginPage && !loginPage.hasModal &&
+      loginPage.hasPhone && loginPage.hasPassword && loginPage.emailInputs === 0 && loginPage.codeInputs === 0 &&
+      loginPage.oauthButtons === 0 && loginPage.registerLinks === 0 && loginPage.registerText === false,
+    loginPage,
+  );
+  assert('B-02', '总后台登录页浏览器标题为「AI创作工作栈-管理后台」', loginPage.title === 'AI创作工作栈-管理后台', { title: loginPage.title });
+  await shot('登录-01-后台独立登录页.png');
 
-  await pressKey('Escape');
-  await sleep(200);
-  const afterEscape = await ev(`!!document.querySelector('[data-login-gate]')`);
-  assert('B-06', '登录弹窗不可关闭：按 Escape 后仍存在且没有关闭按钮', afterEscape === true && gate.closeButtons === 0, { afterEscape });
+  /* 手机号格式校验 */
+  await setNativeValue('[data-admin-login-phone]', '12345');
+  await setNativeValue('[data-admin-login-password]', 'whatever');
+  await click('[data-admin-login-submit]');
+  await waitFor(() => ev(`!!document.querySelector('[data-admin-login-error]')`), 5000, 100, '手机号格式校验提示');
+  const phoneError = await ev(`document.querySelector('[data-admin-login-error]')?.textContent.trim()`);
+  assert('B-03a', '非 11 位手机号就地报错「请输入 11 位手机号」且不提交', phoneError?.includes('11 位手机号'), { phoneError });
 
-  /* 错误密码就地报错 */
-  await setNativeValue('[data-login-account]', ADMIN_PHONE);
-  await setNativeValue('[data-login-password]', 'wrong-pass');
-  await click('[data-login-password-submit]');
-  await waitFor(() => ev(`!!document.querySelector('[data-login-error]')`), 6000, 120, '错误密码提示');
-  const wrongError = await ev(`document.querySelector('[data-login-error]')?.textContent.trim()`);
-  const stillGate = await ev(`!!document.querySelector('[data-login-gate]')`);
-  assert('B-02b', '界面输入错误密码：就地提示「账号或密码不正确」并停留在登录弹窗', wrongError?.includes('账号或密码不正确') && stillGate, { wrongError, stillGate });
+  /* 错误密码就电报错 */
+  await setNativeValue('[data-admin-login-phone]', ADMIN_PHONE);
+  await setNativeValue('[data-admin-login-password]', 'wrong-pass');
+  await click('[data-admin-login-submit]');
+  await waitFor(() => ev(`document.querySelector('[data-admin-login-error]')?.textContent.includes('账号或密码不正确')`), 6000, 120, '错误密码提示');
+  const wrongError = await ev(`document.querySelector('[data-admin-login-error]')?.textContent.trim()`);
+  const stillLoginPage = await ev(`location.pathname === '/admin/login' && !!document.querySelector('[data-admin-login]')`);
+  assert('B-02b', '界面输入错误密码：就地提示「账号或密码不正确」并停留在独立登录页', wrongError?.includes('账号或密码不正确') && stillLoginPage, { wrongError, stillLoginPage });
 
-  /* 手机号 + 正确密码登录 → 停留 /admin 且 5 项导航 */
-  await setNativeValue('[data-login-password]', ADMIN_PASSWORD);
-  await click('[data-login-password-submit]');
-  await waitFor(() => ev(`!!document.querySelector('.padmin-root') && location.pathname === '/admin'`), 12000, 150, '账号密码登录进入总后台');
+  /* 手机号 + 正确密码登录 → 回跳 /admin 且 5 项导航 */
+  await setNativeValue('[data-admin-login-password]', ADMIN_PASSWORD);
+  await click('[data-admin-login-submit]');
+  await waitFor(() => ev(`!!document.querySelector('.padmin-root') && location.pathname === '/admin'`), 12000, 150, '手机号+密码登录进入总后台');
   const adminNav = await evJson(`({
     nav: [...document.querySelectorAll('.padmin-root aside a')].map((a) => a.textContent.trim()),
     title: document.title,
-    hasGate: !!document.querySelector('[data-login-gate]'),
+    hasLoginPage: !!document.querySelector('[data-admin-login]'),
     pathname: location.pathname,
+    headerText: document.querySelector('.padmin-root header')?.innerText || '',
   })`);
   results.evidence.adminAfterLogin = adminNav;
-  assert('B-03', '手机号 16657165727 + 密码登录成功进入总后台（停留 /admin，登录弹窗消失，侧边栏 5 项）', adminNav.pathname === '/admin' && adminNav.hasGate === false && adminNav.nav.length === 5 && adminNav.nav.includes('共享记事本') && adminNav.nav.includes('共享网站链接'), adminNav);
+  assert(
+    'B-04',
+    '手机号 16657165727 + 密码登录成功进入总后台（停留 /admin、标题为管理后台、侧边栏 5 项且含「创作项目」）',
+    adminNav.pathname === '/admin' && adminNav.hasLoginPage === false && adminNav.title === 'AI创作工作栈-管理后台' &&
+      adminNav.nav.length === 5 && adminNav.nav.includes('创作项目') && adminNav.nav.includes('共享记事本') && adminNav.nav.includes('共享网站链接'),
+    adminNav,
+  );
   await shot('登录-02-后台首屏.png');
 
-  /* 切换到邮箱验证码登录：回显 + 登录 */
-  await ev(`(() => { localStorage.removeItem('promptdesk-account-token'); return true; })()`);
-  await cdp.send('Page.navigate', { url: adminLink });
-  await waitFor(() => ev(`document.readyState === 'complete' && !!document.querySelector('[data-login-gate]')`).catch(() => false), 12000, 150, '重新打开后台登录弹窗');
-  await click('[data-login-mode="email"]');
-  await waitFor(() => ev(`!!document.querySelector('[data-login-email]') && !document.querySelector('[data-login-account]')`), 4000, 100, '切换邮箱验证码模式');
-  await setNativeValue('[data-login-email]', ADMIN_EMAIL);
+  /* 侧栏改名 + 选中文字对比度（深色侧栏浅色文字；浅色内容区深色文字） */
+  await ev(`(() => { const link = document.querySelector('.padmin-root aside a[href="/admin/projects"]'); if (link) link.click(); return true; })()`);
+  await waitFor(() => ev(`location.pathname === '/admin/projects' && document.body.innerText.includes('创作项目')`), 8000, 150, '创作项目页面');
+  const renameCheck = await evJson(`(() => {
+    const root = document.querySelector('.padmin-root');
+    const nav = root.querySelector('aside .nav-item');
+    const title = root.querySelector('main .page-title, main h1');
+    const ruleTexts = [];
+    for (const sheet of document.styleSheets) {
+      const collect = (rules) => {
+        for (const rule of rules || []) {
+          if (rule.cssText && rule.cssText.includes('::selection')) ruleTexts.push(rule.cssText.slice(0, 220));
+          if (rule.cssRules) collect(rule.cssRules);
+        }
+      };
+      try { collect(sheet.cssRules); } catch { /* cross-origin ignore */ }
+    }
+    const navSel = nav ? getComputedStyle(nav, '::selection') : null;
+    const titleSel = title ? getComputedStyle(title, '::selection') : null;
+    return {
+      navLabels: [...root.querySelectorAll('aside a')].map((a) => a.textContent.trim()),
+      activeNav: [...root.querySelectorAll('aside .nav-active')].map((a) => a.textContent.trim()),
+      header: root.querySelector('header')?.innerText || '',
+      titleText: title?.textContent?.trim() || '',
+      hasOldStatTitle: root.innerText.includes('项目统计'),
+      navNormalColor: nav ? getComputedStyle(nav).color : null,
+      navSelColor: navSel?.color ?? null,
+      navSelBg: navSel?.backgroundColor ?? null,
+      titleNormalColor: title ? getComputedStyle(title).color : null,
+      titleSelColor: titleSel?.color ?? null,
+      ruleTexts,
+    };
+  })()`);
+  results.evidence.renameAndSelection = renameCheck;
+  assert(
+    'C-03',
+    '总后台导航「项目统计」改为「创作项目」；面包屑/页面标题/页面正文同步改名且无旧文案残留',
+    JSON.stringify(renameCheck.navLabels) === JSON.stringify(['运营概览', '用户账号', '创作项目', '共享记事本', '共享网站链接']) &&
+      renameCheck.header.includes('创作项目') && renameCheck.titleText === '创作项目' && !renameCheck.hasOldStatTitle && JSON.stringify(renameCheck.activeNav) === JSON.stringify(['创作项目']),
+    { navLabels: renameCheck.navLabels, activeNav: renameCheck.activeNav, header: renameCheck.header.slice(0, 80), titleText: renameCheck.titleText, hasOldStatTitle: renameCheck.hasOldStatTitle },
+  );
+  const selectionRulesOk =
+    renameCheck.ruleTexts.some((t) => t.includes('::selection') && t.includes('color: inherit')) &&
+    renameCheck.ruleTexts.some((t) => t.includes('aside') && t.includes('::selection') && /255,\s*255,\s*255/.test(t));
+  const selectionComputedOk = renameCheck.navSelColor === 'rgb(255, 255, 255)' && (renameCheck.titleSelColor === renameCheck.titleNormalColor || renameCheck.titleSelColor === 'inherit');
+  assert(
+    'C-01',
+    '选中文字配色：全局 ::selection 继承前景色；总后台深色侧栏选中文字为浅色 #fff，浅色内容区保持深色文字',
+    selectionRulesOk && renameCheck.navNormalColor?.includes('255') && selectionComputedOk,
+    { rules: renameCheck.ruleTexts, navNormalColor: renameCheck.navNormalColor, navSelColor: renameCheck.navSelColor, titleNormalColor: renameCheck.titleNormalColor, titleSelColor: renameCheck.titleSelColor },
+  );
+  await shot('登录-04-创作项目与选中态.png');
+
+  /* 退出登录 → 回到独立后台登录页 */
+  await click('[data-admin-account-menu]');
+  await waitFor(() => ev(`!!document.querySelector('[data-admin-logout]')`), 4000, 100, '后台账号菜单展开');
+  await click('[data-admin-logout]');
+  await waitFor(() => ev(`location.pathname === '/admin/login' && !!document.querySelector('[data-admin-login]')`), 8000, 150, '退出登录回到后台登录页');
+  const afterLogout = await evJson(`({ pathname: location.pathname, title: document.title, hasLogin: !!document.querySelector('[data-admin-login]') })`);
+  assert('B-04b', '总后台退出登录后回到独立登录页 /admin/login，标题保持「AI创作工作栈-管理后台」', afterLogout.pathname === '/admin/login' && afterLogout.hasLogin && afterLogout.title === 'AI创作工作栈-管理后台', afterLogout);
+
+  /* 工作台登录弹窗仍保留邮箱验证码自动回显；离开后台后标题恢复默认 */
+  await cdp.send('Page.navigate', { url: `${BASE}/projects` });
+  await waitFor(() => ev(`document.readyState === 'complete' && !!document.querySelector('[data-login-gate]')`).catch(() => false), 12000, 150, '工作台登录弹窗');
+  const workspaceGate = await evJson(`({ title: document.title, hasEmail: !!document.querySelector('[data-login-email]'), hasSend: !!document.querySelector('[data-login-send-code]') })`);
+  await setNativeValue('[data-login-email]', 'linusorii@gmail.com');
   await click('[data-login-send-code]');
-  await waitFor(() => ev(`document.querySelector('[data-login-code]')?.value?.length === 6 && !!document.querySelector('[data-login-code-hint]')`), 8000, 120, '验证码自动回显到输入框');
+  await waitFor(() => ev(`document.querySelector('[data-login-code]')?.value?.length === 6 && !!document.querySelector('[data-login-code-hint]')`), 8000, 120, '工作台验证码自动回显');
   const echo = await evJson(`({ code: document.querySelector('[data-login-code]')?.value, hint: document.querySelector('[data-login-code-hint]')?.textContent?.trim(), sentButton: document.querySelector('[data-login-send-code]')?.textContent?.trim() })`);
-  results.evidence.codeEcho = echo;
-  assert('B-04a', '邮箱验证码模式：点击「获取验证码」后 6 位验证码自动回显到验证码输入框并显示提示', /^\d{6}$/.test(echo.code ?? '') && Boolean(echo.hint) && echo.sentButton?.includes('重新获取'), echo);
-  await shot('登录-03-验证码回显.png');
-  await click('[data-login-submit]');
-  await waitFor(() => ev(`!!document.querySelector('.padmin-root') && location.pathname === '/admin'`), 12000, 150, '验证码登录进入总后台');
-  const afterEmailLogin = await evJson(`({ pathname: location.pathname, hasAdmin: !!document.querySelector('.padmin-root'), hasGate: !!document.querySelector('[data-login-gate]') })`);
-  assert('B-04', '邮箱 linusorii@gmail.com 验证码登录成功进入总后台', afterEmailLogin.pathname === '/admin' && afterEmailLogin.hasAdmin && !afterEmailLogin.hasGate, afterEmailLogin);
+  results.evidence.codeEcho = { ...echo, workspaceGate };
+  assert(
+    'B-06',
+    '工作台登录弹窗保留邮箱验证码；点击获取验证码自动回显 6 位并提示；离开总后台后浏览器标题恢复默认',
+    workspaceGate.title === 'AI创作工作栈 — AI创作资源管理' && workspaceGate.hasEmail && workspaceGate.hasSend &&
+      /^\d{6}$/.test(echo.code ?? '') && Boolean(echo.hint) && echo.sentButton?.includes('重新获取'),
+    results.evidence.codeEcho,
+  );
 
   /* 普通用户访问 /admin：没有平台权限 */
   await ev(`(() => { localStorage.setItem('promptdesk-account-token', ${JSON.stringify(member.token)}); return true; })()`);
   await cdp.send('Page.navigate', { url: `${BASE}/admin` });
   await waitFor(() => ev(`document.readyState === 'complete' && document.body.innerText.includes('当前账号没有平台权限')`).catch(() => false), 12000, 150, '普通用户访问后台显示无权限');
-  const noPermission = await ev(`({ pathname: location.pathname, text: document.body.innerText.includes('当前账号没有平台权限'), hasAdmin: !!document.querySelector('.padmin-root') })`);
+  const noPermission = await ev(`({ pathname: location.pathname, text: document.body.innerText.includes('当前账号没有平台权限'), hasAdmin: !!document.querySelector('.padmin-root'), title: document.title })`);
   assert('B-05', '普通用户（非管理员）访问 /admin 显示「当前账号没有平台权限」，不渲染总后台', noPermission.text && !noPermission.hasAdmin, noPermission);
 
   /* ================================================================ 重启宿主：管理员账号持久化 */

@@ -1162,9 +1162,10 @@ try {
 
   /* ================================================================ F：样式 token 未改 */
   const cssDiff = spawnSync('git', ['diff', '-U0', '--', 'src/index.css'], { cwd: ROOT, encoding: 'utf8' });
-  const removedCss = (cssDiff.stdout || '').split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
-  results.evidence.f03 = { removedCss };
-  assert('F-03', 'src/index.css 仅新增表格样式，未删除/改写任何既有颜色 token 定义', removedCss.length === 0, results.evidence.f03);
+  const droppedCss = (cssDiff.stdout || '').split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---'));
+  const removedTokenDefs = droppedCss.filter((line) => /--[\w-]+\s*:/.test(line));
+  results.evidence.f03 = { droppedCss, removedTokenDefs };
+  assert('F-03', 'src/index.css 未删除/改写任何颜色 token 定义（::selection 前景色改为继承属于选中态修复）', removedTokenDefs.length === 0, results.evidence.f03);
 
   /* 页面运行期错误 */
   const pageErrors = await ev(`window.__errs || []`);

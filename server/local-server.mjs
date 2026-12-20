@@ -252,13 +252,16 @@ export async function startLocalHost(options = {}) {
   if (reuseExisting) {
     const existing = await runningInstance();
     if (existing) {
-      const url = `${existing.origin}/?key=${encodeURIComponent(existing.key)}&v=${Date.now()}`;
+      /* 一键启动（浏览器宿主）直接进入总后台；桌面壳不使用复用分支，仍加载工作台 */
+      const adminUrl = `${existing.origin}/admin?key=${encodeURIComponent(existing.key)}&v=${Date.now()}`;
+      const entryUrl = `${existing.origin}/?key=${encodeURIComponent(existing.key)}&v=${Date.now()}`;
       log(`AI创作工作栈 客户端已在运行：${existing.origin}（已为您打开页面）`);
-      if (openBrowser) openUrl(url);
+      if (openBrowser) openUrl(adminUrl);
       return {
         origin: existing.origin,
         port: Number(existing.port),
-        entryUrl: url,
+        entryUrl,
+        browserEntryUrl: adminUrl,
         reused: true,
         close: async () => {},
       };
@@ -417,7 +420,9 @@ export async function startLocalHost(options = {}) {
   };
   await writeRuntime(runtime);
 
+  /* 桌面壳加载工作台入口；浏览器/一键启动加载总后台入口 */
   const entryUrl = `${origin}/?key=${encodeURIComponent(KEY)}`;
+  const browserEntryUrl = `${origin}/admin?key=${encodeURIComponent(KEY)}`;
   if (!silent) {
     console.log('\n  AI创作工作栈 客户端已启动');
     console.log(`  页面：${origin}`);
@@ -425,8 +430,8 @@ export async function startLocalHost(options = {}) {
     console.log(`  备份：${paths.backupsDir}`);
     console.log('  关闭本窗口或按 Ctrl+C 即可停止客户端\n');
   }
-  if (openBrowser) openUrl(entryUrl);
-  return { origin, port: currentPort, entryUrl, reused: false, close: shutdown };
+  if (openBrowser) openUrl(browserEntryUrl);
+  return { origin, port: currentPort, entryUrl, browserEntryUrl, reused: false, close: shutdown };
 }
 
 /** 独立进程入口（`npm run client` / 一键启动.bat）；被 desktop/main.mjs import 时不执行 */

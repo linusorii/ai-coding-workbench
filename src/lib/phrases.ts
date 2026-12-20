@@ -744,6 +744,22 @@ export const EN_PHRASES: Record<string, string> = {
   '邮箱或手机号': 'Email or phone number',
   '请输入密码': 'Enter your password',
   '请填写账号与密码': 'Enter your account and password',
+  '创作项目': 'Creation Projects',
+  '创作项目加载失败：{error}': 'Failed to load creation projects: {error}',
+  '按账号查看每个创作项目有多少条提示词。平台侧只读数量，不查看、不编辑具体内容。':
+    'View how many prompts each creation project has by account. The platform side only reads counts — it never views or edits content.',
+  '管理后台专用入口': 'Admin-only entrance',
+  '管理用户账号、AI 创作项目与共享内容审核。仅平台管理员可访问。':
+    'Manage user accounts, AI creation projects and shared-content reviews. Platform admins only.',
+  '账号由平台统一配置 · 请妥善保管登录密码':
+    'Accounts are provisioned by the platform · Keep your password safe',
+  '登录平台总后台': 'Sign in to the admin console',
+  '请使用平台管理员手机号与密码登录。': 'Sign in with the platform admin phone number and password.',
+  '手机号': 'Phone number',
+  '请输入 11 位手机号': 'Enter an 11-digit phone number',
+  '请输入 11 位手机号（登录用）': 'Enter an 11-digit phone number',
+  '该账号没有总后台权限': 'This account has no admin console access',
+  '仅平台管理员账号可登录': 'Only platform admin accounts can sign in',
 };
 
 export const ZH_PHRASES: Record<string, string> = {};

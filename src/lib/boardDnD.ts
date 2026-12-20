@@ -2,7 +2,7 @@
  * 卡片看板通用命中计算：按行分组，指针落在哪一行就插到那一行的两卡之间。
  * 网格是三列，必须同时看 y（行）与 x（列），只用其中一个都会插错。
  *
- * 用选择器参数化，供「AI编程项目」与「网站链接集合」两个看板共用，避免维护两份易漂移的几何逻辑。
+ * 用选择器参数化，供「创作项目」与「网站链接集合」两个看板共用，避免维护两份易漂移的几何逻辑。
  */
 export function dropIndexAt(container: HTMLElement, selector: string, clientX: number, clientY: number): number {
   const cards = Array.from(container.querySelectorAll<HTMLElement>(selector));

@@ -15,7 +15,7 @@ const STORAGE_KEY = 'vantage-language';
 const zh = {
   nav: {
     ai: 'AI项目',
-    aiProjects: 'AI编程项目',
+    aiProjects: '创作项目',
     resources: '资源',
     websites: '网站链接',
     local: '本机',
@@ -419,7 +419,7 @@ export type Messages = DeepMessages<typeof zh>;
 const en: Messages = {
   nav: {
     ai: 'AI Projects',
-    aiProjects: 'AI Coding Projects',
+    aiProjects: 'Creation Projects',
     resources: 'Resources',
     websites: 'Website Links',
     local: 'Local',
@@ -833,7 +833,9 @@ function applyLanguage() {
   el.lang = language === 'zh' ? 'zh-CN' : 'en';
   el.dataset.language = language;
   const m = MESSAGES[language];
-  document.title = `${m.product.name} — ${m.product.tagline}`;
+  const onAdminRoute =
+    typeof location !== 'undefined' && (location.pathname === '/admin' || location.pathname.startsWith('/admin/'));
+  document.title = onAdminRoute ? 'AI创作工作栈-管理后台' : `${m.product.name} — ${m.product.tagline}`;
 }
 
 if (typeof document !== 'undefined') applyLanguage();

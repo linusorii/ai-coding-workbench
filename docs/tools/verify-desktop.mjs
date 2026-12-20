@@ -347,13 +347,13 @@ async function main() {
       /lucide-panel-left/.test(chrome.toggle?.icon ?? ''),
     chrome,
   );
-  assert('D-05b', '面包屑为「AI项目 › AI编程项目」：无租户名，AI项目可点击，当前页 aria-current',
+  assert('D-05b', '面包屑为「AI项目 › 创作项目」：无租户名，AI项目可点击，当前页 aria-current',
     chrome.tenantVisible === false &&
       chrome.crumbs.length === 2 &&
       chrome.crumbs[0].text === 'AI项目' &&
       chrome.crumbs[0].links.includes('/projects') &&
-      chrome.crumbs[1].text === 'AI编程项目' &&
-      chrome.crumbs[1].current === 'AI编程项目',
+      chrome.crumbs[1].text === '创作项目' &&
+      chrome.crumbs[1].current === '创作项目',
     { crumbs: chrome.crumbs, tenantVisible: chrome.tenantVisible },
   );
 
@@ -388,11 +388,11 @@ async function main() {
   await ev(`document.querySelector('nav[aria-label="面包屑"] a[href="/projects"]').click()`);
   await waitFor(() => ev(`location.pathname === '/projects'`), 10000, 150, '点击 AI项目 回到列表');
   await waitFor(() => ev(`!!document.querySelector('[data-project-card]')`), 10000, 150, '项目列表重新渲染');
-  assert('D-05e', '详情页面包屑「AI项目 › AI编程项目 › 项目详情」，点击 AI项目 回到 /projects',
+  assert('D-05e', '详情页面包屑「AI项目 › 创作项目 › 项目详情」，点击 AI项目 回到 /projects',
     detailPath === `/projects/${detailId}` &&
       detailCrumbs.length === 3 &&
       detailCrumbs[0].text === 'AI项目' &&
-      detailCrumbs[1].text === 'AI编程项目' &&
+      detailCrumbs[1].text === '创作项目' &&
       detailCrumbs[0].links.includes('/projects') &&
       detailCrumbs[1].links.includes('/projects'),
     { detailPath, detailCrumbs, path: await evJson(`location.pathname`) },
@@ -563,11 +563,11 @@ async function main() {
       body: document.body.innerText,
     };
   })()`);
-  assert('D-05n', '后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台导航含概览/用户账号/项目统计/共享记事本/共享网站链接 5 项',
+  assert('D-05n', '后台顶栏右上角窗口按钮区域为白色，与页面头部同色；后台导航含概览/用户账号/创作项目/共享记事本/共享网站链接 5 项',
     admin.overlay?.color === 'rgba(0,0,0,0)' &&
       admin.overlay?.symbolColor === '#1c1c1c' &&
       admin.headerBg === 'rgb(255, 255, 255)' &&
-      JSON.stringify(admin.nav) === JSON.stringify(['运营概览', '用户账号', '项目统计', '共享记事本', '共享网站链接']) &&
+      JSON.stringify(admin.nav) === JSON.stringify(['运营概览', '用户账号', '创作项目', '共享记事本', '共享网站链接']) &&
       admin.body.includes('提示词总数'),
     { path: admin.path, overlay: admin.overlay, headerBg: admin.headerBg, nav: admin.nav },
   );

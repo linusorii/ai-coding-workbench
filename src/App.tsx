@@ -72,12 +72,16 @@ const Login = page(() => import('@/pages/Login'))
 const Register = page(() => import('@/pages/Register'))
 const NotFound = page(() => import('@/pages/NotFound'))
 const AdminApp = page(() => import('@/platform-admin/AdminApp'))
+const AdminLogin = page(() => import('@/platform-admin/AdminLogin'))
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Suspense fallback={<RouteFallback />}><Login /></Suspense>} />
       <Route path="/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
+
+      {/* 总后台独立登录页（手机号 + 密码），不套后台外壳也不套工作台外壳 */}
+      <Route path="/admin/login" element={<Suspense fallback={<RouteFallback />}><AdminLogin /></Suspense>} />
 
       {/*
         平台总后台：本机版只管理账号与项目 / 提示词数量统计，不读取、不展示提示词内容；

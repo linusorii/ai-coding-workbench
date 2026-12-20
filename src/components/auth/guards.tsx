@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { Loader2, ShieldAlert } from 'lucide-react';
-import LoginGate from '@/components/auth/LoginGate';
 import { useAuth } from '@/cloud/auth';
 import { LOCAL_MODE } from '@/local-mode';
 import { tr } from '@/lib/i18n';
@@ -66,6 +65,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
  */
 export function RequireAdmin({ children }: { children: ReactNode }) {
   const { session, ready, isAdmin, adminState, recheckAdmin } = useAuth();
+  const location = useLocation();
 
   if (!ready) {
     return (
@@ -78,8 +78,11 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   }
 
   if (!session) {
-    /* 本机版：后台入口直接展示登录弹窗（默认账号密码模式），登录成功后停留当前后台页 */
-    if (LOCAL_MODE) return <LoginGate defaultMode="password" />;
+    /* 本机版：总后台拥有独立登录页（手机号 + 密码），登录后回到原后台地址 */
+    if (LOCAL_MODE) {
+      const next = `${location.pathname}${location.search}`;
+      return <Navigate to={`/admin/login?next=${encodeURIComponent(next)}`} replace />;
+    }
     return <Navigate to="/login?next=%2Fadmin" replace />;
   }
 

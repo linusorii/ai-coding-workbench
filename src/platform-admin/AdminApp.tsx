@@ -3,6 +3,7 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'reac
 import { Boxes, ChevronDown, Gauge, Link2, LogOut, NotebookPen, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '@/cloud/auth';
 import { useI18n, tr } from '@/lib/i18n';
+import { ADMIN_DOCUMENT_TITLE, useDocumentTitle } from '@/lib/useDocumentTitle';
 import { desktopBridge } from '@/lib/desktop';
 import { ToastProvider } from './ui';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -21,7 +22,7 @@ import './admin.css';
 const NAV = [
   { to: '/admin', label: tr('运营概览'), icon: Gauge, end: true },
   { to: '/admin/accounts', label: tr('用户账号'), icon: Users },
-  { to: '/admin/projects', label: tr('项目统计'), icon: Boxes },
+  { to: '/admin/projects', label: tr('创作项目'), icon: Boxes },
   { to: '/admin/shared-notebooks', label: tr('共享记事本'), icon: NotebookPen },
   { to: '/admin/shared-website-links', label: tr('共享网站链接'), icon: Link2 },
 ] as ReadonlyArray<{ to: string; label: string; icon: typeof Gauge; end?: boolean }>;
@@ -32,6 +33,7 @@ function Shell() {
   const { profile, session, signOut } = useAuth();
   const { t } = useI18n();
   const [accountOpen, setAccountOpen] = useState(false);
+  useDocumentTitle(ADMIN_DOCUMENT_TITLE);
 
   /* 后台顶栏固定为白色：系统窗口按钮区域同步成白色，避免右上角出现异色块 */
   useEffect(() => {
@@ -40,7 +42,7 @@ function Shell() {
 
   const title =
     location.pathname.startsWith('/admin/projects')
-      ? tr('项目统计')
+      ? tr('创作项目')
       : location.pathname.startsWith('/admin/shared-notebooks')
         ? tr('共享记事本')
         : location.pathname.startsWith('/admin/shared-website-links')
@@ -100,6 +102,7 @@ function Shell() {
             </button>
             <button
               type="button"
+              data-admin-account-menu=""
               className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-50"
               onClick={() => setAccountOpen((open) => !open)}
             >
@@ -134,10 +137,11 @@ function Shell() {
                   </button>
                   <button
                     type="button"
+                    data-admin-logout=""
                     className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[12.5px] text-red-600 hover:bg-red-50"
                     onClick={() => {
                       setAccountOpen(false);
-                      void signOut().then(() => navigate('/projects', { replace: true }));
+                      void signOut().then(() => navigate('/admin/login', { replace: true }));
                     }}
                   >
                     <LogOut size={14} /> {tr('退出登录')}

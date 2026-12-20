@@ -6,7 +6,7 @@ import { formatDateTime } from '@/lib/datetime';
 import { Empty, Loading, PageHead } from '../ui';
 import { tr } from '@/lib/i18n';
 
-/** 项目统计：只展示项目名称、归属账号与提示词数量，不读取 / 不展示提示词内容。 */
+/** 创作项目：只展示项目名称、归属账号与提示词数量，不读取 / 不展示提示词内容。 */
 export default function AdminProjects() {
   const { data, isPending, error } = useQuery({
     queryKey: ['admin', 'projects'],
@@ -28,7 +28,7 @@ export default function AdminProjects() {
 
   if (isPending) return <Loading />;
   if (error) {
-    return <div className="card text-[13px] text-red-600">{tr('项目统计加载失败：{error}', { error: error instanceof Error ? error.message : tr('未知错误') })}</div>;
+    return <div className="card text-[13px] text-red-600">{tr('创作项目加载失败：{error}', { error: error instanceof Error ? error.message : tr('未知错误') })}</div>;
   }
 
   const rows: AdminProjectRow[] = data ?? [];
@@ -37,8 +37,8 @@ export default function AdminProjects() {
   return (
     <div>
       <PageHead
-        title={tr('项目统计')}
-        desc={tr('按账号统计每个项目有多少条提示词。平台侧只读数量，不查看、不编辑具体内容。')}
+        title={tr('创作项目')}
+        desc={tr('按账号查看每个创作项目有多少条提示词。平台侧只读数量，不查看、不编辑具体内容。')}
         extra={
           <div className="relative">
             <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />

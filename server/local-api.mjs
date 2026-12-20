@@ -736,6 +736,7 @@ async function load() {
   if (migrated.migrated) {
     console.log(`[local-api] 已把仓库遗留数据复制到客户端数据目录：${migrated.to}（源文件保留）`);
   }
+  let normalizedChanged = false;
   try {
     const raw = await readFile(DB_FILE, 'utf8');
     db = JSON.parse(raw);
@@ -759,11 +760,23 @@ async function load() {
     ]) {
       if (!Array.isArray(db[key])) db[key] = [];
     }
+    const beforeNormalize = JSON.stringify({
+      accounts: db.accounts,
+      sessions: db.sessions,
+      sharedWebsiteLinks: db.shared_website_links,
+    });
     normalizeNotebooks(db.project_notebooks);
     normalizePrompts(db.prompts);
     normalizeWebsiteData();
     normalizeSharedData();
     normalizeAccounts();
+    normalizedChanged =
+      beforeNormalize !==
+      JSON.stringify({
+        accounts: db.accounts,
+        sessions: db.sessions,
+        sharedWebsiteLinks: db.shared_website_links,
+      });
     for (const table of ['shared_notebooks', 'shared_website_links']) {
       db.seq[table] = Math.max(
         Number(db.seq[table]) || 0,
@@ -780,7 +793,7 @@ async function load() {
   normalizeFiles(db.prompt_files);
   const maxFileId = db.prompt_files.reduce((max, file) => Math.max(max, Number(file.id) || 0), 0);
   db.seq.prompt_files = Math.max(Number(db.seq.prompt_files) || 0, maxFileId);
-  if (await materializeFileData()) await persist();
+  if ((await materializeFileData()) || normalizedChanged) await persist();
   return db;
 }
 
@@ -872,9 +885,46 @@ function verifyPassword(password, stored) {
 }
 
 /**
+ * 本机工作区数据归属：账号在本地私有表里拥有的行数。
+ * 用于把内置管理员身份绑定到已有本地数据的主人，避免出现「管理员登录后看不到本机数据」。
+ */
+function accountDataCount(ownerId) {
+  let count = 0;
+  for (const key of [
+    'projects',
+    'project_groups',
+    'prompts',
+    'project_notebooks',
+    'prompt_files',
+    'website_groups',
+    'website_collections',
+    'website_links',
+  ]) {
+    for (const row of db[key] ?? []) {
+      if (row.owner_id === ownerId) count += 1;
+    }
+  }
+  return count;
+}
+
+/** 本机账号是否已经建立过工作区（已有人类账号，或已有数据归属到某个现役账号） */
+function hasWorkspaceIdentity() {
+  if (db.accounts.some((account) => !account.builtin)) return true;
+  const ids = new Set(db.accounts.map((account) => account.id));
+  for (const key of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files', 'website_groups', 'website_collections', 'website_links']) {
+    if ((db[key] ?? []).some((row) => row.owner_id && ids.has(row.owner_id))) return true;
+  }
+  return false;
+}
+
+/**
  * 账号归一化 + 内置管理员账号兜底：
- *   · 老账号补齐 phone / password_hash 字段（空值，不伪造密码）；
+ *   · 老账号补齐 phone / password_hash / login_email 字段（空值，不伪造密码）；
  *   · 确保总后台管理员账号存在且可用指定账号（邮箱或手机号）与密码登录；
+ *   · **绑定本地工作区主人**：若已有一个账号拥有本机私有数据，而内置管理员还是空账号
+ *     （v0.14.6 自动创建的空壳账号），把管理员身份并入该数据主人：迁移会话 → 删除空壳账号
+ *     → 绑定手机号 / 密码 / 登录邮箱。这样升级后用户直接用管理员账号登录即可看到本地数据，
+ *     原先通过 Google / Microsoft 本机登录的会话与数据也保持连续。
  *   · 启动、导入、恢复快照后都走同一入口，保证配置不会因导入而丢失。
  */
 function normalizeAccounts() {
@@ -884,12 +934,37 @@ function normalizeAccounts() {
     if (!account.updated_at) account.updated_at = account.created_at;
     if (!('phone' in account)) account.phone = null;
     if (!('password_hash' in account)) account.password_hash = null;
+    if (!('login_email' in account)) account.login_email = null;
   }
   const emailKey = BUILTIN_ADMIN_EMAIL.toLowerCase();
   let admin = db.accounts.find(
     (account) =>
-      String(account.email ?? '').toLowerCase() === emailKey || String(account.phone ?? '') === BUILTIN_ADMIN_PHONE,
+      String(account.email ?? '').toLowerCase() === emailKey ||
+      String(account.login_email ?? '').toLowerCase() === emailKey ||
+      String(account.phone ?? '') === BUILTIN_ADMIN_PHONE,
   );
+
+  /* 空壳管理员（无本地数据）并入唯一的数据主人：迁移会话后删除空壳，身份与数据合一 */
+  if (admin && accountDataCount(admin.id) === 0) {
+    const dataOwners = db.accounts.filter(
+      (account) => account !== admin && !account.builtin && accountDataCount(account.id) > 0,
+    );
+    if (dataOwners.length === 1) {
+      const target = dataOwners[0];
+      for (const session of db.sessions) {
+        if (session.account_id === admin.id) session.account_id = target.id;
+      }
+      db.accounts = db.accounts.filter((account) => account !== admin);
+      admin = target;
+    }
+  }
+
+  /* 还没有管理员匹配：若本机只有唯一数据主人，直接绑定它，不再另起空壳账号 */
+  if (!admin) {
+    const dataOwners = db.accounts.filter((account) => accountDataCount(account.id) > 0);
+    if (dataOwners.length === 1) admin = dataOwners[0];
+  }
+
   if (!admin) {
     let seq = nextId('accounts');
     while (db.accounts.some((account) => account.id === `u${seq}`)) seq = nextId('accounts');
@@ -897,6 +972,7 @@ function normalizeAccounts() {
       id: `u${seq}`,
       seq,
       email: BUILTIN_ADMIN_EMAIL,
+      login_email: null,
       phone: BUILTIN_ADMIN_PHONE,
       name: '平台管理员',
       provider: 'email',
@@ -910,12 +986,28 @@ function normalizeAccounts() {
     };
     db.accounts.push(admin);
   }
-  let changed = !admin.is_admin || admin.status !== 'active' || admin.email !== BUILTIN_ADMIN_EMAIL || admin.phone !== BUILTIN_ADMIN_PHONE;
+
+  /* 系统生成的占位邮箱（google@local.id / microsoft@local.id 等）换成管理员邮箱；
+     真人邮箱保持不变，仅额外记一个 login_email，保证原邮箱登录方式仍可用 */
+  const systemEmail = !admin.email || /@local\.id$/i.test(String(admin.email));
+  const nextEmail = systemEmail ? BUILTIN_ADMIN_EMAIL : admin.email;
+  const nextLoginEmail = systemEmail ? null : BUILTIN_ADMIN_EMAIL;
+  const nextName = /^(Google|Microsoft) 本机账号$/.test(String(admin.name ?? '')) ? '平台管理员' : admin.name;
+  let changed =
+    !admin.is_admin ||
+    admin.status !== 'active' ||
+    admin.email !== nextEmail ||
+    (admin.login_email ?? null) !== nextLoginEmail ||
+    admin.phone !== BUILTIN_ADMIN_PHONE ||
+    admin.name !== nextName ||
+    admin.builtin !== true;
   admin.is_admin = true;
   admin.builtin = true;
   admin.status = 'active';
-  admin.email = BUILTIN_ADMIN_EMAIL;
+  admin.email = nextEmail;
+  admin.login_email = nextLoginEmail;
   admin.phone = BUILTIN_ADMIN_PHONE;
+  admin.name = nextName;
   if (!verifyPassword(BUILTIN_ADMIN_PASSWORD, admin.password_hash)) {
     admin.password_hash = hashPassword(BUILTIN_ADMIN_PASSWORD);
     changed = true;
@@ -928,6 +1020,7 @@ function publicAccount(account) {
     id: account.id,
     seq: account.seq,
     email: account.email,
+    login_email: account.login_email ?? null,
     phone: account.phone ?? null,
     name: account.name,
     provider: account.provider,
@@ -953,9 +1046,22 @@ function accountProfile(account) {
   };
 }
 
-/** 首个账号接管旧版单机数据（此前没有 owner 隔离）；内置管理员不计入「首个账号」 */
+/** 首个账号接管旧版单机数据（此前没有 owner 隔离）：只在数据尚未归属任何现役账号时执行 */
 function claimLegacyData(account) {
-  if (db.accounts.filter((item) => !item.builtin).length !== 1) return;
+  const accountIds = new Set(db.accounts.map((item) => item.id));
+  const alreadyOwned = [
+    'projects',
+    'project_groups',
+    'prompts',
+    'project_notebooks',
+    'prompt_files',
+    'website_groups',
+    'website_collections',
+    'website_links',
+  ].some((key) =>
+    (db[key] ?? []).some((row) => row.owner_id && row.owner_id !== account.id && accountIds.has(row.owner_id)),
+  );
+  if (alreadyOwned) return;
   for (const key of ['projects', 'project_groups', 'prompts', 'project_notebooks', 'prompt_files']) {
     for (const row of db[key]) {
       if ('owner_id' in row) row.owner_id = account.id;
@@ -1009,6 +1115,7 @@ function makeAccount({ id, email, name, provider, isFirst }) {
     id,
     seq: nextId('accounts'),
     email,
+    login_email: null,
     phone: null,
     name,
     provider,
@@ -1142,6 +1249,7 @@ route('POST', /^\/api\/auth\/password$/, async (_m, req) => {
   const account = db.accounts.find(
     (item) =>
       String(item.email ?? '').toLowerCase() === accountKey ||
+      String(item.login_email ?? '').toLowerCase() === accountKey ||
       String(item.phone ?? '') === accountKey ||
       String(item.id ?? '').toLowerCase() === accountKey,
   );
@@ -1194,7 +1302,7 @@ route('POST', /^\/api\/auth\/email$/, async (_m, req) => {
       email,
       name: email.split('@')[0],
       provider: 'email',
-      isFirst: !db.accounts.some((item) => !item.builtin),
+      isFirst: !hasWorkspaceIdentity(),
     });
   } else {
     account.last_login_at = now();
@@ -1218,7 +1326,7 @@ route('POST', /^\/api\/auth\/oauth$/, async (_m, req) => {
       email: `${provider}@local.id`,
       name: provider === 'google' ? 'Google 本机账号' : 'Microsoft 本机账号',
       provider,
-      isFirst: !db.accounts.some((item) => !item.builtin),
+      isFirst: !hasWorkspaceIdentity(),
     });
   } else {
     account.last_login_at = now();

@@ -161,7 +161,7 @@
 
   ::selection {
     background: var(--bg-selected);
-    color: var(--text-1);
+    color: inherit;
   }
 
   *:focus-visible {
