@@ -1,0 +1,8 @@
+{
+  "name": "AI创作工作栈",
+  "tagline": "AI创作资源管理",
+  "slug": "ai-creation-workstack",
+  "appId": "dev.promptdesk.app",
+  "storageName": "PromptDesk",
+  "executableName": "promptdesk"
+}

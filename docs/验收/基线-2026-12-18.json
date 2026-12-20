@@ -1,0 +1,96 @@
+{
+  "viewport": {
+    "w": 1600,
+    "h": 900
+  },
+  "columns": {
+    "header": {
+      "#": {
+        "width": 40,
+        "left": 289
+      },
+      "编号": {
+        "width": 84,
+        "left": 329
+      },
+      "模块": {
+        "width": 112,
+        "left": 413
+      },
+      "提示词内容": {
+        "width": 403.3,
+        "left": 525
+      },
+      "提炼总结": {
+        "width": 298.7,
+        "left": 928.3
+      },
+      "使用工具": {
+        "width": 100,
+        "left": 1227
+      },
+      "使用模型": {
+        "width": 112,
+        "left": 1327
+      },
+      "操作": {
+        "width": 136,
+        "left": 1439
+      }
+    },
+    "row": {
+      "#": {
+        "width": 40,
+        "left": 289
+      },
+      "编号": {
+        "width": 84,
+        "left": 329
+      },
+      "模块": {
+        "width": 112,
+        "left": 413
+      },
+      "提示词内容": {
+        "width": 403.3,
+        "left": 525
+      },
+      "提炼总结": {
+        "width": 298.7,
+        "left": 928.3
+      },
+      "使用工具": {
+        "width": 100,
+        "left": 1227
+      },
+      "使用模型": {
+        "width": 112,
+        "left": 1327
+      },
+      "操作": {
+        "width": 136,
+        "left": 1439
+      }
+    },
+    "tableWidth": 1288
+  },
+  "moduleDialog": {
+    "found": true,
+    "width": 880,
+    "height": 100,
+    "inputTag": "INPUT",
+    "inputHeight": 40
+  },
+  "notebookDialog": {
+    "found": true,
+    "width": 880,
+    "height": 379,
+    "left": 360,
+    "top": 32,
+    "borderRadius": "7px",
+    "borderWidth": "1px"
+  },
+  "toast": {
+    "present": false
+  }
+}
