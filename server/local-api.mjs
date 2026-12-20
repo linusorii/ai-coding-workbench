@@ -2621,7 +2621,87 @@ route('POST', /^\/api\/notebooks\/arrange$/, async (_m, req) => {
   return [200, {}];
 });
 
+/* ---------------------------------------------------------------- 客户端身份（设备影子账号） */
+
+/**
+ * 桌面客户端只有一个**本地账号**，用户能进工作台就说明已经登录；
+ * 共享只是同一产品内的一次数据同步，不该再要一次人工凭据。
+ *
+ * 结构性做法：云端为「同一台机器的同一个本地账号」自动建一个**设备影子账号**，
+ * 签发长期会话并让客户端持久化；此后所有共享请求自动携带，用户全程无感。
+ *
+ * 安全边界（不可放宽）：
+ *   · provider = 'device'，is_admin = false；
+ *   · 无 password_hash、无 phone、无真实 email —— 无法走账号密码 / 验证码登录；
+ *   · 只能凭客户端本地持有的 secret（首次随机生成并本地保存）换取会话。
+ */
+const DEVICE_PROVIDER = 'device';
+
+/** 影子账号 id 由 client_id 派生：同一 (设备, 本地账号) 永远映射到同一个账号，不重复建号 */
+function deviceAccountId(clientId) {
+  return `dev_${createHash('sha256').update(clientId).digest('hex').slice(0, 16)}`;
+}
+
+route('POST', /^\/api\/shared-clients\/session$/, async (_m, req) => {
+  const body = await readBody(req);
+  const clientId = typeof body.client_id === 'string' ? body.client_id.trim().slice(0, 200) : '';
+  const secret = typeof body.secret === 'string' ? body.secret.trim() : '';
+  if (!clientId) return [400, { error: '缺少客户端标识' }];
+  if (secret.length < 24) return [400, { error: '客户端凭据无效' }];
+  const ownerName = typeof body.owner_name === 'string' && body.owner_name.trim() ? body.owner_name.trim().slice(0, 120) : '';
+  const ownerEmail = typeof body.owner_email === 'string' && body.owner_email.trim() ? body.owner_email.trim().slice(0, 200) : '';
+
+  const id = deviceAccountId(clientId);
+  const secretHash = hashToken(secret);
+  let account = db.accounts.find((item) => item.id === id);
+  let created = false;
+
+  if (!account) {
+    let seq = nextId('accounts');
+    while (db.accounts.some((item) => item.id === `u${seq}`)) seq = nextId('accounts');
+    account = {
+      id,
+      seq,
+      email: null,
+      login_email: null,
+      phone: null,
+      name: ownerName || '客户端用户',
+      provider: DEVICE_PROVIDER,
+      status: 'active',
+      is_admin: false,
+      password_hash: null,
+      device_id: clientId,
+      device_secret_hash: secretHash,
+      owner_email: ownerEmail || null,
+      created_at: now(),
+      updated_at: now(),
+      last_login_at: now(),
+    };
+    db.accounts.push(account);
+    created = true;
+  } else {
+    if (account.provider !== DEVICE_PROVIDER) return [403, { error: '该标识已被占用' }];
+    if (account.device_secret_hash !== secretHash) return [403, { error: '客户端身份校验失败' }];
+    if (account.status !== 'active') return [403, { error: '该客户端已被停用' }];
+    /* 本地账号改名 / 换邮箱后，后台展示随之更新（归属不变） */
+    if (ownerName && ownerName !== account.name) {
+      account.name = ownerName;
+      account.updated_at = now();
+    }
+    if (ownerEmail && ownerEmail !== account.owner_email) {
+      account.owner_email = ownerEmail;
+      account.updated_at = now();
+    }
+    account.last_login_at = now();
+  }
+
+  const token = createSession(account);
+  await persist();
+  return [200, { token, account: publicAccount(account), created }];
+});
+
 /* ---------------------------------------------------------------- 共享记事本（快照 + 审核 + 增量同步） */
+
 
 /**
  * 写入一条共享记事本快照。
@@ -3205,7 +3285,11 @@ export async function handle(req, res) {
     startupBackupDone = true;
     void backupIfNeeded(true);
   }
-  const publicApi = pathname === '/api/health' || pathname.startsWith('/api/auth/');
+  /* 客户端身份端点自带 (client_id, secret) 认证，不需要预先有会话，否则永远换不到第一个会话 */
+  const publicApi =
+    pathname === '/api/health' ||
+    pathname.startsWith('/api/auth/') ||
+    pathname === '/api/shared-clients/session';
   if (!publicApi) {
     const account = accountFromRequest(req);
     if (!account) return fail(res, 401, '请先登录账号');

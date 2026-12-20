@@ -2,6 +2,7 @@ import * as React from "react"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
 import { cn } from "@/lib/utils"
+import { LayerScope, layerStyle, useLayerZIndex } from "@/lib/layerDepth"
 import { buttonVariants } from "@/components/ui/button"
 
 function AlertDialog({
@@ -28,35 +29,43 @@ function AlertDialogPortal({
 
 function AlertDialogOverlay({
   className,
+  style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
+  const z = useLayerZIndex()
   return (
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/40",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 bg-black/40",
         className
       )}
       {...props}
+      style={layerStyle(z, style)}
     />
   )
 }
 
 function AlertDialogContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+  const z = useLayerZIndex()
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(
-          "bg-surface text-ink-1 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border border-line p-6 shadow-pop duration-200 sm:max-w-lg",
+          "bg-surface text-ink-1 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border border-line p-6 shadow-pop duration-200 sm:max-w-lg",
           className
         )}
         {...props}
-      />
+        style={layerStyle(z + 1, props.style)}
+      >
+        <LayerScope>{children}</LayerScope>
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }

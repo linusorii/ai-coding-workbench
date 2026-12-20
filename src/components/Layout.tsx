@@ -13,6 +13,7 @@ import RouteFallback from '@/components/RouteFallback';
 import { LiveProvider } from '@/hooks/useLiveMetrics';
 import { useTheme } from '@/hooks/useTheme';
 import { desktopBridge } from '@/lib/desktop';
+import { setSharedIdentity } from '@/lib/sharedCloud';
 import { cn } from '@/lib/utils';
 
 /**
@@ -32,7 +33,7 @@ const COLLAPSE_KEY = 'vantage-sidebar-collapsed';
 export default function Layout() {
   const location = useLocation();
   const { resolvedTheme } = useTheme();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const hasTitleBar = Boolean(desktopBridge());
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -46,6 +47,22 @@ export default function Layout() {
   const [drawerEntryKey, setDrawerEntryKey] = useState<string | null>(null);
   const mobileOpen = drawerEntryKey !== null && drawerEntryKey === location.key;
   const closeDrawer = useCallback(() => setDrawerEntryKey(null), []);
+
+  /**
+   * 共享池身份：登录态就绪即注入本地账号身份，云端会自动建/复用一个设备影子账号，
+   * 用户无需再单独登录云端（登录只用于同步共享数据）。
+   */
+  useEffect(() => {
+    setSharedIdentity(
+      session
+        ? {
+            accountId: session.user.id,
+            name: profile?.display_name ?? null,
+            email: profile?.email ?? null,
+          }
+        : null,
+    );
+  }, [session, profile]);
 
   const persistCollapse = useCallback((v: boolean) => {
     setCollapsed(v);

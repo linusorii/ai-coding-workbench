@@ -4,6 +4,7 @@ import { ExternalLink, Globe, Loader2, RefreshCw, TriangleAlert, X } from 'lucid
 import { toast } from 'sonner';
 import type { WebsiteLink } from '@/cloud/types';
 import type { WebsiteBrowserEvent, WebsiteBrowserPhase } from '@/lib/desktop';
+import { useLayerZIndex } from '@/lib/layerDepth';
 import { desktopBridge, embeddedWebsiteBridge } from '@/lib/desktop';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -46,6 +47,8 @@ export function WebsiteBrowserDialog({
   /** 内嵌浏览观测到的会话状态：成功自动登录 → active；检测到登录页且原为 active → expired */
   onSessionStatus: (link: WebsiteLink, status: 'active' | 'expired') => void;
 }) {
+  /* 从共享链接弹窗（Popover）里打开时也要盖住它：层级按嵌套深度取（必须在所有 early return 之前调用） */
+  const layerZ = useLayerZIndex();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<WebsiteBrowserPhase>('opening');
   const [message, setMessage] = useState('');
@@ -165,7 +168,7 @@ export function WebsiteBrowserDialog({
   const initial = websiteLoginStatusOption(link.login_status).label;
 
   return createPortal(
-    <div data-website-browser="" className="fixed inset-0 z-[100] flex flex-col bg-canvas">
+    <div data-website-browser="" className="fixed inset-0 flex flex-col bg-canvas" style={{ zIndex: layerZ }}>
       {/* 顶栏即窗口标题栏：高度取主进程 titleBarHeight，与原生最小化/最大化/关闭处在同一条带；
           铺满窗口顶部并预留原生按钮区域（Windows/Linux 右 138px、macOS 左 72px），
           整条可拖动，按钮组 no-drag；左侧只留小号 Logo + 名称/状态，不显示网址。 */}

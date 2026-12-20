@@ -7,8 +7,8 @@
  *   D-03 窗口失焦（最小化）时复制：主进程 ClipboardItem 写入仍成功，系统剪贴板为完整载荷
  *   D-04 右键复制等价路径（主进程 webContents.copy()）：剪贴板为完整载荷（不依赖渲染端焦点）
  *   D-05 粘贴回编辑器：3 个附件重新上传为附件节点、正文无 base64
- *   D-06 编辑弹窗内表格下拉：z-index 160 高于弹窗 50、命中浮层内部、5×8=40 格铺满、选中仅边框变色
- *   D-07 最大化编辑器（z-90）内表格下拉同样 160；Esc 只关浮层不关弹窗
+ *   D-06 编辑弹窗内表格下拉：层级高于弹窗（layerStack 按深度分配）、命中浮层内部、5×8=40 格铺满、选中仅边框变色
+ *   D-07 最大化编辑器内表格下拉同样高于容器；Esc 只关浮层不关弹窗
  *   D-08 浮层打开时点击弹窗内非浮层区域：只关浮层，弹窗保持打开
  *   D-09 全程无渲染进程异常
  *
@@ -566,8 +566,8 @@ try {
   results.evidence.d06 = { popover, cellStyle };
   assert(
     'D-06',
-    '编辑弹窗（z-50）内表格下拉：浮层 z-index 160 压过弹窗且命中浮层内部；5×8=40 格、8 列正方形等宽铺满（gap 4px、右侧无留白）',
-    popover.z === '160' && Number(popover.dialogZ) < 160 && popover.hitInsidePopover === true &&
+    '编辑弹窗内表格下拉：浮层层级高于弹窗（由 layerStack 按嵌套深度分配）且命中浮层内部；5×8=40 格、8 列正方形等宽铺满（gap 4px、右侧无留白）',
+    Number(popover.z) > Number(popover.dialogZ) && Number(popover.z) >= 160 && popover.hitInsidePopover === true &&
       popover.cells === 40 && popover.cols === 8 &&
       popover.cellWidths.every((w) => w >= 18 && Math.abs(w - popover.cellWidths[0]) <= 0.2) &&
       popover.cellWidths.every((w, i) => Math.abs(w - popover.cellHeights[i]) <= 0.6) &&
@@ -624,7 +624,13 @@ try {
     const pop = document.querySelector('[data-table-popover]');
     const r = pop.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 100));
-    return { z: getComputedStyle(pop).zIndex, hitInsidePopover: hit ? pop.contains(hit) : false, cells: pop.querySelectorAll('[data-table-cell]').length };
+    const dialog = document.querySelector('[data-cell-editor]');
+    return {
+      z: getComputedStyle(pop).zIndex,
+      dialogZ: dialog ? getComputedStyle(dialog).zIndex : null,
+      hitInsidePopover: hit ? pop.contains(hit) : false,
+      cells: pop.querySelectorAll('[data-table-cell]').length,
+    };
   })()`);
   await pressEscape();
   await sleep(500);
@@ -632,8 +638,8 @@ try {
   results.evidence.d07 = { expandedPopover, afterEsc };
   assert(
     'D-07',
-    '最大化编辑器（z-90）内表格下拉仍为 z-index 160 且命中浮层；Esc 只关闭浮层，编辑弹窗保持打开与最大化',
-    expandedPopover.z === '160' && expandedPopover.hitInsidePopover === true && expandedPopover.cells === 40 &&
+    '最大化编辑器内表格下拉层级高于编辑器且命中浮层；Esc 只关闭浮层，编辑弹窗保持打开与最大化',
+    Number(expandedPopover.z) >= 160 && expandedPopover.hitInsidePopover === true && expandedPopover.cells === 40 &&
       afterEsc.popoverOpen === false && afterEsc.dialogOpen === true && afterEsc.stillExpanded === true,
     results.evidence.d07,
   );

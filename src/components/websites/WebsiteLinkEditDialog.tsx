@@ -185,7 +185,7 @@ function WebsiteLinkForm({
                 <SelectValue />
               </span>
             </SelectTrigger>
-            <SelectContent position="popper" className="z-[120]">
+            <SelectContent position="popper">
               {WEBSITE_LOGIN_STATUS_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value} data-login-status-option={option.value}>
                   <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', option.dotClassName)} />

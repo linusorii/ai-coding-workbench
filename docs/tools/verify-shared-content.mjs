@@ -658,11 +658,11 @@ try {
   results.evidence.firstSyncCards = firstSyncCards;
   assert(
     'N-04c',
-    '同步后展示 3 条审核通过的共享记事本（来源标签含用户分享与平台分享）；卡片无编辑/删除入口，仅查看与更多菜单',
-    firstSyncCards.length === 3 && firstSyncCards.every((c) => !c.hasEdit && c.hasActions) &&
-      firstSyncCards.some((c) => c.source === 'user') && firstSyncCards.some((c) => c.source === 'platform') &&
+    '同步后展示 3 条审核通过的共享记事本；卡片与全局记事本同款——仅「标题 + 更多操作下拉」，无来源标签、无编辑/删除入口',
+    firstSyncCards.length === 3 &&
+      firstSyncCards.every((c) => !c.hasEdit && c.hasActions && !c.source) &&
       firstSyncText === '3',
-    { cards: firstSyncCards.map((c) => c.source), count: firstSyncText },
+    { cards: firstSyncCards.map((c) => ({ source: c.source, text: c.text })), count: firstSyncText },
   );
   await shot('共享-01-共享记事本弹窗.png');
 

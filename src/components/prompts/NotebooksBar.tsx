@@ -43,6 +43,7 @@ import { normalizeRich, toEditorHtml } from '@/lib/richtext';
 import { isAttachmentPreviewActive } from '@/components/editor/attachmentPreviewState';
 import { cn } from '@/lib/utils';
 import { usePhrase, tr } from '@/lib/i18n';
+import { LayerScope, useLayerZIndex } from '@/lib/layerDepth';
 import { publishSharedNotebook } from '@/lib/sharedCloud';
 import { isDesktopClient } from '@/lib/surface';
 
@@ -758,6 +759,8 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
     })();
   };
   const [expanded, setExpanded] = useState(false);
+  /** 层级按嵌套深度取：从全局记事本弹窗（Popover）里打开时要盖住它 */
+  const layerZ = useLayerZIndex();
   const [draft, setDraft] = useState(notebook.content ?? '');
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -902,7 +905,8 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
               : tr('自动保存');
 
   const panel = (
-    <>
+    <LayerScope>
+      <>
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-1.5 pt-3">
         <div className="flex min-w-0 items-baseline gap-2">
           {editingTitle ? (
@@ -997,12 +1001,13 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
           </div>
         ) : null}
       </div>
-    </>
+      </>
+    </LayerScope>
   );
 
   if (expanded) {
     return createPortal(
-      <div className="fixed inset-0 z-[90] bg-black/25" role="presentation">
+      <div className="fixed inset-0 bg-black/25" role="presentation" style={{ zIndex: layerZ }}>
         <div
           role="dialog"
           aria-modal="true"
@@ -1043,8 +1048,8 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
       role="dialog"
       aria-modal="false"
       aria-label={tr('编辑{name}', { name: notebook.name })}
-      className="v-dialog-motion-center fixed z-[85] flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
-      style={panelStyle}
+      className="v-dialog-motion-center fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
+      style={{ ...panelStyle, zIndex: layerZ }}
       onPointerMove={moveResize}
       onPointerUp={finishResize}
       onPointerCancel={finishResize}

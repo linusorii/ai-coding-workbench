@@ -1,0 +1,86 @@
+{
+  "suite": "shared-client-identity",
+  "assertions": [
+    {
+      "id": "A-03",
+      "desc": "首次调用自动建立设备影子账号（provider=device、非管理员）并返回会话",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "created": true,
+        "id": "dev_6b2f04701da535d6",
+        "provider": "device",
+        "isAdmin": false
+      }
+    },
+    {
+      "id": "A-04",
+      "desc": "同 client_id + 同 secret 幂等复用同一影子账号（不重复建号）",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "created": false,
+        "id": "dev_6b2f04701da535d6"
+      }
+    },
+    {
+      "id": "A-06a",
+      "desc": "secret 不匹配时拒绝签发会话（403）",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "error": "客户端身份校验失败"
+      }
+    },
+    {
+      "id": "A-05",
+      "desc": "影子账号会话可直接发布共享快照（用户无需再登录云端）",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": "SN-0001",
+        "review": "pending"
+      }
+    },
+    {
+      "id": "A-06b",
+      "desc": "影子账号无法密码登录（无密码凭据），且访问后台接口被拒（403）",
+      "ok": true,
+      "detail": {
+        "pwdStatus": 401,
+        "adminStatus": 403
+      }
+    }
+  ],
+  "evidence": {
+    "session": {
+      "first": {
+        "status": 200,
+        "created": true,
+        "id": "dev_6b2f04701da535d6",
+        "provider": "device",
+        "isAdmin": false
+      },
+      "again": {
+        "status": 200,
+        "created": false,
+        "id": "dev_6b2f04701da535d6"
+      }
+    },
+    "guard": {
+      "pwdStatus": 401,
+      "adminStatus": 403
+    },
+    "cleanup": {
+      "status": 200,
+      "review": "deleted"
+    }
+  },
+  "fatal": null,
+  "summary": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "fatal": false
+  }
+}

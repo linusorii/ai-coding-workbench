@@ -7,27 +7,39 @@ import { CLOUD_BASE_URL, CLOUD_SHARE_CODE } from './product';
  * 为什么需要它：只有「共享记事本 / 共享网站链接」上云，其余用户数据留在本机。
  * 桌面客户端没有服务端库，因此分享要提交**自包含快照**（`/publish`），同步直接从线上拉。
  *
- * 身份：客户端用户用自己的线上账号（手机号 + 密码）登录，token 存本机 localStorage；
- * 分享/同步都带 `x-pd-account`。未登录时不发请求，由 UI 引导登录。
+ * ## 身份：无感，不要用户再登录一次
+ *
+ * 用户能进工作台就说明本地账号已登录；共享只是同一产品内的一次数据同步，
+ * 不该再要一次人工凭据。所以这里为「同一台机器的同一个本地账号」在云端
+ * 自动建一个**设备影子账号**（`POST /api/shared-clients/session`）：
+ *
+ *   · `client_id` = 设备标识 + 本地账号 id —— 换账号就换身份，归属不串；
+ *   · 客户端本地生成并保存 `secret`，凭它换长期会话，别人拿不到；
+ *   · 会话与 secret 都按 `client_id` 分键存放，跨重启复用，用户全程无感；
+ *   · token 过期（401）自动重建，不弹任何提示。
+ *
+ * 影子账号在云端无密码、无手机号、非管理员，**无法**被当成普通账号登录。
  */
-const TOKEN_KEY = 'promptdesk.shared-cloud-token';
-const ACCOUNT_KEY = 'promptdesk.shared-cloud-account';
 const DEVICE_KEY = 'promptdesk.shared-cloud-device';
 
-export interface SharedCloudAccount {
-  id: string;
-  seq?: number;
-  email: string;
-  phone?: string | null;
-  name: string;
-  is_admin: boolean;
+/** 身份：本地账号（`accountId` 用宿主里的 owner id，名称与邮箱只用于云端展示与归属） */
+export interface SharedIdentity {
+  accountId: string;
+  name?: string | null;
+  email?: string | null;
 }
 
-export class SharedCloudAuthError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'SharedCloudAuthError';
-  }
+let identity: SharedIdentity | null = null;
+let sessionInflight: Promise<string> | null = null;
+/** 身份就绪的等待者：应用壳注入登录态前，同步/分享可能已被触发，这里等它而不是直接失败 */
+let identityWaiters: Array<() => void> = [];
+
+function tokenKey(clientId: string): string {
+  return `promptdesk.shared-cloud-token.v2.${clientId}`;
+}
+
+function secretKey(clientId: string): string {
+  return `promptdesk.shared-cloud-secret.v2.${clientId}`;
 }
 
 function readStorage(key: string): string | null {
@@ -56,84 +68,154 @@ export function deviceId(): string {
   return created;
 }
 
-export function getSharedCloudToken(): string | null {
-  return readStorage(TOKEN_KEY);
+/** 应用壳在登录态变化时调用：注入/清空当前本地账号身份（清空即视为未登录，不再发共享请求） */
+export function setSharedIdentity(next: SharedIdentity | null): void {
+  identity = next && next.accountId ? next : null;
+  const waiters = identityWaiters;
+  identityWaiters = [];
+  for (const wake of waiters) wake();
 }
 
-export function getSharedCloudAccount(): SharedCloudAccount | null {
-  const raw = readStorage(ACCOUNT_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as SharedCloudAccount;
-  } catch {
-    return null;
-  }
+/** 等登录态就绪：只在「应用壳还没注入身份」这一瞬间用到，不是失败兜底 */
+function waitForIdentity(timeoutMs = 6000): Promise<SharedIdentity | null> {
+  if (identity) return Promise.resolve(identity);
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      resolve(identity);
+    };
+    identityWaiters.push(finish);
+    window.setTimeout(finish, timeoutMs);
+  });
 }
 
-export function setSharedCloudSession(token: string, account: SharedCloudAccount): void {
-  writeStorage(TOKEN_KEY, token);
-  writeStorage(ACCOUNT_KEY, JSON.stringify(account));
-}
-
-export function clearSharedCloudSession(): void {
-  writeStorage(TOKEN_KEY, null);
-  writeStorage(ACCOUNT_KEY, null);
-}
-
-export function isSharedCloudSignedIn(): boolean {
-  return Boolean(getSharedCloudToken());
+export function hasSharedIdentity(): boolean {
+  return identity !== null;
 }
 
 export function cloudBaseUrl(): string {
   return CLOUD_BASE_URL;
 }
 
-async function request<T>(path: string, init: RequestInit = {}, withAuth = true): Promise<T> {
-  const token = getSharedCloudToken();
-  if (withAuth && !token) throw new SharedCloudAuthError('请先登录云端共享账号');
-  const joiner = path.includes('?') ? '&' : '?';
-  const url = `${CLOUD_BASE_URL}${path}${joiner}sharecode=${encodeURIComponent(CLOUD_SHARE_CODE)}`;
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(withAuth && token ? { 'x-pd-account': token } : {}),
-        ...(init.headers || {}),
-      },
-    });
-  } catch {
-    throw new Error('连不上云端共享服务：请检查网络后重试');
-  }
-  const text = await response.text();
-  let body: unknown = null;
-  try {
-    body = text ? JSON.parse(text) : null;
-  } catch {
-    body = text;
-  }
-  if (response.status === 401) {
-    clearSharedCloudSession();
-    throw new SharedCloudAuthError('云端共享账号登录已失效，请重新登录');
-  }
-  if (!response.ok) {
-    const message = body && typeof body === 'object' && 'error' in body ? String((body as { error: unknown }).error) : `云端返回 ${response.status}`;
-    throw new Error(message);
-  }
-  return body as T;
+function clientIdOf(current: SharedIdentity): string {
+  return `${deviceId()}#${current.accountId}`;
 }
 
-/** 手机号 / 邮箱 + 密码登录线上账号（与线上总后台同一套账号） */
-export async function loginSharedCloud(account: string, password: string): Promise<SharedCloudAccount> {
-  const result = await request<{ token?: string; account?: SharedCloudAccount; error?: string }>(
-    '/api/auth/password',
-    { method: 'POST', body: JSON.stringify({ account, password }) },
-    false,
-  );
-  if (!result?.token || !result.account) throw new Error(result?.error || '登录失败');
-  setSharedCloudSession(result.token, result.account);
-  return result.account;
+/** 随机 secret：只在首次注册时生成并落本地，换取会话的唯一凭据 */
+function ensureSecret(clientId: string): string {
+  const existing = readStorage(secretKey(clientId));
+  if (existing) return existing;
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  const created = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  writeStorage(secretKey(clientId), created);
+  return created;
+}
+
+function cloudUrl(path: string): string {
+  const joiner = path.includes('?') ? '&' : '?';
+  return `${CLOUD_BASE_URL}${path}${joiner}sharecode=${encodeURIComponent(CLOUD_SHARE_CODE)}`;
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+function errorOf(body: unknown, status: number): string {
+  if (body && typeof body === 'object' && 'error' in body) return String((body as { error: unknown }).error);
+  return `云端返回 ${status}`;
+}
+
+/**
+ * 确保拿到云端会话（无感）。
+ *
+ * 首次：云端按 `client_id` 建影子账号并返回 token；
+ * 之后：直接复用本地 token；token 过期时由 `request` 捕获 401 再走一次。
+ */
+export async function ensureSharedSession(force = false): Promise<string> {
+  const current = identity ?? (await waitForIdentity());
+  if (!current) throw new Error('本地账号尚未就绪');
+  const clientId = clientIdOf(current);
+  if (!force) {
+    const cached = readStorage(tokenKey(clientId));
+    if (cached) return cached;
+  }
+  if (sessionInflight) return sessionInflight;
+  const task = (async (): Promise<string> => {
+    const secret = ensureSecret(clientId);
+    let response: Response;
+    try {
+      response = await fetch(cloudUrl('/api/shared-clients/session'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: clientId,
+          secret,
+          owner_name: current.name ?? '',
+          owner_email: current.email ?? '',
+        }),
+      });
+    } catch {
+      throw new Error('连不上云端共享服务：请检查网络后重试');
+    }
+    const body = await readBody(response);
+    if (!response.ok) throw new Error(errorOf(body, response.status));
+    const token = body && typeof body === 'object' && 'token' in body ? String((body as { token: unknown }).token) : '';
+    if (!token) throw new Error('云端未返回会话');
+    writeStorage(tokenKey(clientId), token);
+    return token;
+  })().finally(() => {
+    sessionInflight = null;
+  });
+  sessionInflight = task;
+  return task;
+}
+
+export function resetSharedSession(): void {
+  if (!identity) return;
+  writeStorage(tokenKey(clientIdOf(identity)), null);
+}
+
+/**
+ * 带身份的云端请求：自动确保会话；401 时重建会话并重试一次（token 过期自愈）。
+ * 只有网络/服务端真失败才会冒泡到 UI，正常路径用户看不到任何登录提示。
+ */
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const send = async (token: string): Promise<Response> => {
+    try {
+      return await fetch(cloudUrl(path), {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-pd-account': token,
+          ...(init.headers || {}),
+        },
+      });
+    } catch {
+      throw new Error('连不上云端共享服务：请检查网络后重试');
+    }
+  };
+
+  let token = await ensureSharedSession();
+  let response = await send(token);
+  if (response.status === 401) {
+    token = await ensureSharedSession(true);
+    response = await send(token);
+  }
+  const body = await readBody(response);
+  if (!response.ok) {
+    if (response.status === 401) throw new Error('云端共享会话已失效，请稍后重试');
+    throw new Error(errorOf(body, response.status));
+  }
+  return body as T;
 }
 
 /**
@@ -149,12 +231,7 @@ export async function publishSharedNotebook(input: {
   projectId?: number | null;
   updatedAt?: string | null;
 }): Promise<SharedNotebook> {
-  const clientRef = [
-    deviceId(),
-    'nb',
-    input.notebookId ?? 'local',
-    input.updatedAt ?? '',
-  ].join(':');
+  const clientRef = [deviceId(), 'nb', input.notebookId ?? 'local', input.updatedAt ?? ''].join(':');
   return request<SharedNotebook>('/api/shared-notebooks/publish', {
     method: 'POST',
     body: JSON.stringify({

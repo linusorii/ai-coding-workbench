@@ -728,9 +728,10 @@ try {
   );
   assert(
     'C-02z',
-    '表格下拉浮层位于弹窗之上（z-index 160 > 弹窗 50，elementFromPoint 命中浮层内部）',
-    popoverState && popoverState.zIndex === '160' &&
-      Number(popoverState.dialogZ) < Number(popoverState.zIndex) &&
+    '表格下拉浮层位于弹窗之上（层级由 layerStack 按嵌套深度分配：高于弹窗且 ≥ 基准 160，elementFromPoint 命中浮层内部）',
+    Boolean(popoverState) &&
+      Number(popoverState.zIndex) > Number(popoverState.dialogZ) &&
+      Number(popoverState.zIndex) >= 160 &&
       popoverState.hitInsidePopover === true,
     { zIndex: popoverState?.zIndex, dialogZ: popoverState?.dialogZ, hitInsidePopover: popoverState?.hitInsidePopover, hitTag: popoverState?.hitTag },
   );

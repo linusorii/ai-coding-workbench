@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Eye, MoreHorizontal, RefreshCw, Save, Share2 } from 'lucide-react';
+import { ChevronDown, Eye, RefreshCw, Save, Share2 } from 'lucide-react';
 import { useAuth } from '@/cloud/auth';
 import { saveSharedNotebookToGlobal } from '@/cloud/data';
 import type { SharedNotebook } from '@/cloud/types';
@@ -22,12 +22,10 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatDateTime } from '@/lib/datetime';
 import { useI18n, usePhrase } from '@/lib/i18n';
-import { richToText } from '@/lib/richtext';
 import { sharedSourceLabel } from '@/lib/sharedContent';
 import { useSharedResource } from '@/lib/sharedSync';
 import { isDesktopClient } from '@/lib/surface';
 import { createGlobalNotebook, updateNotebookContent } from '@/cloud/data';
-import { SharedCloudLoginBar } from '@/components/shared/SharedCloudLoginBar';
 
 /**
  * 顶栏「共享记事本」按钮与弹窗：
@@ -116,7 +114,6 @@ export function SharedNotebooksButton() {
           className="overflow-hidden p-0"
         >
           <div className="flex flex-col" style={{ height: 'min(60vh, calc(100vh - 140px))' }}>
-            {isDesktopClient() ? <SharedCloudLoginBar onSignedIn={() => void manualSync()} /> : null}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-3 py-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-1">
@@ -170,80 +167,51 @@ export function SharedNotebooksButton() {
                   </p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-1">
-                  {items.map((item) => {
-                    const excerpt = richToText(item.content).replace(/\s+/g, ' ').trim();
-                    return (
-                      <article
-                        key={item.id}
-                        data-shared-notebook-card={item.id}
-                        className="group flex items-start gap-2 rounded-md border border-line bg-surface px-2.5 py-2 transition-colors hover:border-line-strong hover:bg-hover"
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {items.map((item) => (
+                    <div
+                      key={item.id}
+                      data-shared-notebook-card={item.id}
+                      className="group/nb flex items-center gap-0.5 rounded-md border border-line bg-surface pl-2.5 pr-1 text-[12px] text-ink-1 transition-colors hover:border-line-strong"
+                    >
+                      <button
+                        type="button"
+                        data-shared-notebook-view={item.id}
+                        onClick={() => setViewing(item)}
+                        className="max-w-[200px] truncate py-1.5"
+                        title={item.name}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="truncate text-[12px] font-medium text-ink-1">{item.name}</span>
-                            <span
-                              data-shared-source={item.source_kind}
-                              className={
-                                item.source_kind === 'platform'
-                                  ? 'rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-medium text-brand-strong'
-                                  : 'rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-ink-2'
-                              }
-                            >
-                              {tr(sharedSourceLabel(item.source_kind))}
-                            </span>
-                            {item.source_context ? (
-                              <span className="text-[10.5px] text-ink-3">{item.source_context}</span>
-                            ) : null}
-                          </div>
-                          <p className="mt-0.5 line-clamp-1 text-[11.5px] leading-5 text-ink-2">
-                            {excerpt || tr('（无文字内容）')}
-                          </p>
-                          <div className="mt-0.5 flex items-center gap-2 text-[10.5px] text-ink-3">
-                            <span className="font-mono">{item.code}</span>
-                            <span>{formatDateTime(item.updated_at)}</span>
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
+                        {item.name}
+                      </button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
                           <button
                             type="button"
-                            data-shared-notebook-view={item.id}
-                            onClick={() => setViewing(item)}
-                            className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[11.5px] text-ink-2 transition-colors hover:bg-hover hover:text-ink-1"
+                            data-shared-notebook-more={item.id}
+                            aria-label={tr('更多操作')}
+                            title={tr('更多操作')}
+                            className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
                           >
-                            <Eye size={12} /> {tr('查看')}
+                            <ChevronDown size={12} />
                           </button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                data-shared-notebook-more={item.id}
-                                aria-label={tr('更多操作')}
-                                title={tr('更多操作')}
-                                className="grid h-6 w-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink-1"
-                              >
-                                <MoreHorizontal size={14} />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48">
-                              <DropdownMenuItem data-shared-notebook-action="view" onSelect={() => setViewing(item)}>
-                                <Eye size={14} className="mr-2" /> {tr('查看内容')}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                data-shared-notebook-action="save"
-                                disabled={savingId === item.id}
-                                onSelect={() => {
-                                  void saveToMine(item);
-                                }}
-                              >
-                                <Save size={14} className="mr-2" /> {tr('保存到我的全局记事本')}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </article>
-                    );
-                  })}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52">
+                          <DropdownMenuItem data-shared-notebook-action="view" onSelect={() => setViewing(item)}>
+                            <Eye size={14} className="mr-2" /> {tr('查看内容')}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            data-shared-notebook-action="save"
+                            disabled={savingId === item.id}
+                            onSelect={() => {
+                              void saveToMine(item);
+                            }}
+                          >
+                            <Save size={14} className="mr-2" /> {tr('保存到我的全局记事本')}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

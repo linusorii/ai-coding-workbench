@@ -7,8 +7,10 @@
  *   80-90 业务自建弹窗：项目 / 集合信息、原图预览触发器、记事本面板、最大化编辑器
  *   100   内嵌浏览器全屏弹窗
  *   120   登录门槛（工作台之上）
- *   160   浮动菜单（Popover / DropdownMenu / Select / ContextMenu / HoverCard / Tooltip / Menubar）
- *          —— 任何弹窗里打开的菜单都必须压过该弹窗，因此固定高于所有弹窗层级
+ *   160+  浮层基准层级（Popover / DropdownMenu / Select / ContextMenu / HoverCard / Tooltip /
+ *         Menubar / Dialog / AlertDialog 与业务自建浮层）——**不再固定**，由 `src/lib/layerDepth.ts`
+ *         按嵌套深度分配（160 + depth×10）：容器浮层里的子弹窗/菜单自动高一层。
+ *         新浮层请用 `useLayerZIndex()`，不要自己写死 z 值（否则会出现「子层被容器遮挡」）。
  *   190   附件 hover 缩略图 / 文件信息卡
  *   200   附件原图预览（最高层弹窗）
  *

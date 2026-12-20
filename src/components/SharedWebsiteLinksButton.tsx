@@ -14,7 +14,6 @@ import {
 import { useAuth } from '@/cloud/auth';
 import { saveSharedWebsiteLinkToCommon } from '@/cloud/data';
 import type { SharedWebsiteLink, WebsiteLink } from '@/cloud/types';
-import { SharedCloudLoginBar } from '@/components/shared/SharedCloudLoginBar';
 import { WebsiteBrowserDialog } from '@/components/websites/WebsiteBrowserDialog';
 import {
   SHARED_WEBSITE_LINK_GRID,
@@ -180,7 +179,6 @@ export function SharedWebsiteLinksButton() {
           className="overflow-hidden p-0"
         >
           <div className="flex max-h-[min(640px,calc(100vh-140px))] flex-col">
-            {isDesktopClient() ? <SharedCloudLoginBar onSignedIn={() => void manualSync()} /> : null}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-4 py-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-1">

@@ -1,0 +1,165 @@
+{
+  "suite": "layer-stacking",
+  "assertions": [
+    {
+      "id": "L-00",
+      "desc": "本地账号登录后进入工作台（层级用例前置）",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hasToken": true
+      }
+    },
+    {
+      "id": "L-01",
+      "desc": "全局记事本弹窗（Popover）里打开记事本编辑器，编辑器在容器之上且可点击",
+      "ok": true,
+      "detail": {
+        "popover": {
+          "z": 160,
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 695,
+            "y": 87,
+            "w": 532,
+            "h": 107
+          }
+        },
+        "editor": {
+          "z": 170,
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 220,
+            "y": 232,
+            "w": 880,
+            "h": 377
+          }
+        },
+        "noteButton": {
+          "name": "修改字段名遵守：全层对齐"
+        }
+      }
+    },
+    {
+      "id": "L-03a",
+      "desc": "记事本编辑器与容器的层级差为嵌套步长（+10）",
+      "ok": true,
+      "detail": {
+        "popover": 160,
+        "editor": 170
+      }
+    },
+    {
+      "id": "L-02",
+      "desc": "提示词内容编辑弹窗里打开表格菜单，菜单在弹窗之上且可点击",
+      "ok": true,
+      "detail": {
+        "openedCell": true,
+        "cellDialog": {
+          "z": 161,
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 220,
+            "y": 212,
+            "w": 880,
+            "h": 417
+          }
+        },
+        "tablePopover": {
+          "z": 170,
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 465,
+            "y": 298,
+            "w": 244,
+            "h": 478
+          }
+        }
+      }
+    },
+    {
+      "id": "L-03b",
+      "desc": "子层与容器的层级差为正且不超过一个步长（由统一规则分配，无固定魔数）",
+      "ok": true,
+      "detail": {
+        "dialog": 161,
+        "popover": 170,
+        "delta": 9
+      }
+    },
+    {
+      "id": "L-04",
+      "desc": "全流程无渲染进程异常",
+      "ok": true,
+      "detail": {
+        "pageErrors": []
+      }
+    }
+  ],
+  "evidence": {
+    "notebook": {
+      "popover": {
+        "z": 160,
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 695,
+          "y": 87,
+          "w": 532,
+          "h": 107
+        }
+      },
+      "editor": {
+        "z": 170,
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 220,
+          "y": 232,
+          "w": 880,
+          "h": 377
+        }
+      },
+      "noteButton": {
+        "name": "修改字段名遵守：全层对齐"
+      }
+    },
+    "tableMenu": {
+      "openedCell": true,
+      "cellDialog": {
+        "z": 161,
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 220,
+          "y": 212,
+          "w": 880,
+          "h": 417
+        }
+      },
+      "tablePopover": {
+        "z": 170,
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 465,
+          "y": 298,
+          "w": 244,
+          "h": 478
+        }
+      }
+    }
+  },
+  "fatal": null,
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "fatal": false
+  },
+  "logsTail": "\r\n[24092:1220/121605.818:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9397/devtools/browser/d08b8370-3b9c-45e2-996d-978384b0d18f\r\n"
+}

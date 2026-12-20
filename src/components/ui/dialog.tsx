@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { LayerScope, layerStyle, useLayerZIndex } from "@/lib/layerDepth"
 
 function Dialog({
   ...props
@@ -30,16 +31,19 @@ function DialogClose({
 
 function DialogOverlay({
   className,
+  style,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+  const z = useLayerZIndex()
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/40",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 bg-black/40",
         className
       )}
       {...props}
+      style={layerStyle(z, style)}
     />
   )
 }
@@ -55,18 +59,20 @@ function DialogContent({
   /** 需要强调层级时覆盖遮罩层样式（如嵌套的原图预览弹窗） */
   overlayClassName?: string
 }) {
+  const z = useLayerZIndex()
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "v-dialog-motion bg-surface text-ink-1 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border border-line p-6 shadow-pop outline-none sm:max-w-lg",
+          "v-dialog-motion bg-surface text-ink-1 fixed top-[50%] left-[50%] grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border border-line p-6 shadow-pop outline-none sm:max-w-lg",
           className
         )}
         {...props}
+        style={layerStyle(z + 1, props.style)}
       >
-        {children}
+        <LayerScope>{children}</LayerScope>
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

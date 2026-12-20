@@ -144,7 +144,7 @@ try {
     const res = await fetch('/api/auth/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'owner@example.com', code: codeData.code }) });
     const data = await res.json().catch(() => ({}));
     if (data.token) localStorage.setItem('promptdesk-account-token', data.token);
-    return { status: res.status, hasToken: Boolean(data.token) };
+    return { status: res.status, hasToken: Boolean(data.token), name: data.account?.name ?? '' };
   })()`);
   await send('Page.reload', { ignoreCache: true });
   await sleep(2800);
@@ -152,38 +152,38 @@ try {
   assert('S-00', '桌面客户端本地账号登录后进入工作台', localLogin.hasToken === true, localLogin);
 
   await ev(`document.querySelector('[data-shared-notebooks-trigger]')?.click()`);
-  await waitFor(() => ev(`!!document.querySelector('[data-shared-cloud-bar]')`), 10000, 200, '共享弹窗登录条');
+  await waitFor(() => ev(`!!document.querySelector('[data-shared-notebooks-popover]')`), 10000, 200, '共享记事本弹窗');
   const bar = await ev(`(() => {
-    const el = document.querySelector('[data-shared-cloud-bar]');
-    return { text: el.innerText.replace(/\\s+/g, ' ').trim().slice(0, 80), hasLogin: !!document.querySelector('[data-shared-cloud-login]') };
-  })()`);
-  assert('S-01', '共享记事本弹窗出现云端账号登录条（桌面端专属）', bar.hasLogin === true, bar);
-
-  await ev(`document.querySelector('[data-shared-cloud-login]')?.click()`);
-  await waitFor(() => ev(`!!document.querySelector('[data-shared-cloud-account]')`), 8000, 200, '登录对话框');
-  await ev(`(() => {
-    const set = (el, value) => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-      setter.call(el, value);
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+    const pop = document.querySelector('[data-shared-notebooks-popover]');
+    return {
+      hasLoginBar: !!document.querySelector('[data-shared-cloud-bar]'),
+      hasLoginButton: !!document.querySelector('[data-shared-cloud-login]'),
+      text: pop ? pop.innerText.replace(/\\s+/g, ' ').trim().slice(0, 140) : '',
     };
-    set(document.querySelector('[data-shared-cloud-account]'), ${JSON.stringify(PHONE)});
-    set(document.querySelector('[data-shared-cloud-password]'), ${JSON.stringify(PASSWORD)});
-    document.querySelector('[data-shared-cloud-submit]')?.click();
-    return true;
   })()`);
-  const signed = await waitFor(
-    async () => ev(`(() => {
-      const bar = document.querySelector('[data-shared-cloud-bar]');
-      return bar && !document.querySelector('[data-shared-cloud-login]') ? { text: bar.innerText.replace(/\\s+/g, ' ').trim().slice(0, 60) } : null;
-    })()`),
-    20000,
-    300,
-    '云端账号登录成功',
+  results.evidence.bar = bar;
+  assert(
+    'S-01',
+    '客户端共享弹窗没有任何登录入口，也没有身份错误提示（进工作台即视为已登录）',
+    bar.hasLoginBar === false &&
+      bar.hasLoginButton === false &&
+      !bar.text.includes('登录云端账号') &&
+      !bar.text.includes('尚未就绪'),
+    bar,
   );
-  const cloudLogin = await cloud('/api/auth/password', { method: 'POST', body: JSON.stringify({ account: PHONE, password: PASSWORD }) });
-  results.evidence.cloudToken = cloudLogin.body?.token ?? '';
-  assert('S-02', '用线上账号（手机号+密码）登录成功，登录条显示账号', Boolean(signed.text) && Boolean(results.evidence.cloudToken), signed);
+
+  /* 云端管理员会话只用于验收读取后台（客户端自身不登录） */
+  const adminLogin = await cloud('/api/auth/password', {
+    method: 'POST',
+    body: JSON.stringify({ account: PHONE, password: PASSWORD }),
+  });
+  results.evidence.cloudToken = adminLogin.body?.token ?? '';
+  const accountsBefore = await cloud('/api/admin/accounts');
+  const deviceBefore = (Array.isArray(accountsBefore.body) ? accountsBefore.body : []).filter((row) => row.provider === 'device');
+  const beforeRows0 = await cloud('/api/admin/shared-notebooks');
+  const beforeIds0 = new Set((Array.isArray(beforeRows0.body) ? beforeRows0.body : []).map((row) => row.id));
+  results.evidence.before = { deviceAccounts: deviceBefore.length, sharedRows: beforeIds0.size };
+  assert('S-02', '验收前置：云端管理员会话可用（仅验收读取后台，客户端不登录）', Boolean(results.evidence.cloudToken), { hasToken: Boolean(results.evidence.cloudToken) });
 
   /* 从本地记事本菜单分享：记事本在项目详情页（种子库项目 12 有记事本） */
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
@@ -199,8 +199,7 @@ try {
   })()`);
   await waitFor(() => ev(`!!document.querySelector('[data-notebook-action="share"]')`), 6000, 150, '记事本分享菜单项');
   /* 分享前记录线上后台已有 id 与本地全局记事本数量：分享后按差集精确锁定本次新增，不受历史数据干扰 */
-  const beforeRows = await cloud('/api/admin/shared-notebooks');
-  const beforeIds = new Set((Array.isArray(beforeRows.body) ? beforeRows.body : []).map((row) => row.id));
+  const beforeIds = beforeIds0;
   /* 本地全局记事本计数：必须带账号会话头，裸 fetch 会 401 而读成 0 */
   const countLocalNotes =
     `(async () => {
@@ -233,6 +232,20 @@ try {
     '本地记事本分享后，线上后台新增一条待审核快照（code/名称/状态）',
     Boolean(snapshot) && snapshot.review_status === 'pending' && toastText.includes('已提交分享'),
     results.evidence.share,
+  );
+  const accountsAfter = await cloud('/api/admin/accounts');
+  const deviceAfter = (Array.isArray(accountsAfter.body) ? accountsAfter.body : []).filter((row) => row.provider === 'device');
+  results.evidence.deviceAccounts = { before: deviceBefore.length, after: deviceAfter.length, sample: deviceAfter.slice(-1)[0] ?? null };
+  /* 影子账号可能在弹窗自动同步时就已建立，因此按「与本机本地账号同名」判定，而不是按数量差 */
+  const mineDevice = deviceAfter.filter((row) => row.display_name === (localLogin.name || ''));
+  results.evidence.deviceAccountMine = mineDevice;
+  assert(
+    'S-03b',
+    '云端存在与本地账号对应的设备影子账号（provider=device、普通租户，不是管理员），用户无需登录',
+    deviceAfter.length >= 1 &&
+      mineDevice.length >= 1 &&
+      mineDevice.every((row) => row.provider === 'device' && row.account_type !== 'platform'),
+    { localName: localLogin.name, mine: mineDevice, total: deviceAfter.length },
   );
   assert('S-04', '全流程无渲染进程异常', pageErrors.length === 0, { pageErrors });
 
@@ -297,6 +310,69 @@ try {
     results.evidence.save,
   );
 
+  /* S-09：卡片样式与全局记事本一致——只有一个标题 + 更多操作下拉，没有来源标签/摘要/code 行 */
+  const cardStyle = await ev(`(() => {
+    const card = document.querySelector('[data-shared-notebook-card]');
+    if (!card) return null;
+    const buttons = [...card.querySelectorAll('button')];
+    const style = getComputedStyle(card);
+    return {
+      buttonCount: buttons.length,
+      titleText: (buttons[0]?.getAttribute('title') || buttons[0]?.innerText || '').trim(),
+      hasMore: !!card.querySelector('[data-shared-notebook-more]'),
+      hasSourceTag: !!card.querySelector('[data-shared-source]'),
+      text: card.innerText.replace(/\\s+/g, ' ').trim(),
+      fontSize: style.fontSize,
+      height: Math.round(card.getBoundingClientRect().height),
+      radius: style.borderRadius,
+    };
+  })()`);
+  results.evidence.cardStyle = cardStyle;
+  assert(
+    'S-09',
+    '共享记事本卡片与全局记事本同款：仅标题 + 更多操作下拉（无查看按钮/来源标签/摘要/code 行）',
+    Boolean(cardStyle) &&
+      cardStyle.buttonCount === 2 &&
+      cardStyle.hasMore === true &&
+      cardStyle.hasSourceTag === false &&
+      cardStyle.fontSize === '12px' &&
+      !cardStyle.text.includes('SN-') &&
+      cardStyle.height <= 34,
+    cardStyle,
+  );
+
+  /* S-08：刷新（等价重启渲染进程，localStorage 保留）后仍然免登录可用 */
+  const tokenBeforeReload = await ev(`Object.keys(localStorage).some((key) => key.startsWith('promptdesk.shared-cloud-token.v2.'))`);
+  await send('Page.reload', { ignoreCache: true });
+  await waitFor(() => ev(`!!document.querySelector('[data-shared-notebooks-trigger]')`), 30000, 400, '刷新后工作台');
+  await sleep(900);
+  await ev(`document.querySelector('[data-shared-notebooks-trigger]')?.click()`);
+  await waitFor(() => ev(`!!document.querySelector('[data-shared-sync-button]')`), 10000, 200, '刷新后共享弹窗');
+  const afterReload = await ev(`(() => ({
+    hasLoginBar: !!document.querySelector('[data-shared-cloud-bar]'),
+    hasLoginButton: !!document.querySelector('[data-shared-cloud-login]'),
+    hasToken: Object.keys(localStorage).some((key) => key.startsWith('promptdesk.shared-cloud-token.v2.')),
+    text: (document.querySelector('[data-shared-notebooks-popover]')?.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
+  }))()`);
+  await ev(`document.querySelector('[data-shared-sync-button]')?.click()`);
+  const syncedAfterReload = await waitFor(
+    () => ev(`document.querySelectorAll('[data-shared-notebook-card]').length > 0`),
+    30000,
+    400,
+    '刷新后同步',
+  ).catch(() => false);
+  results.evidence.reload = { tokenBeforeReload, afterReload, syncedAfterReload };
+  assert(
+    'S-08',
+    '刷新（模拟重启）后无需任何登录：会话仍在、无登录入口、同步可用',
+    tokenBeforeReload === true &&
+      afterReload.hasLoginBar === false &&
+      afterReload.hasLoginButton === false &&
+      afterReload.hasToken === true &&
+      !afterReload.text.includes('登录云端账号') &&
+      Boolean(syncedAfterReload),
+    results.evidence.reload,
+  );
 
 } catch (error) {
   results.fatal = error instanceof Error ? error.stack ?? error.message : String(error);
@@ -310,6 +386,19 @@ try {
     } catch (error) {
       results.evidence.cleanFailed = String(error).slice(0, 160);
     }
+  }
+  /* 云端收尾：停用本次验收新建的设备影子账号（真实用户客户端会自建自己的身份） */
+  try {
+    const mine = results.evidence.deviceAccountMine ?? [];
+    for (const row of mine) {
+      const res = await cloud(`/api/admin/accounts/${encodeURIComponent(row.owner_id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'disabled', reason: '验收创建的设备影子账号，测试完成后停用' }),
+      });
+      results.evidence.disabledDevice = [...(results.evidence.disabledDevice ?? []), { id: row.owner_id, status: res.status }];
+    }
+  } catch (error) {
+    results.evidence.disableDeviceFailed = String(error).slice(0, 160);
   }
   try { ws?.close(); } catch {}
   try { child.kill('SIGKILL'); } catch {}
