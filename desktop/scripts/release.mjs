@@ -82,8 +82,10 @@ const config = {
   electronVersion: electronVersion(),
   asar: true,
   npmRebuild: false,
-  /* 自动更新的发布源：electron-builder 据此生成 latest.yml（--publish never 时只落盘不上传） */
-  publish: [{ provider: 'github', owner: 'lwaaron', repo: 'ai-coding-workbench' }],
+  /* 自动更新的发布源：electron-builder 据此生成 latest.yml 与打进包的 app-update.yml。
+     仓库标识只认 product.json 的 github 段（与官网下载接口同一处真源），不要再写死 owner ——
+     写错的 owner 会让客户端的自动更新去找一个不存在的仓库（404 且无从察觉）。 */
+  publish: [{ provider: 'github', owner: product.github?.owner ?? '', repo: product.github?.repo ?? '' }],
   /* 打包内容完全以 stageApp() 的暂存目录为准：新增主进程模块无需再维护第二份文件清单 */
   files: ['**/*'],
   ...(electronMirror
