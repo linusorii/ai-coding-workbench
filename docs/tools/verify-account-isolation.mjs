@@ -39,13 +39,13 @@ const EMPTY_DB = JSON.stringify({
 });
 
 let portSeq = 42491;
-const boot = async (home, dbContent = null) => {
+const boot = async (home, dbContent = null, extraEnv = {}) => {
   mkdirSync(join(home, 'data'), { recursive: true });
   if (dbContent !== null) writeFileSync(join(home, 'data', 'db.json'), dbContent);
   const port = portSeq++;
   const child = spawn(process.execPath, ['server/local-api.mjs'], {
     cwd: ROOT,
-    env: { ...process.env, PD_HOME: home, PD_API_PORT: String(port) },
+    env: { ...process.env, PD_HOME: home, PD_API_PORT: String(port), ...extraEnv },
     stdio: 'ignore',
   });
   await sleep(2600);
@@ -169,6 +169,69 @@ if (!existsSync(CURRENT)) {
   });
   await serverC.stop();
   rmSync(homeC, { recursive: true, force: true });
+}
+
+/* ---- E/F/G：种子管理员的凭据补空（只补空、绝不覆盖、未配置不生效）---- */
+const SEED_DB = join(ROOT, 'server', 'seed', 'db.seed.json');
+const passwordLogin = async (port, account, password) => {
+  const res = await fetch(`http://127.0.0.1:${port}/api/auth/password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ account, password }),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, ok: Boolean(data.token) };
+};
+
+if (!existsSync(SEED_DB)) {
+  console.log('SKIP ACCT-E/F/G 找不到 server/seed/db.seed.json');
+} else {
+  const seed = JSON.parse(readFileSync(SEED_DB, 'utf8'));
+  const seedAdmin = (seed.accounts ?? []).find((a) => a.is_admin) ?? null;
+  const seedAccount = seedAdmin?.email ?? '';
+
+  /* G：未配置 PD_ADMIN_PASSWORD → 保持无哈希（默认行为不变） */
+  const homeG = mkdtempSync(join(tmpdir(), 'pd-acct-seed-plain-'));
+  const serverG = await boot(homeG, readFileSync(SEED_DB, 'utf8'));
+  const adminG = shape(serverG.read()?.accounts).find((a) => a.is_admin) ?? null;
+  const loginG = await passwordLogin(serverG.port, seedAccount, 'bootstrap-pass-1');
+  check(
+    'ACCT-G',
+    '未配置 PD_ADMIN_PASSWORD 时，种子管理员保持无哈希（默认行为不变）',
+    adminG?.hash === null && loginG.status === 401,
+    { hash: adminG?.hash ?? null, loginStatus: loginG.status },
+  );
+  await serverG.stop();
+  rmSync(homeG, { recursive: true, force: true });
+
+  /* E：配置 PD_ADMIN_PASSWORD 且哈希为空 → 补写一次，密码登录可用 */
+  const BOOTSTRAP = 'bootstrap-pass-1';
+  const homeE = mkdtempSync(join(tmpdir(), 'pd-acct-seed-fill-'));
+  const serverE = await boot(homeE, readFileSync(SEED_DB, 'utf8'), { PD_ADMIN_PASSWORD: BOOTSTRAP });
+  const adminE = shape(serverE.read()?.accounts).find((a) => a.is_admin) ?? null;
+  const loginE = await passwordLogin(serverE.port, seedAccount, BOOTSTRAP);
+  check(
+    'ACCT-E',
+    '种子管理员哈希为空且配置了 PD_ADMIN_PASSWORD 时补写一次，密码登录成功',
+    Boolean(adminE?.hash) && loginE.status === 200 && loginE.ok,
+    { hashFilled: Boolean(adminE?.hash), loginStatus: loginE.status },
+  );
+  const hashAfterE = adminE?.hash ?? null;
+  await serverE.stop();
+
+  /* F：库里已有哈希 → 换一个部署密码重启，哈希不变、原密码仍可用、新密码不生效 */
+  const serverF = await boot(homeE, null, { PD_ADMIN_PASSWORD: 'another-pass-2' });
+  const adminF = shape(serverF.read()?.accounts).find((a) => a.is_admin) ?? null;
+  const loginOld = await passwordLogin(serverF.port, seedAccount, BOOTSTRAP);
+  const loginNew = await passwordLogin(serverF.port, seedAccount, 'another-pass-2');
+  check(
+    'ACCT-F',
+    '已有密码哈希不被部署配置覆盖（只补空）：原密码可登录，新部署密码无效',
+    adminF?.hash === hashAfterE && loginOld.status === 200 && loginNew.status === 401,
+    { hashUnchanged: adminF?.hash === hashAfterE, oldPw: loginOld.status, newPw: loginNew.status },
+  );
+  await serverF.stop();
+  rmSync(homeE, { recursive: true, force: true });
 }
 
 console.log(

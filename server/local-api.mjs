@@ -1038,6 +1038,21 @@ function normalizeAccounts() {
     admin.status = 'active';
     admin.updated_at = stamp;
   }
+
+  /**
+   * 凭据补空（只在部署期显式配置 `PD_ADMIN_PASSWORD` 时生效）。
+   *
+   * 场景：云端种子里的管理员是**身份锚点**，本身可以没有 password_hash —— 这样从种子起的新沙箱
+   * 只能靠邮箱验证码登录，密码登录恒 401。而部署期配置原先只作用于「无管理员 + 有业务数据」的
+   * 旧库升级分支，对「种子里已有管理员记录」是空转：env 配了也不会生效。
+   *
+   * 规则：**只补空，绝不覆盖**。已有哈希说明密码由该账号自己设定过，部署配置不得冲掉它；
+   * 未配置时整段不执行，代码里依旧不出现任何具体人的身份。
+   */
+  if (SEED_ADMIN_PASSWORD && !admin.password_hash) {
+    admin.password_hash = hashPassword(SEED_ADMIN_PASSWORD);
+    admin.updated_at = stamp;
+  }
 }
 
 function publicAccount(account) {
