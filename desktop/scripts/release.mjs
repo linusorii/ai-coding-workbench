@@ -68,6 +68,10 @@ const NAME = product.name;
    它只改变下载来源：SHA-256 仍按 @electron/get 读取的官方 SHASUMS256.txt 校验，镜像内容不一致会直接失败。
    不设置该变量时行为与之前完全一致。 */
 const electronMirror = process.env.PD_ELECTRON_MIRROR?.trim();
+/* 离线 / 受限网络：直接用本地已解压的 Electron 目录（必须与 electronVersion 一致），
+   跳过从 GitHub 下载 zip 与 SHASUMS256 校验 —— 校验文件取不到时 electron-builder 会一直等，
+   表现为打包停在 packaging 阶段不动。设置该变量不影响默认行为。 */
+const electronDist = process.env.PD_ELECTRON_DIST?.trim();
 /* Linux 目标：
    · 在 Linux 上直接由 electron-builder 产出 AppImage + deb（fpm 由官方工具链提供）；
    · 在 Windows / macOS 上交叉构建时，AppImage 链路依赖 Linux 符号链接与 mksquashfs，无法在非 Linux 主机完成，
@@ -91,6 +95,7 @@ const config = {
   ...(electronMirror
     ? { electronDownload: { mirror: electronMirror.endsWith('/') ? electronMirror : `${electronMirror}/`, customDir: electronVersion() } }
     : {}),
+  ...(electronDist ? { electronDist } : {}),
   directories: { output: outDir, buildResources: buildDir },
   win: {
     target: ['nsis'],
