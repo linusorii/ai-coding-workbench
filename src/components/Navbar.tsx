@@ -40,8 +40,9 @@ import { hasPlatformAdminSurface } from '@/lib/surface';
 /**
  * 侧边导航：一级菜单分组 + 二级页面。
  *
- * 一级「AI项目」与「资源」是产品的主入口，默认展开；演示看板默认收起 —— 真实业务与示例数据
- * 在视觉上分层，避免把演示页当成功能页。
+ * 一级「AI项目」与「资源」是产品的主入口，默认展开。页面模版是原项目保留的 mock 页面，
+ * 不占一级分组，整体归属在账号菜单（低频工具区）内、数据与备份之上 ——
+ * 真实业务与示例数据在入口层级上就分开，避免把演示页当成功能页。
  */
 
 export const SIDEBAR_WIDTH = 185;
@@ -62,6 +63,17 @@ interface NavGroup {
   defaultOpen?: boolean;
 }
 
+/**
+ * 页面模版：4 个 mock 模板页的唯一真源。
+ * 入口只在账号菜单里，侧栏不再渲染 —— 不要在其它位置再复制这份清单。
+ */
+const TEMPLATE_PAGES: NavChild[] = [
+  { to: '/demo/overview', labelKey: 'overview', icon: LayoutDashboard },
+  { to: '/demo/analytics', labelKey: 'analytics', icon: BarChart3 },
+  { to: '/demo/reports', labelKey: 'reports', icon: FileBarChart2 },
+  { to: '/demo/customers', labelKey: 'customers', icon: Users },
+];
+
 const GROUPS: NavGroup[] = [
   {
     key: 'ai',
@@ -74,16 +86,6 @@ const GROUPS: NavGroup[] = [
     labelKey: 'resources',
     defaultOpen: true,
     children: [{ to: '/websites', labelKey: 'websites', icon: Globe }],
-  },
-  {
-    key: 'demo',
-    labelKey: 'templates',
-    children: [
-      { to: '/demo/overview', labelKey: 'overview', icon: LayoutDashboard },
-      { to: '/demo/analytics', labelKey: 'analytics', icon: BarChart3 },
-      { to: '/demo/reports', labelKey: 'reports', icon: FileBarChart2 },
-      { to: '/demo/customers', labelKey: 'customers', icon: Users },
-    ],
   },
 ];
 
@@ -125,6 +127,8 @@ function SidebarBody({
   const update = useDesktopUpdate();
   const { t } = useI18n();
   const a = t.account;
+  /* 平台总后台入口：仅浏览器/线上形态且当前账号是管理员时出现，客户端没有后台 */
+  const adminEntry = !LOCAL_MODE && hasPlatformAdminSurface() && isAdmin;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => readOpen());
   /* 退出登录的二次确认：两个入口（本机 / 在线）共用一个弹窗 */
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -310,9 +314,35 @@ function SidebarBody({
             <DropdownMenuLabel className="text-[11px] font-normal text-ink-3">
               {LOCAL_MODE ? a.localClient : isAdmin ? a.admin : a.tenant}
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {/* 页面模版：低频 mock 页面整体归属账号菜单，固定排在本机功能（数据与备份）之上 */}
+            <DropdownMenuLabel data-account-templates="" className="text-[11px] font-normal text-ink-3">
+              {t.nav.templates}
+            </DropdownMenuLabel>
+            {TEMPLATE_PAGES.map((page) => {
+              const PageIcon = page.icon;
+              return (
+                <DropdownMenuItem
+                  key={page.to}
+                  data-account-page={page.to}
+                  onSelect={() => {
+                    navigate(page.to);
+                    onNavigate?.();
+                  }}
+                >
+                  <PageIcon size={15} className="mr-2" /> {t.nav[page.labelKey]}
+                </DropdownMenuItem>
+              );
+            })}
+            <DropdownMenuSeparator />
             {LOCAL_MODE ? (
               <>
-                <DropdownMenuItem onSelect={() => navigate('/data')}>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    navigate('/data');
+                    onNavigate?.();
+                  }}
+                >
                   <Database size={15} className="mr-2" /> {t.nav.dataBackup}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -379,24 +409,21 @@ function SidebarBody({
                     ) : null}
                   </DropdownMenuItem>
                 ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem data-signout="" onSelect={() => setSignOutOpen(true)}>
-                  <LogOut size={15} className="mr-2" /> {a.logout}
-                </DropdownMenuItem>
               </>
-            ) : (
-              <>
-                {hasPlatformAdminSurface() && isAdmin ? (
-                  <DropdownMenuItem onSelect={() => navigate('/admin')}>
-                    <ShieldCheck size={15} className="mr-2" /> {t.topbar.admin}
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem data-signout="" onSelect={() => setSignOutOpen(true)}>
-                  <LogOut size={15} className="mr-2" /> {a.logout}
-                </DropdownMenuItem>
-              </>
-            )}
+            ) : adminEntry ? (
+              <DropdownMenuItem
+                onSelect={() => {
+                  navigate('/admin');
+                  onNavigate?.();
+                }}
+              >
+                <ShieldCheck size={15} className="mr-2" /> {t.topbar.admin}
+              </DropdownMenuItem>
+            ) : null}
+            {(LOCAL_MODE || adminEntry) ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem data-signout="" onSelect={() => setSignOutOpen(true)}>
+              <LogOut size={15} className="mr-2" /> {a.logout}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

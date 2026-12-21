@@ -557,13 +557,49 @@ try {
     const groups = [...document.querySelectorAll('[data-nav-group]')].map((b) => ({ key: b.getAttribute('data-nav-group'), label: b.innerText.trim(), expanded: b.getAttribute('aria-expanded') }));
     const res = document.querySelector('[data-nav-group="resources"]');
     const children = res ? [...res.parentElement.querySelectorAll('a')].map((a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })) : [];
-    return { groups, children };
+    const demoLinks = [...document.querySelectorAll('[data-app-sidebar] a[href^="/demo/"]')].map((a) => a.getAttribute('href'));
+    return { groups, children, demoLinks };
   })()`);
-  assert('N-01', '侧栏一级顺序 AI项目 → 资源 → 页面模版，资源下唯一二级「网站链接」(/websites) 且默认展开', (
-    JSON.stringify(nav.groups.map((g) => g.label)) === JSON.stringify(['AI项目', '资源', '页面模版']) &&
+  assert('N-01', '侧栏一级只剩 AI项目 → 资源（页面模版不再占分组）；资源下唯一二级「网站链接」(/websites) 且默认展开', (
+    JSON.stringify(nav.groups.map((g) => g.label)) === JSON.stringify(['AI项目', '资源']) &&
     nav.groups.find((g) => g.key === 'resources')?.expanded === 'true' &&
-    nav.children.length === 1 && nav.children[0].href === '/websites' && nav.children[0].text === '网站链接'
+    nav.children.length === 1 && nav.children[0].href === '/websites' && nav.children[0].text === '网站链接' &&
+    nav.demoLinks.length === 0
   ), nav);
+
+  /* N-01b 页面模版整体归属账号菜单：分组标题 + 4 项，位置在「数据与备份」之上 */
+  await click('[data-account-menu]');
+  await waitFor(() => ev(`!!document.querySelector('[data-account-page]')`), 6000, 120, '账号菜单页面模版分组');
+  const accountTemplates = await evJson(`(() => {
+    const menu = document.querySelector('[role="menu"]');
+    const label = menu?.querySelector('[data-account-templates]');
+    const pages = [...(menu?.querySelectorAll('[data-account-page]') || [])];
+    const items = [...(menu?.querySelectorAll('[role="menuitem"]') || [])];
+    const dataBackup = items.find((el) => (el.textContent || '').trim() === '数据与备份');
+    return {
+      label: (label?.textContent || '').trim(),
+      labelRole: label?.getAttribute('role') || 'none',
+      links: pages.map((el) => ({ to: el.getAttribute('data-account-page'), text: (el.textContent || '').trim() })),
+      itemTexts: items.map((el) => (el.textContent || '').trim()),
+      labelY: label ? label.getBoundingClientRect().top : null,
+      firstPageY: pages.length ? pages[0].getBoundingClientRect().top : null,
+      dataBackupY: dataBackup ? dataBackup.getBoundingClientRect().top : null,
+    };
+  })()`);
+  assert('N-01b', '账号菜单内「页面模版」是分组标题（非菜单项），下辖 运营概览/分析/报表/客户，整体位于「数据与备份」上方', (
+    accountTemplates.label === '页面模版' &&
+    accountTemplates.labelRole !== 'menuitem' &&
+    JSON.stringify(accountTemplates.links.map((l) => l.to)) === JSON.stringify(['/demo/overview', '/demo/analytics', '/demo/reports', '/demo/customers']) &&
+    JSON.stringify(accountTemplates.links.map((l) => l.text)) === JSON.stringify(['运营概览', '分析', '报表', '客户']) &&
+    accountTemplates.dataBackupY !== null &&
+    accountTemplates.labelY < accountTemplates.dataBackupY &&
+    accountTemplates.firstPageY < accountTemplates.dataBackupY &&
+    accountTemplates.itemTexts.slice(0, 4).join('|') === '运营概览|分析|报表|客户'
+  ), accountTemplates);
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await waitFor(() => ev(`!document.querySelector('[data-account-page]')`).catch(() => false), 4000, 120, '账号菜单关闭').catch(() => {});
+  await sleep(200);
 
   await click('a[href="/websites"]');
   await waitFor(() => ev(`location.pathname === '/websites' && !!document.querySelector('[data-website-card], [data-app-main] h1')`), 8000, 150, '进入网站链接');

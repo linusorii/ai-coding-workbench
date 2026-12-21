@@ -335,9 +335,9 @@ async function main() {
     })),
     tenantVisible: (document.querySelector('nav[aria-label="面包屑"]')?.innerText || '').includes('验收租户'),
   })`);
-  assert('D-05a', '侧栏 185px、一级分组（AI项目/资源/页面模版）无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft',
+  assert('D-05a', '侧栏 185px、一级分组（AI项目/资源）无图标、选中项无左侧竖条、收起按钮为 shadcn PanelLeft',
     Math.round(chrome.sidebarWidth) === 185 &&
-      chrome.groupCount === 3 &&
+      chrome.groupCount === 2 &&
       chrome.groupIcons.every((count) => count === 0) &&
       chrome.activeBar === false &&
       chrome.activeBg !== 'rgba(0, 0, 0, 0)' &&
@@ -359,13 +359,13 @@ async function main() {
 
   /* D-05c 收起/展开宽度 48↔185 */
   await ev(`document.querySelector('[data-app-topbar] button[aria-label="收起侧边栏"]').click()`);
-  await waitFor(() => ev(`Math.round(document.querySelector('[data-app-sidebar]').getBoundingClientRect().width) === 48 && document.querySelectorAll('[data-app-sidebar] a').length === 8`), 5000, 100, '侧栏收起 48 且扁平化入口');
+  await waitFor(() => ev(`Math.round(document.querySelector('[data-app-sidebar]').getBoundingClientRect().width) === 48 && document.querySelectorAll('[data-app-sidebar] a').length === 4`), 5000, 100, '侧栏收起 48 且扁平化入口');
   await sleep(350);
   const collapsedWidth = await evJson(`document.querySelector('[data-app-sidebar]').getBoundingClientRect().width`);
   const collapsedLinks = await evJson(`document.querySelectorAll('[data-app-sidebar] a').length`);
   await ev(`document.querySelector('[data-app-topbar] button[aria-label="展开侧边栏"]').click()`);
   await waitFor(() => ev(`Math.round(document.querySelector('[data-app-sidebar]').getBoundingClientRect().width) === 185`), 4000, 100, '侧栏展开 185');
-  assert('D-05c', '收起/展开宽度 48↔185，收起态仍有二级入口图标', Math.round(collapsedWidth) === 48 && collapsedLinks === 8, { collapsedWidth, collapsedLinks });
+  assert('D-05c', '收起/展开宽度 48↔185，收起态仍有二级入口图标（AI项目/资源/数据与备份/设置）', Math.round(collapsedWidth) === 48 && collapsedLinks === 4, { collapsedWidth, collapsedLinks });
 
   /* D-05d 面包屑悬停提亮（用 CDP 强制 :hover，避免鼠标坐标受窗口缩放影响） */
   await send('DOM.enable');
@@ -412,19 +412,17 @@ async function main() {
     darkInfo,
   );
 
-  /* D-05g 设置从页面模版移出为一级独立菜单 */
-  await ev(`(() => { const b = [...document.querySelectorAll('[data-nav-group]')].find((x) => x.innerText.trim() === '页面模版'); b?.click(); return !!b; })()`);
-  await waitFor(() => ev(`[...document.querySelectorAll('[data-nav-group]')].find((x) => x.innerText.trim() === '页面模版')?.parentElement.querySelectorAll('a').length === 4`), 4000, 100, '页面模版展开 4 项');
+  /* D-05g 设置/数据备份仍为一级独立菜单；页面模版不再占侧栏分组与链接 */
   const settingsNav = await evJson(`({
     direct: (() => { const a = document.querySelector('[data-nav-direct="settings"]'); if (!a) return null; return { text: a.textContent.trim(), href: a.getAttribute('href'), svg: a.querySelectorAll('svg').length, topLevel: !a.closest('[data-nav-group]') }; })(),
     dataDirect: (() => { const a = document.querySelector('[data-nav-direct="data"]'); if (!a) return null; return { text: a.textContent.trim(), href: a.getAttribute('href'), svg: a.querySelectorAll('svg').length, topLevel: !a.closest('[data-nav-group]') }; })(),
     directOrder: [...document.querySelectorAll('[data-nav-direct]')].map((a) => ({ id: a.dataset.navDirect, text: a.textContent.trim() })),
-    demoSettingsLink: !!document.querySelector('[data-nav-group="demo"]')?.parentElement.querySelector('a[href="/settings"], a[href="/demo/settings"]'),
-    demoChildren: [...document.querySelectorAll('[data-nav-group="demo"]')].flatMap((b) => [...b.parentElement.querySelectorAll('a')].map((a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() }))),
+    demoGroup: !!document.querySelector('[data-nav-group="demo"]'),
+    demoLinks: [...document.querySelectorAll('[data-app-sidebar] a[href^="/demo/"]')].map((a) => a.getAttribute('href')),
     groupLabels: [...document.querySelectorAll('[data-nav-group]')].map((b) => b.innerText.trim()),
     topbarButtons: [...document.querySelectorAll('[data-app-topbar] button')].map((b) => (b.textContent || '').trim()).filter(Boolean),
   })`);
-  assert('D-05g', '设置与数据备份都是一级独立菜单（数据与备份在设置上方）；页面模版下只有 4 项；顶栏无数据与备份按钮',
+  assert('D-05g', '设置与数据备份都是一级独立菜单（数据与备份在设置上方）；侧栏无页面模版分组与 /demo 链接；顶栏无数据与备份按钮',
     settingsNav.direct?.text === '设置' &&
       settingsNav.direct?.href === '/settings' &&
       settingsNav.direct?.svg === 0 &&
@@ -436,12 +434,70 @@ async function main() {
       settingsNav.directOrder.length === 2 &&
       settingsNav.directOrder[0].id === 'data' &&
       settingsNav.directOrder[1].id === 'settings' &&
-      settingsNav.demoSettingsLink === false &&
-      settingsNav.demoChildren.length === 4 &&
-      !settingsNav.demoChildren.some((item) => item.href === '/settings' || item.href === '/demo/settings') &&
+      settingsNav.demoGroup === false &&
+      settingsNav.demoLinks.length === 0 &&
+      JSON.stringify(settingsNav.groupLabels) === JSON.stringify(['AI项目', '资源']) &&
       !settingsNav.topbarButtons.some((text) => /数据与备份|Data & Backup/.test(text)),
     settingsNav,
   );
+
+  /* D-05r 账号菜单：页面模版整体（标题 + 4 项）位于「数据与备份」之上，菜单不越出窗口 */
+  await ev(`(() => { const el = document.querySelector('[data-account-menu]'); if (!el) return false; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' })); return true; })()`);
+  await waitFor(() => ev(`!!document.querySelector('[data-account-page]')`), 6000, 120, '账号菜单页面模版分组');
+  await sleep(400);
+  const accountMenu = await evJson(`(() => {
+    const menu = document.querySelector('[role="menu"]');
+    const label = menu?.querySelector('[data-account-templates]');
+    const pages = [...(menu?.querySelectorAll('[data-account-page]') || [])];
+    const items = [...(menu?.querySelectorAll('[role="menuitem"]') || [])];
+    const dataBackup = items.find((el) => (el.textContent || '').trim() === '数据与备份');
+    const rect = menu ? menu.getBoundingClientRect() : null;
+    return {
+      label: (label?.textContent || '').trim(),
+      labelRole: label?.getAttribute('role') || 'none',
+      labelTop: label ? Math.round(label.getBoundingClientRect().top) : null,
+      pages: pages.map((el) => ({ to: el.getAttribute('data-account-page'), text: (el.textContent || '').trim(), top: Math.round(el.getBoundingClientRect().top) })),
+      itemTexts: items.map((el) => (el.textContent || '').trim()),
+      dataBackupTop: dataBackup ? Math.round(dataBackup.getBoundingClientRect().top) : null,
+      menuRect: rect ? { top: Math.round(rect.top), bottom: Math.round(rect.bottom), width: Math.round(rect.width), viewport: window.innerHeight } : null,
+    };
+  })()`);
+  assert('D-05r', '账号菜单「页面模版」分组（运营概览/分析/报表/客户）整体位于「数据与备份」上方，菜单 224px 且不越出窗口',
+    accountMenu.label === '页面模版' &&
+      accountMenu.labelRole !== 'menuitem' &&
+      JSON.stringify(accountMenu.pages.map((p) => p.to)) === JSON.stringify(['/demo/overview', '/demo/analytics', '/demo/reports', '/demo/customers']) &&
+      JSON.stringify(accountMenu.pages.map((p) => p.text)) === JSON.stringify(['运营概览', '分析', '报表', '客户']) &&
+      accountMenu.dataBackupTop !== null &&
+      accountMenu.labelTop < accountMenu.dataBackupTop &&
+      accountMenu.pages.every((p) => p.top < accountMenu.dataBackupTop) &&
+      accountMenu.itemTexts.slice(0, 4).join('|') === '运营概览|分析|报表|客户' &&
+      accountMenu.menuRect.width === 224 &&
+      accountMenu.menuRect.top >= 0 && accountMenu.menuRect.bottom <= accountMenu.menuRect.viewport,
+    accountMenu,
+  );
+
+  /* D-05s 从账号菜单进入「报表」：菜单关闭、路由命中、侧栏无选中项、面包屑「页面模版 › 报表」 */
+  await ev(`document.querySelector('[data-account-page="/demo/reports"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))`);
+  await waitFor(() => ev(`location.pathname === '/demo/reports'`), 12000, 150, '进入 /demo/reports');
+  await waitFor(() => ev(`!document.querySelector('[data-account-page]')`).catch(() => false), 5000, 120, '账号菜单关闭').catch(() => {});
+  const menuNav = await evJson(`({
+    path: location.pathname,
+    sidebarHasDemo: !!document.querySelector('[data-app-sidebar] a[href^="/demo/"]'),
+    sidebarActive: document.querySelectorAll('[data-app-sidebar] [data-nav-active="true"]').length,
+    crumbs: [...document.querySelectorAll('nav[aria-label="面包屑"] > span')].map((s) => ({ text: s.textContent.trim(), links: [...s.querySelectorAll('a')].map((a) => a.getAttribute('href')) })),
+  })`);
+  assert('D-05s', '账号菜单可进入页面模版：/demo/reports 渲染、菜单关闭、侧栏无选中项、面包屑「页面模版 › 报表」',
+    menuNav.path === '/demo/reports' &&
+      menuNav.sidebarHasDemo === false &&
+      menuNav.sidebarActive === 0 &&
+      menuNav.crumbs.length === 2 &&
+      menuNav.crumbs[0].text === '页面模版' &&
+      menuNav.crumbs[0].links.includes('/demo/overview') &&
+      menuNav.crumbs[1].text === '报表',
+    menuNav,
+  );
+  await ev(`location.href = '/projects'`);
+  await waitFor(() => ev(`location.pathname === '/projects' && !!document.querySelector('[data-project-card]')`), 15000, 200, '回到我的项目');
 
   /* D-05h 点击进入 /settings：面包屑只有设置；/demo/settings 重定向 */
   await ev(`document.querySelector('[data-nav-direct="settings"]').click()`);
@@ -454,14 +510,14 @@ async function main() {
     lang: document.documentElement.lang,
     dataLang: document.documentElement.dataset.language,
   })`);
-  assert('D-05h', '设置页为独立一级：面包屑只有「设置」，默认中文（zh-CN）',
+  assert('D-05h', '设置页为独立一级：面包屑只有「设置」，默认中文（zh-CN），4 个模块（无计费）',
     settingsHead.path === '/settings' &&
       settingsHead.h1 === '设置' &&
       settingsHead.crumbs.length === 1 &&
       settingsHead.crumbs[0] === '设置' &&
       settingsHead.lang === 'zh-CN' &&
       settingsHead.dataLang === 'zh' &&
-      settingsHead.tabs.length === 5,
+      settingsHead.tabs.length === 4,
     settingsHead,
   );
 
@@ -507,7 +563,7 @@ async function main() {
     navTexts: [...document.querySelectorAll('[data-app-sidebar]')].map((s) => s.innerText).join(' '),
   })`);
   await shot(`${PREFIX}-06-设置英文.png`);
-  assert('D-05j', '切英文后设置页 / 导航即时变英文并写入 vantage-language=en',
+  assert('D-05j', '切英文后设置页与侧栏即时变英文（页面模版已不在侧栏）并写入 vantage-language=en',
     enState.lang === 'en' &&
       enState.dataLang === 'en' &&
       enState.stored === 'en' &&
@@ -517,7 +573,7 @@ async function main() {
       enState.titles[1] === 'Language' &&
       enState.optionPressed.find((o) => o.id === 'en')?.pressed === 'true' &&
       enState.navTexts.includes('Settings') &&
-      enState.navTexts.includes('Page Templates'),
+      !enState.navTexts.includes('Page Templates'),
     enState,
   );
 
