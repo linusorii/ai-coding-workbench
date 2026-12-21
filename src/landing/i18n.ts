@@ -106,8 +106,6 @@ const EN = {
   'dl.file.loading': 'Fetching file name…',
   'dl.file.unavailable': 'Installer unavailable',
   'dl.missing': 'No installer for this platform in the latest release',
-  'dl.note':
-    'Click to start downloading the installer directly (saved immediately, no GitHub page detour). Links and version follow the latest tagged release on GitHub automatically.',
   'status.loading': 'Checking the latest version…',
   'status.ready': 'Latest version {version} · released {date}',
   'status.readyNoDate': 'Latest version {version}',
@@ -119,8 +117,6 @@ const EN = {
   'label.mac-x64': 'macOS build (Intel)',
 
   'footer.nav.label': 'Footer navigation',
-  'footer.open': 'Open workspace',
-  'footer.admin': 'Admin',
   'footer.copy': 'AI Creation Workstack · AI creation resource management',
   'footer.note': 'Download links update automatically from the latest GitHub Release',
 };
@@ -216,8 +212,6 @@ const ZH: Record<keyof typeof EN, string> = {
   'dl.file.loading': '正在获取文件名…',
   'dl.file.unavailable': '暂无法获取安装包名称',
   'dl.missing': '当前版本暂未提供该平台安装包',
-  'dl.note':
-    '点击即开始下载安装包（直接保存，不跳转 GitHub 页面）。链接与版本号自动跟随 GitHub 上最新 tag 的正式发布。',
   'status.loading': '正在获取最新版本…',
   'status.ready': '最新版本 {version} · {date} 发布',
   'status.readyNoDate': '最新版本 {version}',
@@ -229,8 +223,6 @@ const ZH: Record<keyof typeof EN, string> = {
   'label.mac-x64': 'macOS 版（Intel 芯片）',
 
   'footer.nav.label': '页脚导航',
-  'footer.open': '打开工作台',
-  'footer.admin': '管理后台',
   'footer.copy': 'AI创作工作栈 · AI创作资源管理',
   'footer.note': '下载地址随 GitHub 最新 Release 自动更新',
 };

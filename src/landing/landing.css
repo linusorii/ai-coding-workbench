@@ -700,15 +700,6 @@ html[data-os="mac"][data-arch="x64"] .dl-card[data-platform="mac-x64"] .dl-badge
   font-variant-numeric: tabular-nums;
 }
 
-.dl-note {
-  margin: 26px auto 0;
-  max-width: 640px;
-  text-align: center;
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: var(--ld-ink-3);
-}
-
 /* ------------------------------- 页脚 ------------------------------- */
 
 .site-footer {
