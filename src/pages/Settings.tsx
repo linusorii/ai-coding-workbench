@@ -1,25 +1,23 @@
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, CreditCard, KeyRound, Palette, SlidersHorizontal } from 'lucide-react';
+import { Bell, KeyRound, Palette, SlidersHorizontal } from 'lucide-react';
 import GeneralPanel from '@/components/settings/GeneralPanel';
 import AppearancePanel from '@/components/settings/AppearancePanel';
 import NotificationsPanel from '@/components/settings/NotificationsPanel';
 import ApiKeysPanel from '@/components/settings/ApiKeysPanel';
-import BillingPanel from '@/components/settings/BillingPanel';
 import { EXPO } from '@/components/settings/bits';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
 import type { Messages } from '@/lib/i18n';
 
-type TabId = 'general' | 'appearance' | 'notifications' | 'api-keys' | 'billing';
+type TabId = 'general' | 'appearance' | 'notifications' | 'api-keys';
 
 const TABS: ReadonlyArray<{ id: TabId; labelKey: keyof Messages['settings']['tabs']; icon: typeof Bell }> = [
   { id: 'general', labelKey: 'general', icon: SlidersHorizontal },
   { id: 'appearance', labelKey: 'appearance', icon: Palette },
   { id: 'notifications', labelKey: 'notifications', icon: Bell },
   { id: 'api-keys', labelKey: 'apiKeys', icon: KeyRound },
-  { id: 'billing', labelKey: 'billing', icon: CreditCard },
 ];
 
 const PANELS: Record<TabId, ComponentType> = {
@@ -27,7 +25,6 @@ const PANELS: Record<TabId, ComponentType> = {
   appearance: AppearancePanel,
   notifications: NotificationsPanel,
   'api-keys': ApiKeysPanel,
-  billing: BillingPanel,
 };
 
 /**
