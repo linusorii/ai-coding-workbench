@@ -858,9 +858,18 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** 内置平台总后台登录账号（邮箱或手机号均可登录，同一账号） */
-const BUILTIN_ADMIN_EMAIL = 'linusorii@gmail.com';
-const BUILTIN_ADMIN_PHONE = '16657165727';
-const BUILTIN_ADMIN_PASSWORD = 'lw123456@';
+/**
+ * 可选：为「全新实例」预置一个可登录的后台管理员（仅云端/自建部署用环境变量配置）。
+ *
+ * **代码里不允许出现任何具体人的身份**：桌面客户端是单用户本机应用，用户自己第一个
+ * 登录的账号就是数据主人；历史上这里硬编码了平台方的邮箱/手机/密码，导致
+ *   ① 每个新安装首次启动就带上了同一个人的身份；
+ *   ② 每次启动还会把数据主人改写成那个人（见 normalizeAccounts 的旧实现）。
+ */
+const SEED_ADMIN_EMAIL = (process.env.PD_ADMIN_EMAIL ?? '').trim();
+const SEED_ADMIN_PHONE = (process.env.PD_ADMIN_PHONE ?? '').trim();
+const SEED_ADMIN_PASSWORD = process.env.PD_ADMIN_PASSWORD ?? '';
+const SEED_ADMIN_NAME = (process.env.PD_ADMIN_NAME ?? '').trim() || '平台管理员';
 
 const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex');
 
@@ -888,6 +897,26 @@ function verifyPassword(password, stored) {
  * 本机工作区数据归属：账号在本地私有表里拥有的行数。
  * 用于把内置管理员身份绑定到已有本地数据的主人，避免出现「管理员登录后看不到本机数据」。
  */
+/**
+ * 本机是否已经有任何业务数据（用于区分「全新实例」与「旧版数据升级」）。
+ * 只有后者才需要一个占位管理员来接管数据。
+ */
+function hasAnyBusinessData() {
+  for (const key of [
+    'projects',
+    'project_groups',
+    'prompts',
+    'project_notebooks',
+    'prompt_files',
+    'website_groups',
+    'website_collections',
+    'website_links',
+  ]) {
+    if ((db[key] ?? []).length > 0) return true;
+  }
+  return false;
+}
+
 function accountDataCount(ownerId) {
   let count = 0;
   for (const key of [
@@ -936,13 +965,18 @@ function normalizeAccounts() {
     if (!('password_hash' in account)) account.password_hash = null;
     if (!('login_email' in account)) account.login_email = null;
   }
-  const emailKey = BUILTIN_ADMIN_EMAIL.toLowerCase();
-  let admin = db.accounts.find(
-    (account) =>
-      String(account.email ?? '').toLowerCase() === emailKey ||
-      String(account.login_email ?? '').toLowerCase() === emailKey ||
-      String(account.phone ?? '') === BUILTIN_ADMIN_PHONE,
-  );
+
+  /* 结构管理员：已标记 is_admin 的账号优先；否则按部署配置的种子身份匹配 */
+  let admin = db.accounts.find((account) => account.is_admin);
+  if (!admin && SEED_ADMIN_EMAIL) {
+    const key = SEED_ADMIN_EMAIL.toLowerCase();
+    admin = db.accounts.find(
+      (account) =>
+        String(account.email ?? '').toLowerCase() === key ||
+        String(account.login_email ?? '').toLowerCase() === key ||
+        (SEED_ADMIN_PHONE !== '' && String(account.phone ?? '') === SEED_ADMIN_PHONE),
+    );
+  }
 
   /* 空壳管理员（无本地数据）并入唯一的数据主人：迁移会话后删除空壳，身份与数据合一 */
   if (admin && accountDataCount(admin.id) === 0) {
@@ -959,27 +993,35 @@ function normalizeAccounts() {
     }
   }
 
-  /* 还没有管理员匹配：若本机只有唯一数据主人，直接绑定它，不再另起空壳账号 */
+  /* 还没有管理员匹配：若本机只有唯一数据主人，直接绑定它，不另起空壳账号 */
   if (!admin) {
     const dataOwners = db.accounts.filter((account) => accountDataCount(account.id) > 0);
     if (dataOwners.length === 1) admin = dataOwners[0];
   }
 
+  /**
+   * 全新实例（无账号、无业务数据）**不预建任何账号**：
+   * 首个登录的人由 makeAccount(isFirst) 自然成为管理员与数据主人。
+   * 预建「无主管理员」会让真正登录的人拿不到 is_admin，也会让空库天生带上别人身份。
+   */
+  if (!admin && db.accounts.length === 0 && !hasAnyBusinessData()) return;
+
+  /* 有业务数据却没有任何账号（旧版单机数据升级）：建一个**无凭据**的占位管理员接管数据 */
   if (!admin) {
     let seq = nextId('accounts');
     while (db.accounts.some((account) => account.id === `u${seq}`)) seq = nextId('accounts');
     admin = {
       id: `u${seq}`,
       seq,
-      email: BUILTIN_ADMIN_EMAIL,
+      email: SEED_ADMIN_EMAIL || null,
       login_email: null,
-      phone: BUILTIN_ADMIN_PHONE,
-      name: '平台管理员',
-      provider: 'email',
+      phone: SEED_ADMIN_PHONE || null,
+      name: SEED_ADMIN_NAME,
+      provider: 'local',
       status: 'active',
       is_admin: true,
       builtin: true,
-      password_hash: null,
+      password_hash: SEED_ADMIN_PASSWORD ? hashPassword(SEED_ADMIN_PASSWORD) : null,
       created_at: stamp,
       updated_at: stamp,
       last_login_at: null,
@@ -987,32 +1029,15 @@ function normalizeAccounts() {
     db.accounts.push(admin);
   }
 
-  /* 系统生成的占位邮箱（google@local.id / microsoft@local.id 等）换成管理员邮箱；
-     真人邮箱保持不变，仅额外记一个 login_email，保证原邮箱登录方式仍可用 */
-  const systemEmail = !admin.email || /@local\.id$/i.test(String(admin.email));
-  const nextEmail = systemEmail ? BUILTIN_ADMIN_EMAIL : admin.email;
-  const nextLoginEmail = systemEmail ? null : BUILTIN_ADMIN_EMAIL;
-  const nextName = /^(Google|Microsoft) 本机账号$/.test(String(admin.name ?? '')) ? '平台管理员' : admin.name;
-  let changed =
-    !admin.is_admin ||
-    admin.status !== 'active' ||
-    admin.email !== nextEmail ||
-    (admin.login_email ?? null) !== nextLoginEmail ||
-    admin.phone !== BUILTIN_ADMIN_PHONE ||
-    admin.name !== nextName ||
-    admin.builtin !== true;
-  admin.is_admin = true;
-  admin.builtin = true;
-  admin.status = 'active';
-  admin.email = nextEmail;
-  admin.login_email = nextLoginEmail;
-  admin.phone = BUILTIN_ADMIN_PHONE;
-  admin.name = nextName;
-  if (!verifyPassword(BUILTIN_ADMIN_PASSWORD, admin.password_hash)) {
-    admin.password_hash = hashPassword(BUILTIN_ADMIN_PASSWORD);
-    changed = true;
+  /**
+   * 只补结构，**绝不改写身份**：邮箱、手机、名字、密码属于用户，代码不得覆盖。
+   * 旧实现在这里把数据主人强行改成平台方身份，是「每个安装都显示同一个人」的直接原因。
+   */
+  if (!admin.is_admin || admin.status !== 'active') {
+    admin.is_admin = true;
+    admin.status = 'active';
+    admin.updated_at = stamp;
   }
-  if (changed) admin.updated_at = stamp;
 }
 
 function publicAccount(account) {

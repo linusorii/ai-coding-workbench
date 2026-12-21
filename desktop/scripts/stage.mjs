@@ -70,9 +70,12 @@ export function stageApp() {
   copyFileSync(path.join(DESKTOP_DIR, 'preload.cjs'), path.join(STAGE_DIR, 'preload.cjs'));
   copyFileSync(path.join(DESKTOP_DIR, 'build', 'icon.png'), path.join(STAGE_DIR, 'icon.png'));
   copyFileSync(path.join(ROOT_DIR, 'product.json'), path.join(STAGE_DIR, 'product.json'));
+  /* 桌面安装包不带云端首启种子：`server/seed/db.seed.json` 是**线上实例**的初始数据，
+     含平台方的账号与项目快照；客户端是每个用户自己的单机应用，首启必须是空库。 */
   cpSync(path.join(ROOT_DIR, 'server'), path.join(STAGE_DIR, 'server'), {
     recursive: true,
-    filter: (from) => !from.endsWith('.test.mjs'),
+    filter: (from) =>
+      !from.endsWith('.test.mjs') && from !== path.join(ROOT_DIR, 'server', 'seed'),
   });
   cpSync(distDir, path.join(STAGE_DIR, 'dist'), { recursive: true });
 
