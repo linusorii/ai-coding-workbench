@@ -91,7 +91,6 @@ const EN = {
 
   'dl.kicker': 'Download',
   'dl.h2': 'Download AI Creation Workstack',
-  'dl.sub': 'Pick your platform — installers come straight from the latest stable GitHub release.',
   'dl.retry': 'Retry',
   'dl.badge': 'This device',
   'dl.win.name': 'Windows',
@@ -118,7 +117,6 @@ const EN = {
 
   'footer.nav.label': 'Footer navigation',
   'footer.copy': 'AI Creation Workstack · AI creation resource management',
-  'footer.note': 'Download links update automatically from the latest GitHub Release',
 };
 
 const ZH: Record<keyof typeof EN, string> = {
@@ -197,7 +195,6 @@ const ZH: Record<keyof typeof EN, string> = {
 
   'dl.kicker': '下载',
   'dl.h2': '下载 AI创作工作栈',
-  'dl.sub': '选择你的平台，安装包直接来自 GitHub 上最新的正式发布。',
   'dl.retry': '重试',
   'dl.badge': '当前设备',
   'dl.win.name': 'Windows',
@@ -224,7 +221,6 @@ const ZH: Record<keyof typeof EN, string> = {
 
   'footer.nav.label': '页脚导航',
   'footer.copy': 'AI创作工作栈 · AI创作资源管理',
-  'footer.note': '下载地址随 GitHub 最新 Release 自动更新',
 };
 
 export type MessageKey = keyof typeof EN;
