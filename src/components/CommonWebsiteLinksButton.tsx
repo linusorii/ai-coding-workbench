@@ -297,32 +297,33 @@ export function CommonWebsiteLinksButton() {
               )}
             </div>
           </div>
+
+          {/* 子弹窗挂在 Popover 内容里：层级随嵌套深度自动 +1，不再靠手动补 z */}
+          <WebsiteLinkDetailDialog
+            link={detail}
+            onClose={() => setDetail(null)}
+            onEdit={(link) => {
+              setDetail(null);
+              setEditing(link);
+            }}
+          />
+          <WebsiteLinkEditDialog
+            link={editing}
+            onClose={() => setEditing(null)}
+            onSaved={(next) => setRows((current) => current.map((row) => (row.id === next.id ? next : row)))}
+          />
+          <WebsiteCredentialDialog
+            link={credentials}
+            onClose={() => setCredentials(null)}
+            onSaved={(next) => setRows((current) => current.map((row) => (row.id === next.id ? next : row)))}
+          />
+          <WebsiteBrowserDialog
+            link={browserLink}
+            onClose={() => setBrowserLink(null)}
+            onSessionStatus={syncSessionStatus}
+          />
         </PopoverContent>
       </Popover>
-
-      <WebsiteLinkDetailDialog
-        link={detail}
-        onClose={() => setDetail(null)}
-        onEdit={(link) => {
-          setDetail(null);
-          setEditing(link);
-        }}
-      />
-      <WebsiteLinkEditDialog
-        link={editing}
-        onClose={() => setEditing(null)}
-        onSaved={(next) => setRows((current) => current.map((row) => (row.id === next.id ? next : row)))}
-      />
-      <WebsiteCredentialDialog
-        link={credentials}
-        onClose={() => setCredentials(null)}
-        onSaved={(next) => setRows((current) => current.map((row) => (row.id === next.id ? next : row)))}
-      />
-      <WebsiteBrowserDialog
-        link={browserLink}
-        onClose={() => setBrowserLink(null)}
-        onSessionStatus={syncSessionStatus}
-      />
     </>
   );
 }

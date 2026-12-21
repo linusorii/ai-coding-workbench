@@ -1,8 +1,8 @@
 {
-  "startedAt": "2026-12-18T19:46:55.475Z",
+  "startedAt": "2026-12-21T07:25:31.082Z",
   "environment": {
     "port": 42851,
-    "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-website-links-JroHOe\\home",
+    "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-website-links-G7KqIU\\home",
     "seed": "D:\\my_projects\\ashboard01\\data\\backups\\db-2026-12-18.json",
     "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
   },
@@ -22,11 +22,11 @@
       "pass": true,
       "detail": {
         "g1": {
-          "did": "wgrp_a1c1fb2662a2461e2ba16136",
+          "did": "wgrp_88878f6df87644566a8ee5eb",
           "code": "WG-0001"
         },
         "g2": {
-          "did": "wgrp_a0dee5bd122870898a96cb5c",
+          "did": "wgrp_2586ac97abd242929123fbc0",
           "code": "WG-0002"
         },
         "empty": 400
@@ -49,7 +49,7 @@
       "pass": true,
       "detail": {
         "c1": {
-          "did": "wcol_f5abbd089d8024cfcfbc50ad",
+          "did": "wcol_14a87890aa1c7635ed7252f6",
           "code": "WC-0001",
           "links": [
             {
@@ -81,13 +81,32 @@
     },
     {
       "id": "W-06",
-      "name": "新建链接默认值正确，编号 WL-0001 / WL-0002 递增",
+      "name": "新建链接默认值正确，编号 WL-0001 / WL-0002 递增；返回行不含已移除的 category/tags 字段",
       "pass": true,
       "detail": {
         "l1": {
           "code": "WL-0001",
-          "did": "wlnk_5fb97d9546f3ccd56d831cd3",
-          "status": "not_logged_in"
+          "did": "wlnk_2128482e69cdb601fe0c5a6e",
+          "status": "not_logged_in",
+          "keys": [
+            "id",
+            "did",
+            "code",
+            "owner_id",
+            "collection_id",
+            "login_status",
+            "name",
+            "url",
+            "username",
+            "password",
+            "keepalive_enabled",
+            "keepalive_interval_minutes",
+            "keepalive_last_at",
+            "keepalive_last_result",
+            "sort_order",
+            "created_at",
+            "updated_at"
+          ]
         },
         "l2": {
           "code": "WL-0002"
@@ -96,39 +115,36 @@
     },
     {
       "id": "W-07",
-      "name": "PATCH 合法字段生效：状态/分类/标签去重/补 https/账号 trim/密码原样",
+      "name": "PATCH 合法字段生效：状态/名称/补 https/账号 trim/密码原样；响应不含 category/tags",
       "pass": true,
       "detail": {
         "body": {
           "id": 1,
-          "did": "wlnk_5fb97d9546f3ccd56d831cd3",
+          "did": "wlnk_2128482e69cdb601fe0c5a6e",
           "code": "WL-0001",
-          "owner_id": "u1",
+          "owner_id": "u2",
           "collection_id": 1,
           "login_status": "active",
           "name": "API Site",
-          "category": "dev",
-          "tags": [
-            "Work",
-            "SaaS"
-          ],
           "url": "https://example.com/",
           "username": "u",
           "password": " secret ",
+          "keepalive_enabled": false,
+          "keepalive_interval_minutes": null,
+          "keepalive_last_at": null,
+          "keepalive_last_result": null,
           "sort_order": 1,
-          "created_at": "2026-12-18T19:46:55.836Z",
-          "updated_at": "2026-12-18T19:46:55.858Z"
+          "created_at": "2026-12-21T07:25:31.447Z",
+          "updated_at": "2026-12-21T07:25:31.469Z"
         }
       }
     },
     {
       "id": "W-08",
-      "name": "编号不可改 400；非法状态/分类/标签/URL 一律 400 且不留半截修改",
+      "name": "编号不可改 400；已移除的分类/标签写入 400；非法状态/URL 一律 400 且不留半截修改",
       "pass": true,
       "detail": {
         "statuses": [
-          400,
-          400,
           400,
           400,
           400,
@@ -155,12 +171,12 @@
     },
     {
       "id": "W-10",
-      "name": "链接拖拽排序 RPC 一次重写 sort_order（顺序与读取一致）",
+      "name": "链接拖拽排序 RPC 一次重写 sort_order（倒序：顶部编号最大，与读取顺序一致）",
       "pass": true,
       "detail": {
         "order": [
-          "WL-0002:1",
-          "WL-0001:2"
+          "WL-0002:2",
+          "WL-0001:1"
         ]
       }
     },
@@ -179,7 +195,7 @@
       "pass": true,
       "detail": {
         "status": 400,
-        "code": "PM-0016"
+        "code": "PM-0025"
       }
     },
     {
@@ -240,7 +256,7 @@
     },
     {
       "id": "B-01",
-      "name": "「我的网站链接」标题/副标题/按钮/搜索占位/当前用户与集合术语对齐",
+      "name": "「我的网站链接」标题/副标题/按钮/搜索占位与集合术语对齐；搜索框为 190px 窄框、位于页头「新建分组」左侧，不再显示「当前用户」",
       "pass": true,
       "detail": {
         "title": "我的网站链接",
@@ -250,8 +266,14 @@
           "新建分组",
           "新建集合"
         ],
-        "user": "当前用户：owner",
-        "emptyText": "我的网站链接\n\n每个集合是一组网站链接的边界。共 0 个集合 · 0 个网站链接。\n\n新建分组\n新建集合\n当前用户：owner\n还没有集合\n\n把同一类用途的网站放进一个集合，之后按集合统一打开、管理和登录。\n\n新建第一个集合"
+        "searchBox": {
+          "width": 190,
+          "inHeader": true,
+          "gapToGroup": 8,
+          "centerDelta": 0
+        },
+        "hasCurrentUser": false,
+        "emptyText": "我的网站链接\n\n每个集合是一组网站链接的边界。共 0 个集合 · 0 个网站链接。\n\n新建分组\n新建集合\n还没有集合\n\n把同一类用途的网站放进一个集合，之后按集合统一打开、管理和登录。\n\n新建第一个集合"
       }
     },
     {
@@ -259,7 +281,7 @@
       "name": "新建集合成功：卡片显示名称/描述/0 个网站链接/更新时间，数据落库",
       "pass": true,
       "detail": {
-        "card1Text": "W\nWork Console\nTeam consoles\n0 个网站链接\n更新于 2026-12-18 11:46"
+        "card1Text": "W\nWork Console\nTeam consoles\n0 个网站链接\n更新于 2026-12-20 23:25"
       }
     },
     {
@@ -269,11 +291,11 @@
       "detail": [
         {
           "id": 3,
-          "text": "W\nWork Console\nTeam consoles\n0 个网站链接\n更新于 2026-12-18 11:46"
+          "text": "W\nWork Console\nTeam consoles\n0 个网站链接\n更新于 2026-12-20 23:25"
         },
         {
           "id": 4,
-          "text": "S\nStudy Tools\n暂无描述\n0 个网站链接\n更新于 2026-12-18 11:46"
+          "text": "S\nStudy Tools\n暂无描述\n0 个网站链接\n更新于 2026-12-20 23:25"
         }
       ]
     },
@@ -282,7 +304,7 @@
       "name": "集合信息/编辑/删除完整可用：信息含数量与分组；改名落库；居中确认删除",
       "pass": true,
       "detail": {
-        "infoSample": "Work Console | WC-0001 | 描述 | Team consoles | 网站链接 | 0 个 | 所属分组 | 未分组 | 创建于 | 2026-12-18 11:46 | 更新于 | 2026-12-18 11:46 | 关闭",
+        "infoSample": "Work Console | WC-0001 | 描述 | Team consoles | 网站链接 | 0 个 | 所属分组 | 未分组 | 创建于 | 2026-12-20 23:25 | 更新于 | 2026-12-20 23:25 | 关闭",
         "delDialogRect": {
           "label": null,
           "left": 590,
@@ -355,16 +377,16 @@
       "pass": true,
       "detail": {
         "title": "Work Console Pro",
-        "placeholder": "搜索编号、名称、分类、标签或网址"
+        "placeholder": "搜索名称或网址"
       }
     },
     {
       "id": "T-02",
-      "name": "新增第一条：服务端生成 WL-0001，自动打开「名称」弹窗（880 居中）并落库",
+      "name": "新增第一条默认打开「网站链接」弹窗（880 居中）；名称弹窗缩为 293 紧凑居中；WL-0001 与网址、名称均落库",
       "pass": true,
       "detail": {
-        "nameEditor": {
-          "label": "编辑名称",
+        "newUrlEditor": {
+          "label": "编辑网站链接",
           "left": 360,
           "top": 400,
           "right": 1240,
@@ -376,41 +398,55 @@
           "vw": 1600,
           "vh": 900
         },
+        "newNameEditor": {
+          "label": "编辑名称",
+          "left": 653.5,
+          "top": 400,
+          "right": 946.5,
+          "bottom": 500,
+          "width": 293,
+          "height": 100,
+          "dx": 0,
+          "dy": 0,
+          "vw": 1600,
+          "vh": 900
+        },
         "firstLink": {
           "code": "WL-0001",
-          "name": "Admin Portal"
+          "name": "Admin Portal",
+          "url": "https://admin.example.com/"
         }
       }
     },
     {
       "id": "T-03",
-      "name": "表头严格为 # / 编号 / 登录状态 / 名称 / 分类 / 标签 / 网站链接 / 账号密码 / 操作",
+      "name": "表头严格为 # / 登录状态 / 名称 / 网站链接 / 账号密码 / 操作（编号、分类、标签列不显示）",
       "pass": true,
       "detail": [
         "#",
-        "编号",
         "登录状态",
         "名称",
-        "分类",
-        "标签",
         "网站链接",
         "账号密码",
         "操作"
       ]
     },
     {
-      "id": "T-04",
-      "name": "编号列只读：不可双击/无编辑弹窗/无 pencil/无 tabindex 编辑语义",
+      "id": "T-03b",
+      "name": "列表下方不再有「新增网站链接」按钮：只剩右上角一个入口",
       "pass": true,
       "detail": {
-        "codeDialogOpen": false,
-        "codeReadonly": {
-          "readonlyAttr": "true",
-          "role": null,
-          "tabindex": null,
-          "text": "WL-0001"
-        },
-        "codePencil": 0
+        "count": 1,
+        "allInHeader": true
+      }
+    },
+    {
+      "id": "T-04",
+      "name": "编号 / 分类 / 标签三列已从列表移除：无表头、无单元格（编辑弹窗中同样不出现）",
+      "pass": true,
+      "detail": {
+        "cells": [],
+        "text": "#\n登录状态\n名称\n网站链接\n账号密码\n操作"
       }
     },
     {
@@ -444,61 +480,46 @@
     },
     {
       "id": "T-06",
-      "name": "分类列：293px 紧凑弹窗含未分类 + 8 类，点选保存，单元格显示「开发工具」",
+      "name": "表格不出现横向滚动条；数据卡片紧凑单行（行高 ≤ 40px，实测 36px、改前 48px）、名称 nowrap + 省略号截断；「打开网站」与「更多」按钮均为 24px 高",
       "pass": true,
       "detail": {
-        "categoryEditor": {
-          "label": "编辑分类",
-          "left": 653.5,
-          "top": 268,
-          "right": 946.5,
-          "bottom": 632,
-          "width": 293,
-          "height": 364,
-          "dx": 0,
-          "dy": 0,
-          "vw": 1600,
-          "vh": 900
-        },
-        "categoryOptions": [
-          "none",
-          "dev",
-          "ai",
-          "design",
-          "productivity",
-          "cloud",
-          "media",
-          "learning",
-          "other"
-        ],
-        "categoryCellText": "开发工具"
+        "overflowX": "visible",
+        "rootScroll": 1329,
+        "rootClient": 1329,
+        "mainScroll": 1377,
+        "mainClient": 1377,
+        "rowHeight": 36,
+        "openButtonHeight": 24,
+        "moreButtonHeight": 24,
+        "nameWhiteSpace": "nowrap",
+        "nameOverflow": "hidden",
+        "nameEllipsis": "ellipsis"
       }
     },
     {
       "id": "T-07",
-      "name": "标签：Enter/中文逗号添加多个，自动保存为数组；单元格显示前 2 个 + +1",
+      "name": "「分类」「标签」字段已彻底移除：接口返回行不含 category/tags 键",
       "pass": true,
       "detail": {
-        "tagEditor": {
-          "label": "编辑标签",
-          "left": 360,
-          "top": 380,
-          "right": 1240,
-          "bottom": 520,
-          "width": 880,
-          "height": 140,
-          "dx": 0,
-          "dy": 0,
-          "vw": 1600,
-          "vh": 900
-        },
-        "tagsCell": {
-          "text": "work\nsaas\n+1",
-          "chips": [
-            "work",
-            "saas"
-          ]
-        }
+        "keys": [
+          "id",
+          "did",
+          "code",
+          "owner_id",
+          "collection_id",
+          "login_status",
+          "name",
+          "url",
+          "username",
+          "password",
+          "keepalive_enabled",
+          "keepalive_interval_minutes",
+          "keepalive_last_at",
+          "keepalive_last_result",
+          "sort_order",
+          "created_at",
+          "updated_at"
+        ]
       }
     },
     {
@@ -522,6 +543,32 @@
         "urlErr": "请输入以 http:// 或 https:// 开头的有效网址",
         "stillOpenAfterInvalid": true,
         "urlCellText": "https://example.com/"
+      }
+    },
+    {
+      "id": "T-08b",
+      "name": "网站链接列：地址单行显示、悬停出现下划线、点击与「打开网站 → 直接打开」同一内嵌全屏逻辑（浏览器宿主提示需桌面客户端，不打开外部浏览器、不打开编辑弹窗）",
+      "pass": true,
+      "detail": {
+        "linkStyle": {
+          "text": "https://example.com/",
+          "href": "https://example.com/",
+          "whiteSpace": "nowrap",
+          "textOverflow": "ellipsis",
+          "overflow": "hidden",
+          "decoration": "none",
+          "cursor": "pointer",
+          "height": 16,
+          "lineHeight": 16,
+          "singleLine": true
+        },
+        "hoverDecoration": "underline",
+        "linkOpen": {
+          "opened": [],
+          "editor": false,
+          "browser": false,
+          "toast": "内嵌浏览需要桌面客户端"
+        }
       }
     },
     {
@@ -603,7 +650,7 @@
         "externalText": "在默认浏览器中打开",
         "near": {
           "below": true,
-          "rightGap": 5.5999755859375
+          "rightGap": 5.5843505859375
         }
       }
     },
@@ -624,17 +671,17 @@
     },
     {
       "id": "T-10",
-      "name": "详情弹窗：居中；显示编号/状态/分类/标签/网址/账号；密码遮罩不泄露明文",
+      "name": "详情弹窗：居中；显示登录状态/名称/网址/账号；密码遮罩不泄露明文；不显示编号/分类/标签",
       "pass": true,
       "detail": {
         "detailRect": {
           "label": "网站链接详情",
           "left": 360,
-          "top": 270.5,
+          "top": 330.5,
           "right": 1240,
-          "bottom": 629.5,
+          "bottom": 569.5,
           "width": 880,
-          "height": 359,
+          "height": 239,
           "dx": 0,
           "dy": 0,
           "vw": 1600,
@@ -642,26 +689,41 @@
         },
         "pwd": "••••••••",
         "username": "demo@example.com",
-        "hasPlain": false
+        "hasPlain": false,
+        "hasCode": false
       }
     },
     {
       "id": "T-11",
-      "name": "编辑弹窗：标题下展示编号、无编号输入框、无原生 select；状态为自定义 Radix 下拉（明暗令牌可读）并保存",
+      "name": "编辑弹窗 880px：字段与列顺序对齐（登录状态/名称/网站链接/账号/密码 + 登录态保活/保活间隔），无编号/分类/标签；状态用自定义 Radix 下拉并保存",
       "pass": true,
       "detail": {
         "editDialogInfo": {
-          "desc": "WL-0001 · 保存后立即生效，表格中的单元格会同步更新。",
+          "desc": "保存后立即生效，表格中的单元格会同步更新。",
+          "fields": [
+            "login_status",
+            "name",
+            "url",
+            "username",
+            "password",
+            "keepalive",
+            "keepalive-interval"
+          ],
           "labels": [
+            "登录状态",
             "名称",
             "网站链接",
             "账号",
-            "密码"
+            "密码",
+            "登录态保活",
+            "保活间隔（分钟）"
           ],
+          "width": 880,
           "nativeSelects": 0,
           "statusTrigger": true,
-          "categoryTrigger": true,
-          "codeInputPresent": false
+          "categoryTrigger": false,
+          "hasTagInput": false,
+          "codeVisible": false
         },
         "selectOpenInfo": {
           "bg": "rgb(255, 255, 255)",
@@ -683,31 +745,31 @@
             }
           ],
           "rect": {
-            "width": 314.4499816894531,
+            "width": 388.5500183105469,
             "height": 100.70001220703125
           }
         },
         "statusTriggerText": "登录态失效",
         "editedCell": {
           "name": "Admin Portal 2",
-          "category": "AI 平台",
+          "categoryCell": false,
           "status": "expired"
         }
       }
     },
     {
       "id": "T-12",
-      "name": "新增第二行（WL-0002）；拖动序号列调整顺序并落库",
+      "name": "新增第二行默认打开网址弹窗（WL-0002）；倒序下列表为「后建在上」；拖动序号列调整顺序并落库（顶部编号最大）",
       "pass": true,
       "detail": {
-        "secondEditor": "编辑名称",
+        "secondEditor": "编辑网站链接",
         "orderBeforeDrag": [
-          4,
-          5
+          5,
+          4
         ],
         "orderAfterDrag": [
-          "WL-0002:1",
-          "WL-0001:2"
+          "WL-0001:2",
+          "WL-0002:1"
         ],
         "dragRow": {
           "ok": true
@@ -715,14 +777,34 @@
       }
     },
     {
-      "id": "T-13",
-      "name": "编辑弹窗标签建议来自集合内其他行，点击即加入并保存",
+      "id": "T-12b",
+      "name": "列表倒序展示、序号列同步倒序：拖拽后顶行为 WL-0001，序号顶部 02、下一行 01",
       "pass": true,
       "detail": {
-        "suggestion": [
-          "saas",
-          "admin"
-        ]
+        "ids": [
+          4,
+          5
+        ],
+        "numbers": [
+          "02",
+          "01"
+        ],
+        "total": 2
+      }
+    },
+    {
+      "id": "T-13",
+      "name": "多行数据下所有卡片仍紧凑单行（行高 ≤ 40px）、链接单行且无横向滚动条",
+      "pass": true,
+      "detail": {
+        "count": 2,
+        "maxRowHeight": 36,
+        "overflowX": "visible",
+        "rootScroll": 1329,
+        "rootClient": 1329,
+        "mainScroll": 1377,
+        "mainClient": 1377,
+        "secondUrlSingle": true
       }
     },
     {
@@ -762,7 +844,7 @@
       "name": "删除后返回「我的网站链接」：卡片计数为 1 个网站链接",
       "pass": true,
       "detail": {
-        "backCardText": "W\nWork Console Pro\nTeam consoles\n1 个网站链接\n更新于 2026-12-18 11:47"
+        "backCardText": "W\nWork Console Pro\nTeam consoles\n1 个网站链接\n更新于 2026-12-20 23:26"
       }
     },
     {
@@ -806,30 +888,71 @@
     },
     {
       "id": "P-02",
-      "name": "提示词表格编号列只读：双击不打开编辑弹窗、无按钮语义/无 tabindex",
+      "name": "提示词表格不显示编号列/编号单元格；表头为 #/状态/模块/提示词内容/提炼总结/使用工具/使用模型/操作",
       "pass": true,
       "detail": {
-        "pCodeDialogOpen": false,
-        "pCodeReadonly": {
-          "readonly": "true",
-          "role": null,
-          "tabindex": null
-        }
+        "labels": [
+          "#",
+          "状态",
+          "模块",
+          "提示词内容",
+          "提炼总结",
+          "使用工具",
+          "使用模型",
+          "操作"
+        ],
+        "codeCells": 0
       }
     },
     {
       "id": "P-03",
-      "name": "提示词编辑弹窗：无编号输入框（编号在标题下）、状态用自定义 Radix Select（非原生 select），明暗令牌一致",
+      "name": "提示词编辑弹窗 880px：字段顺序与列对齐（状态/模块/内容/总结/工具/模型），不显示编号，状态用 Radix Select，明暗令牌一致",
       "pass": true,
       "detail": {
+        "pHeader": {
+          "labels": [
+            "#",
+            "状态",
+            "模块",
+            "提示词内容",
+            "提炼总结",
+            "使用工具",
+            "使用模型",
+            "操作"
+          ],
+          "codeCells": 0
+        },
+        "pMenu": [
+          {
+            "text": "详情",
+            "action": "detail"
+          },
+          {
+            "text": "编辑",
+            "action": "edit"
+          },
+          {
+            "text": "删除",
+            "action": "delete"
+          }
+        ],
         "pEditInfo": {
-          "desc": "PM-0016 · 保存后立即生效，表格中的单元格会同步更新。",
+          "desc": "保存后立即生效，表格中的单元格会同步更新。",
+          "fields": [
+            "status",
+            "module",
+            "content",
+            "refined_summary",
+            "tool",
+            "model"
+          ],
           "labels": [
             "模块",
             "使用工具",
             "使用模型"
           ],
           "codeInputs": 0,
+          "width": 880,
           "nativeSelects": 0,
           "trigger": true
         },
@@ -881,7 +1004,8 @@
       "name": "提示词编辑弹窗 Esc 关闭不落库（状态下拉切换未提交不改变原状态）",
       "pass": true,
       "detail": {
-        "status": "pending"
+        "before": "pending",
+        "after": "pending"
       }
     },
     {
@@ -910,16 +1034,16 @@
       "pass": true,
       "detail": {
         "collections": [
-          "WC-0001/wcol_a119d4ab01556b83f52a3fec"
+          "WC-0001/wcol_4d1eaafc1a5a867f80c43a0d"
         ],
         "links": [
-          "WL-0001/wlnk_f7bf5a1cbd45f12621635518"
+          "WL-0001/wlnk_c5daaee66204286bb3e18f71"
         ]
       }
     },
     {
       "id": "X-04",
-      "name": "重新导入完整快照：集合与链接完整恢复（编号 / 标签 / 账号字段一致）",
+      "name": "重新导入完整快照：集合与链接完整恢复（编号 / 名称 / 状态 / 账号密码一致），且不含已移除的分类/标签键",
       "pass": true,
       "detail": {
         "restored": [
@@ -927,10 +1051,24 @@
             "code": "WL-0001",
             "name": "Admin Portal 2",
             "status": "expired",
-            "tags": [
-              "work",
-              "saas",
-              "admin"
+            "keys": [
+              "id",
+              "did",
+              "code",
+              "owner_id",
+              "collection_id",
+              "login_status",
+              "name",
+              "url",
+              "username",
+              "password",
+              "keepalive_enabled",
+              "keepalive_interval_minutes",
+              "keepalive_last_at",
+              "keepalive_last_result",
+              "sort_order",
+              "created_at",
+              "updated_at"
             ]
           }
         ]
@@ -958,10 +1096,10 @@
   "evidence": {},
   "fatal": null,
   "runtimeErrors": [],
-  "finishedAt": "2026-12-18T19:47:36.968Z",
+  "finishedAt": "2026-12-21T07:26:13.511Z",
   "summary": {
-    "total": 56,
-    "passed": 56,
+    "total": 59,
+    "passed": 59,
     "failed": [],
     "fatal": null
   }

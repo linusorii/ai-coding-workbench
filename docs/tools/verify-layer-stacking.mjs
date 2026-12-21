@@ -88,19 +88,40 @@ const clickAt = async (selector) => {
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...base, buttons: 0 });
   return true;
 };
-/** 取某个元素的 z-index 与「该点命中的最上层元素是否属于它」 */
+/** Radix 的菜单/触发按钮监听 pointerdown/pointerup，单纯 click() 打不开；这里补齐指针序列 */
+const radixClick = async (selector) =>
+  ev(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    const base = { bubbles: true, cancelable: true, view: window, button: 0, clientX: Math.round(rect.left + rect.width / 2), clientY: Math.round(rect.top + rect.height / 2) };
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...base, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
+    el.dispatchEvent(new MouseEvent('mousedown', base));
+    el.dispatchEvent(new PointerEvent('pointerup', { ...base, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
+    el.dispatchEvent(new MouseEvent('mouseup', base));
+    el.dispatchEvent(new MouseEvent('click', base));
+    return true;
+  })()`);
+
+/** 取某个元素的 z-index（自身没有则向上找最近的层叠上下文）与「该点命中的最上层元素是否属于它」 */
 const probe = async (selector) =>
   ev(`(() => {
     const el = document.querySelector(${JSON.stringify(selector)});
     if (!el) return null;
     const rect = el.getBoundingClientRect();
-    const z = Number(getComputedStyle(el).zIndex) || 0;
+    let node = el;
+    let z = 0;
+    while (node) {
+      const value = Number(getComputedStyle(node).zIndex);
+      if (!Number.isNaN(value) && value) { z = value; break; }
+      node = node.parentElement;
+    }
     const point = document.elementFromPoint(
       Math.min(Math.max(rect.left + rect.width / 2, 1), innerWidth - 1),
       Math.min(Math.max(rect.top + Math.min(rect.height / 2, 80), 1), innerHeight - 1),
     );
     const hitSelf = point ? el.contains(point) || el === point : false;
-    return { z, hitSelf, tag: el.tagName, rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) } };
+    return { z, selfZ: getComputedStyle(el).zIndex, hitSelf, tag: el.tagName, rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) } };
   })()`);
 
 try {
@@ -143,10 +164,43 @@ try {
   await waitFor(() => ev(`!!document.querySelector('[data-global-notes-trigger]')`), 30000, 400, '全局记事本入口');
   assert('L-00', '本地账号登录后进入工作台（层级用例前置）', login.hasToken === true, login);
 
-  /* ---------------- L-01：Popover → 业务自建浮层 ---------------- */
+  /* 打开全局记事本容器 */
   await clickAt('[data-global-notes-trigger]');
   await waitFor(() => ev(`!!document.querySelector('[data-global-notes-popover]')`), 10000, 200, '全局记事本弹窗');
+  await sleep(500);
   const popover = await probe('[data-global-notes-popover]');
+
+  /* ---------------- Z-08：先测容器里的重命名（业务自建浮层），再开编辑器 ---------------- */
+  /* 卡片菜单是就地渲染的普通按钮（非 Radix trigger），直接派发 click 更稳 */
+  const menuOpen = await ev(`(() => {
+    const btn = document.querySelector('[data-global-notes-popover] button[aria-label^="记事本菜单"]');
+    if (!btn) return false;
+    btn.click();
+    return true;
+  })()`);
+  await sleep(600);
+  const menuItems = await ev(`[...document.querySelectorAll('[data-global-notes-popover] [role="menuitem"]')].map((item) => item.textContent.trim())`);
+  const renameClicked = await ev(`(() => {
+    const item = document.querySelector('[data-global-notes-popover] [role="menuitem"]');
+    if (!item) return false;
+    item.click();
+    return true;
+  })()`);
+  await waitFor(() => ev(`!!document.querySelector('[role="dialog"][aria-label^="重命名记事本"]')`), 8000, 200, '重命名弹窗');
+  await sleep(300);
+  const renameLayer = await probe('[role="dialog"][aria-label^="重命名记事本"]');
+  results.evidence.rename = { menuOpen, menuItems, renameClicked, popover, renameLayer };
+  assert(
+    'Z-08',
+    '全局记事本弹窗里的重命名弹窗在容器之上且可点',
+    Boolean(popover && renameLayer) && renameLayer.z > popover.z && renameLayer.hitSelf === true,
+    { popover: popover?.z, rename: renameLayer, menuItems },
+  );
+  /* 用「取消」关闭重命名，容器保持打开 */
+  await clickAt('[role="dialog"][aria-label^="重命名记事本"] button');
+  await sleep(600);
+
+  /* ---------------- L-01：Popover → 业务自建浮层 ---------------- */
   const noteButton = await ev(`(() => {
     const bar = document.querySelector('[data-notebooks-bar]');
     const btn = bar?.querySelector('button[title]');
@@ -165,10 +219,12 @@ try {
   );
   assert('L-03a', '记事本编辑器与容器的层级差为嵌套步长（+10）', Boolean(popover && editor) && editor.z === popover.z + 10, { popover: popover?.z, editor: editor?.z });
 
-  /* 收起：Esc 关编辑器，再 Esc 关弹窗 */
+  /* 收起编辑器：Esc 会连带关闭容器（Radix 行为） */
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
-  await sleep(600);
+  await sleep(700);
+
+  /* 收起：Esc 关弹窗 */
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
   await sleep(600);
@@ -214,6 +270,151 @@ try {
     Boolean(cellDialog && tablePopover) && tablePopover.z - cellDialog.z > 0 && tablePopover.z - cellDialog.z <= 10,
     { dialog: cellDialog?.z, popover: tablePopover?.z, delta: (tablePopover?.z ?? 0) - (cellDialog?.z ?? 0) },
   );
+
+  /* ---------------- Z-10：提示词单元格编辑「最大化」（原 z-[90] 写死点） ---------------- */
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await sleep(500);
+  await clickAt('[data-cell-editor] button[aria-label="最大化"]');
+  await sleep(600);
+  const expandedCell = await probe('[data-cell-editor]');
+  results.evidence.expandedCell = expandedCell;
+  assert(
+    'Z-10',
+    '提示词单元格编辑最大化后层级取自基准层，且可点（不再写死 90）',
+    Boolean(expandedCell) && expandedCell.z >= 160 && expandedCell.hitSelf === true,
+    { normal: cellDialog, expanded: expandedCell },
+  );
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await sleep(600);
+
+  /* ---------------- Z-09：项目记事本的删除确认（业务自建浮层） ---------------- */
+  const deleteItem = await ev(`(() => {
+    const trigger = document.querySelector('button[aria-label^="记事本菜单"]');
+    if (!trigger) return null;
+    trigger.click();
+    return true;
+  })()`);
+  await sleep(500);
+  const removeItem = await ev(`(() => {
+    const items = [...document.querySelectorAll('[role="menuitem"]')];
+    const target = items.find((item) => item.textContent.includes('删除'));
+    if (!target) return null;
+    target.click();
+    return true;
+  })()`);
+  await sleep(600);
+  const deleteLayer = await probe('[role="alertdialog"][aria-label^="删除记事本"]');
+  results.evidence.notebookDelete = { deleteItem, removeItem, deleteLayer };
+  assert(
+    'Z-09',
+    '项目记事本的删除确认在页面之上且可点',
+    Boolean(deleteLayer) && deleteLayer.z > 0 && deleteLayer.hitSelf === true,
+    results.evidence.notebookDelete,
+  );
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await sleep(500);
+
+  /* ---------------- Z-01..Z-07：网站链接浮层里的各子层 ---------------- */
+  await ev(`location.href = '/websites'`);
+  await waitFor(() => ev(`!!document.querySelector('[data-common-links-trigger]')`), 30000, 400, '网站链接页');
+  await sleep(700);
+  await clickAt('[data-common-links-trigger]');
+  await waitFor(() => ev(`!!document.querySelector('[data-common-links-popover]')`), 10000, 200, '常用网站链接弹窗');
+  await sleep(400);
+  const linksPopover = await probe('[data-common-links-popover]');
+  assert('Z-01', '常用网站链接弹窗 z 为浮层基准且可点', Boolean(linksPopover) && linksPopover.z === 160 && linksPopover.hitSelf === true, linksPopover);
+
+  /* 列表为空时先新增一行（会自带一条真实记录）；用面板里的关闭按钮收起，避免 Esc 连带关闭容器 */
+  if (!(await ev(`document.querySelectorAll('[data-cell$="-name"]').length`))) {
+    await clickAt('[data-action="add-common-website-link"]');
+    await sleep(1200);
+    await clickAt('[data-website-cell-editor] button[aria-label="关闭"]');
+    await sleep(700);
+  }
+
+  /* Z-02 双击名称的改名弹窗（单元格用 dblclick 事件触发，避免坐标受容器滚动影响） */
+  const dblName = await ev(`(() => {
+    const el = document.querySelector('[data-cell$="-name"]');
+    if (!el) return false;
+    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window }));
+    return true;
+  })()`);
+  await waitFor(() => ev(`!!document.querySelector('[data-website-cell-editor]')`), 10000, 200, '改名弹窗');
+  await sleep(400);
+  const nameDialog = await probe('[data-website-cell-editor]');
+  results.evidence.nameDialog = { dblName, nameDialog };
+  assert(
+    'Z-02',
+    '双击名称的改名弹窗在容器之上且可点',
+    Boolean(linksPopover && nameDialog) && nameDialog.z > linksPopover.z && nameDialog.hitSelf === true,
+    { popover: linksPopover?.z, dialog: nameDialog },
+  );
+
+  /* Z-03 最大化（用户报告的遮挡场景） */
+  await ev(`(() => { const btn = document.querySelector('[data-website-cell-editor] button[aria-label="最大化"]'); if (btn) btn.click(); })()`);
+  await sleep(700);
+  const nameExpanded = await probe('[data-website-cell-editor]');
+  assert(
+    'Z-03',
+    '改名弹窗最大化后仍在容器之上且可点（原被常用网站链接弹窗遮挡）',
+    Boolean(linksPopover && nameExpanded) && nameExpanded.z > linksPopover.z && nameExpanded.hitSelf === true,
+    { popover: linksPopover?.z, expanded: nameExpanded },
+  );
+
+  /* Z-04 还原回普通态 */
+  await ev(`(() => { const btn = document.querySelector('[data-website-cell-editor] button[aria-label="还原"]'); if (btn) btn.click(); })()`);
+  await sleep(600);
+  const nameRestored = await probe('[data-website-cell-editor]');
+  assert(
+    'Z-04',
+    '还原后层级正确且可点',
+    Boolean(linksPopover && nameRestored) && nameRestored.z > linksPopover.z && nameRestored.hitSelf === true,
+    { popover: linksPopover?.z, restored: nameRestored },
+  );
+  await ev(`(() => { const btn = document.querySelector('[data-website-cell-editor] button[aria-label="关闭"]'); if (btn) btn.click(); })()`);
+  await sleep(700);
+
+  /* Z-05 更多 → 详情 */
+  const reopenLinks = async () => {
+    if (await ev(`!!document.querySelector('[data-common-links-popover]')`)) return;
+    await clickAt('[data-common-links-trigger]');
+    await waitFor(() => ev(`!!document.querySelector('[data-common-links-popover]')`), 10000, 200, '常用网站链接弹窗');
+    await sleep(400);
+  };
+  await reopenLinks();
+  await radixClick('[data-more-actions]');
+  await sleep(700);
+  await radixClick('[data-link-action="detail"]');
+  await sleep(900);
+  const detailLayer = await probe('[data-website-detail-dialog]');
+  results.evidence.detailLayer = detailLayer;
+  assert(
+    'Z-05',
+    '详情弹窗在容器之上且可点（原写死 z-[80]）',
+    Boolean(linksPopover && detailLayer) && detailLayer.z > linksPopover.z && detailLayer.hitSelf === true,
+    { popover: linksPopover?.z, detail: detailLayer },
+  );
+  await ev(`(() => { const btn = document.querySelector('[data-website-detail-dialog] button[aria-label="关闭"]'); if (btn) btn.click(); })()`);
+  await sleep(700);
+
+  /* Z-06 更多 → 删除确认 */
+  await reopenLinks();
+  await radixClick('[data-more-actions]');
+  await sleep(700);
+  await radixClick('[data-link-action="delete"]');
+  await sleep(900);
+  const deleteDialog = await probe('[data-website-delete-dialog]');
+  assert(
+    'Z-06',
+    '网站链接删除确认在容器之上且可点',
+    Boolean(linksPopover && deleteDialog) && deleteDialog.z > linksPopover.z && deleteDialog.hitSelf === true,
+    { popover: linksPopover?.z, confirm: deleteDialog },
+  );
+  await ev(`(() => { const btn = [...document.querySelectorAll('[data-website-delete-dialog] button')].find((b) => b.textContent.includes('取消')); if (btn) btn.click(); })()`);
+  await sleep(500);
 
   assert('L-04', '全流程无渲染进程异常', pageErrors.length === 0, { pageErrors });
 } catch (error) {

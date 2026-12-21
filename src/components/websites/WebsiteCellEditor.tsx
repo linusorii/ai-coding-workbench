@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Check, Maximize2, Minimize2, X } from 'lucide-react';
 import type { WebsiteLink } from '@/cloud/types';
 import type { WebsiteLinkPatch } from '@/cloud/data';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { FloatingLayer } from '@/components/ui/floating-layer';
 import { Input } from '@/components/ui/input';
 import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/autosave';
 import { cn } from '@/lib/utils';
@@ -298,20 +298,17 @@ export function WebsiteCellEditor({
   );
 
   if (expanded) {
-    return createPortal(
-      <div className="fixed inset-0 z-[90] bg-black/30" role="presentation">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr('编辑{column}', { column: tr(label) })}
-          data-website-cell-editor=""
-          className="fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
-          style={{ inset: EXPANDED_MARGIN }}
-        >
-          {panel}
-        </div>
-      </div>,
-      document.body,
+    /* 最大化：层级由所在嵌套深度决定（外壳自带），不写死 z —— 否则在「常用网站链接」
+       这类浮层里打开时会被容器压住 */
+    return (
+      <FloatingLayer
+        layout="inset"
+        ariaLabel={tr('编辑{column}', { column: tr(label) })}
+        data-website-cell-editor=""
+        panelStyle={{ inset: EXPANDED_MARGIN }}
+      >
+        {panel}
+      </FloatingLayer>
     );
   }
 

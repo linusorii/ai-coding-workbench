@@ -11,23 +11,50 @@
       }
     },
     {
+      "id": "Z-08",
+      "desc": "全局记事本弹窗里的重命名弹窗在容器之上且可点",
+      "ok": true,
+      "detail": {
+        "popover": 160,
+        "rename": {
+          "z": 170,
+          "selfZ": "auto",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 480,
+            "y": 346,
+            "w": 360,
+            "h": 149
+          }
+        },
+        "menuItems": [
+          "重命名",
+          "分享到共享记事本",
+          "删除"
+        ]
+      }
+    },
+    {
       "id": "L-01",
       "desc": "全局记事本弹窗（Popover）里打开记事本编辑器，编辑器在容器之上且可点击",
       "ok": true,
       "detail": {
         "popover": {
           "z": 160,
+          "selfZ": "160",
           "hitSelf": true,
           "tag": "DIV",
           "rect": {
-            "x": 695,
-            "y": 87,
-            "w": 532,
-            "h": 107
+            "x": 681,
+            "y": 93,
+            "w": 560,
+            "h": 113
           }
         },
         "editor": {
           "z": 170,
+          "selfZ": "170",
           "hitSelf": true,
           "tag": "DIV",
           "rect": {
@@ -59,6 +86,7 @@
         "openedCell": true,
         "cellDialog": {
           "z": 161,
+          "selfZ": "161",
           "hitSelf": true,
           "tag": "DIV",
           "rect": {
@@ -70,6 +98,7 @@
         },
         "tablePopover": {
           "z": 170,
+          "selfZ": "170",
           "hitSelf": true,
           "tag": "DIV",
           "rect": {
@@ -92,6 +121,175 @@
       }
     },
     {
+      "id": "Z-10",
+      "desc": "提示词单元格编辑最大化后层级取自基准层，且可点（不再写死 90）",
+      "ok": true,
+      "detail": {
+        "normal": {
+          "z": 161,
+          "selfZ": "161",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 220,
+            "y": 212,
+            "w": 880,
+            "h": 417
+          }
+        },
+        "expanded": {
+          "z": 160,
+          "selfZ": "auto",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 44,
+            "y": 44,
+            "w": 1232,
+            "h": 754
+          }
+        }
+      }
+    },
+    {
+      "id": "Z-09",
+      "desc": "项目记事本的删除确认在页面之上且可点",
+      "ok": true,
+      "detail": {
+        "deleteItem": true,
+        "removeItem": true,
+        "deleteLayer": {
+          "z": 160,
+          "selfZ": "auto",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 460,
+            "y": 351,
+            "w": 400,
+            "h": 139
+          }
+        }
+      }
+    },
+    {
+      "id": "Z-01",
+      "desc": "常用网站链接弹窗 z 为浮层基准且可点",
+      "ok": true,
+      "detail": {
+        "z": 160,
+        "selfZ": "160",
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 241,
+          "y": 93,
+          "w": 1000,
+          "h": 333
+        }
+      }
+    },
+    {
+      "id": "Z-02",
+      "desc": "双击名称的改名弹窗在容器之上且可点",
+      "ok": true,
+      "detail": {
+        "popover": 160,
+        "dialog": {
+          "z": 171,
+          "selfZ": "171",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 514,
+            "y": 371,
+            "w": 293,
+            "h": 99
+          }
+        }
+      }
+    },
+    {
+      "id": "Z-03",
+      "desc": "改名弹窗最大化后仍在容器之上且可点（原被常用网站链接弹窗遮挡）",
+      "ok": true,
+      "detail": {
+        "popover": 160,
+        "expanded": {
+          "z": 170,
+          "selfZ": "auto",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 44,
+            "y": 44,
+            "w": 1232,
+            "h": 754
+          }
+        }
+      }
+    },
+    {
+      "id": "Z-04",
+      "desc": "还原后层级正确且可点",
+      "ok": true,
+      "detail": {
+        "popover": 160,
+        "restored": {
+          "z": 171,
+          "selfZ": "171",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 514,
+            "y": 371,
+            "w": 293,
+            "h": 99
+          }
+        }
+      }
+    },
+    {
+      "id": "Z-05",
+      "desc": "详情弹窗在容器之上且可点（原写死 z-[80]）",
+      "ok": true,
+      "detail": {
+        "popover": 160,
+        "detail": {
+          "z": 170,
+          "selfZ": "auto",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 220,
+            "y": 302,
+            "w": 880,
+            "h": 238
+          }
+        }
+      }
+    },
+    {
+      "id": "Z-06",
+      "desc": "网站链接删除确认在容器之上且可点",
+      "ok": true,
+      "detail": {
+        "popover": 160,
+        "confirm": {
+          "z": 171,
+          "selfZ": "171",
+          "hitSelf": true,
+          "tag": "DIV",
+          "rect": {
+            "x": 470,
+            "y": 334,
+            "w": 380,
+            "h": 173
+          }
+        }
+      }
+    },
+    {
       "id": "L-04",
       "desc": "全流程无渲染进程异常",
       "ok": true,
@@ -101,20 +299,55 @@
     }
   ],
   "evidence": {
-    "notebook": {
+    "rename": {
+      "menuOpen": true,
+      "menuItems": [
+        "重命名",
+        "分享到共享记事本",
+        "删除"
+      ],
+      "renameClicked": true,
       "popover": {
         "z": 160,
+        "selfZ": "160",
         "hitSelf": true,
         "tag": "DIV",
         "rect": {
-          "x": 695,
-          "y": 87,
-          "w": 532,
-          "h": 107
+          "x": 681,
+          "y": 93,
+          "w": 560,
+          "h": 113
+        }
+      },
+      "renameLayer": {
+        "z": 170,
+        "selfZ": "auto",
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 480,
+          "y": 346,
+          "w": 360,
+          "h": 149
+        }
+      }
+    },
+    "notebook": {
+      "popover": {
+        "z": 160,
+        "selfZ": "160",
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 681,
+          "y": 93,
+          "w": 560,
+          "h": 113
         }
       },
       "editor": {
         "z": 170,
+        "selfZ": "170",
         "hitSelf": true,
         "tag": "DIV",
         "rect": {
@@ -132,6 +365,7 @@
       "openedCell": true,
       "cellDialog": {
         "z": 161,
+        "selfZ": "161",
         "hitSelf": true,
         "tag": "DIV",
         "rect": {
@@ -143,6 +377,7 @@
       },
       "tablePopover": {
         "z": 170,
+        "selfZ": "170",
         "hitSelf": true,
         "tag": "DIV",
         "rect": {
@@ -152,14 +387,69 @@
           "h": 478
         }
       }
+    },
+    "expandedCell": {
+      "z": 160,
+      "selfZ": "auto",
+      "hitSelf": true,
+      "tag": "DIV",
+      "rect": {
+        "x": 44,
+        "y": 44,
+        "w": 1232,
+        "h": 754
+      }
+    },
+    "notebookDelete": {
+      "deleteItem": true,
+      "removeItem": true,
+      "deleteLayer": {
+        "z": 160,
+        "selfZ": "auto",
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 460,
+          "y": 351,
+          "w": 400,
+          "h": 139
+        }
+      }
+    },
+    "nameDialog": {
+      "dblName": true,
+      "nameDialog": {
+        "z": 171,
+        "selfZ": "171",
+        "hitSelf": true,
+        "tag": "DIV",
+        "rect": {
+          "x": 514,
+          "y": 371,
+          "w": 293,
+          "h": 99
+        }
+      }
+    },
+    "detailLayer": {
+      "z": 170,
+      "selfZ": "auto",
+      "hitSelf": true,
+      "tag": "DIV",
+      "rect": {
+        "x": 220,
+        "y": 302,
+        "w": 880,
+        "h": 238
+      }
     }
   },
   "fatal": null,
   "summary": {
-    "total": 6,
-    "passed": 6,
+    "total": 15,
+    "passed": 15,
     "failed": 0,
     "fatal": false
   },
-  "logsTail": "\r\n[24092:1220/121605.818:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9397/devtools/browser/d08b8370-3b9c-45e2-996d-978384b0d18f\r\n"
+  "logsTail": "\r\n[40136:1220/232432.842:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9397/devtools/browser/a5d1c12e-1e4c-43f5-9962-e8aff135a80d\r\n"
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Mail, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/cloud/auth';
+import { LAYER_BASE_Z } from '@/lib/layerDepth';
 import { useI18n, tr } from '@/lib/i18n';
 
 type LoginMode = 'password' | 'email';
@@ -135,8 +136,9 @@ export default function LoginGate({ defaultMode = 'email' }: { defaultMode?: Log
   return (
     <div
       data-login-gate-backdrop
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+      className="fixed inset-0 flex items-center justify-center p-4"
       style={{
+        zIndex: LAYER_BASE_Z,
         background: 'color-mix(in srgb, var(--canvas) 26%, transparent)',
         backdropFilter: 'blur(20px) saturate(160%)',
         WebkitBackdropFilter: 'blur(20px) saturate(160%)',

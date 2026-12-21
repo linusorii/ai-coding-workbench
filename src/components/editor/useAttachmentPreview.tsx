@@ -9,6 +9,7 @@ import {
   markAttachmentPreviewOpened,
 } from './attachmentPreviewState';
 import { getAttachmentObjectUrl, revealAttachment } from '@/cloud/attachments';
+import { useLayerZIndex } from '@/lib/layerDepth';
 import { tr } from '@/lib/i18n';
 
 /**
@@ -74,6 +75,8 @@ interface LightboxState {
 }
 
 export function useAttachmentPreview() {
+  /* 缩略图与信息卡是浮层：层级按所在嵌套深度取（编辑器弹窗里要比弹窗高一层） */
+  const layerZ = useLayerZIndex();
   const [hover, setHover] = useState<TagInfo | null>(null);
   const [preview, setPreview] = useState<LightboxState | null>(null);
   const hoverElementRef = useRef<HTMLElement | null>(null);
@@ -183,8 +186,8 @@ export function useAttachmentPreview() {
       {hover && hoverPosition
         ? createPortal(
             <div
-              className="pointer-events-none fixed z-[190]"
-              style={{ left: hoverPosition.left, top: hoverPosition.top }}
+              className="pointer-events-none fixed"
+              style={{ left: hoverPosition.left, top: hoverPosition.top, zIndex: layerZ }}
             >
               {hover.kind === 'image' ? <ImageThumb info={hover} /> : <FileInfoCard info={hover} />}
             </div>,
@@ -202,8 +205,8 @@ export function useAttachmentPreview() {
           <DialogContent
             showCloseButton={false}
             data-attachment-lightbox=""
-            overlayClassName="z-[200] bg-black/70"
-            className="z-[200] flex max-h-[calc(100dvh-24px)] w-auto max-w-[94vw] flex-col gap-0 overflow-hidden rounded-xl border border-line bg-surface p-0 shadow-pop sm:max-w-[94vw]"
+            overlayClassName="bg-black/70"
+            className="flex max-h-[calc(100dvh-24px)] w-auto max-w-[94vw] flex-col gap-0 overflow-hidden rounded-xl border border-line bg-surface p-0 shadow-pop sm:max-w-[94vw]"
             onOpenAutoFocus={(event) => event.preventDefault()}
           >
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line-soft px-3.5 py-2.5">

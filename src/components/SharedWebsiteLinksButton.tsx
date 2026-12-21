@@ -388,14 +388,15 @@ export function SharedWebsiteLinksButton() {
               )}
             </div>
           </div>
+
+          {/* 内嵌浏览器挂在 Popover 内容里：层级随嵌套深度自动 +1 */}
+          <WebsiteBrowserDialog
+            link={browserLink}
+            onClose={() => setBrowserLink(null)}
+            onSessionStatus={() => undefined}
+          />
         </PopoverContent>
       </Popover>
-
-      <WebsiteBrowserDialog
-        link={browserLink}
-        onClose={() => setBrowserLink(null)}
-        onSessionStatus={() => undefined}
-      />
     </>
   );
 }

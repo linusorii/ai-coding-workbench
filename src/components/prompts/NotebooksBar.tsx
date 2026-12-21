@@ -41,6 +41,7 @@ import { useAuth } from '@/cloud/auth';
 import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/autosave';
 import { normalizeRich, toEditorHtml } from '@/lib/richtext';
 import { isAttachmentPreviewActive } from '@/components/editor/attachmentPreviewState';
+import { FloatingLayer } from '@/components/ui/floating-layer';
 import { cn } from '@/lib/utils';
 import { usePhrase, tr } from '@/lib/i18n';
 import { LayerScope, useLayerZIndex } from '@/lib/layerDepth';
@@ -69,6 +70,8 @@ export function NotebooksBar({
   onEditorOpenChange?: (open: boolean) => void;
 }) {
   const tr = usePhrase();  /** null = 全局记事本（不属于任何项目） */
+  /* 卡片菜单的就地层级：与所在浮层同源，遮罩用当前层、菜单高一层 */
+  const layerZ = useLayerZIndex();
   const isGlobal = projectId === null;
   const { session } = useAuth();
   const uid = session?.user.id ?? null;
@@ -283,10 +286,12 @@ export function NotebooksBar({
                     </button>
                     {menuId === notebook.id ? (
                       <>
-                        <div className="fixed inset-0 z-[60]" onClick={() => setMenuId(null)} />
+                        {/* 面板内相对层级：遮罩用当前层，菜单高一层（与 Dialog 的遮罩/内容同构） */}
+                        <div className="fixed inset-0" style={{ zIndex: layerZ }} onClick={() => setMenuId(null)} />
                         <div
                           role="menu"
-                          className="absolute right-0 top-7 z-[61] w-32 rounded-xl border border-line bg-surface py-1.5 shadow-pop"
+                          className="absolute right-0 top-7 w-32 rounded-xl border border-line bg-surface py-1.5 shadow-pop"
+                          style={{ zIndex: layerZ + 1 }}
                         >
                           <button
                             type="button"
@@ -383,12 +388,13 @@ export function NotebooksBar({
 
       {/* 重命名 */}
       {renaming ? (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/30 px-4" role="presentation">
+        <FloatingLayer
+          ariaLabel={tr('重命名记事本')}
+          panelClassName="v-dialog-motion-center w-[min(360px,calc(100vw-32px))]"
+          onOverlayClick={() => setRenaming(null)}
+        >
           <form
-            role="dialog"
-            aria-modal="true"
-            aria-label={tr('重命名记事本')}
-            className="v-dialog-motion-flow w-full max-w-[360px] rounded-xl border border-line bg-surface p-4 shadow-pop"
+            className="p-4"
             onSubmit={(event) => {
               event.preventDefault();
               void submitRename();
@@ -418,19 +424,21 @@ export function NotebooksBar({
               </button>
             </div>
           </form>
-        </div>
+        </FloatingLayer>
       ) : null}
 
       {/* 删除：连续三次确认，文案逐级加重 */}
       {deleteTarget ? (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/30 px-4" role="presentation">
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-label={tr('删除记事本：第 {step} 次确认', { step: deleteStep })}
-            className="v-dialog-motion-flow w-full max-w-[400px] rounded-xl border border-line bg-surface p-4 shadow-pop"
-          >
-            <div className="flex items-center gap-2 text-[13.5px] font-medium text-ink-1">
+        <FloatingLayer
+          role="alertdialog"
+          ariaLabel={tr('删除记事本：第 {step} 次确认', { step: deleteStep })}
+          panelClassName="v-dialog-motion-center w-[min(400px,calc(100vw-32px))] p-4"
+          onOverlayClick={() => {
+            setDeleteTarget(null);
+            setDeleteStep(0);
+          }}
+        >
+          <div className="flex items-center gap-2 text-[13.5px] font-medium text-ink-1">
               <TriangleAlert
                 size={15}
                 className={deleteStep === 3 ? 'text-danger' : 'text-warning'}
@@ -487,8 +495,7 @@ export function NotebooksBar({
                 {deleteStep === 1 ? tr('继续') : deleteStep === 2 ? tr('继续删除') : tr('永久删除')}
               </button>
             </div>
-          </div>
-        </div>
+        </FloatingLayer>
       ) : null}
 
       {/* 编辑器：向下弹出，样式与单元格弹窗一致 */}
@@ -1006,19 +1013,16 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
   );
 
   if (expanded) {
-    return createPortal(
-      <div className="fixed inset-0 bg-black/25" role="presentation" style={{ zIndex: layerZ }}>
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr('编辑{name}', { name: notebook.name })}
-          className="fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
-          style={{ inset: EXPANDED_MARGIN }}
-        >
-          {panel}
-        </div>
-      </div>,
-      document.body,
+    return (
+      <FloatingLayer
+        layout="inset"
+        ariaLabel={tr('编辑{name}', { name: notebook.name })}
+        overlayClassName="bg-black/25"
+        panelClassName="v-dialog-motion-flow"
+        panelStyle={{ inset: EXPANDED_MARGIN }}
+      >
+        {panel}
+      </FloatingLayer>
     );
   }
 

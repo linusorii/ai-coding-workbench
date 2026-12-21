@@ -216,43 +216,44 @@ export function SharedNotebooksButton() {
               )}
             </div>
           </div>
+
+          {/* 查看弹窗挂在 Popover 内容里：层级随嵌套深度自动 +1 */}
+          <Dialog
+            open={viewing !== null}
+            onOpenChange={(next) => {
+              if (!next) setViewing(null);
+            }}
+          >
+            <DialogContent
+              data-shared-notebook-viewer=""
+              className="max-h-[92vh] w-[min(880px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none"
+            >
+              {viewing ? (
+                <>
+                  <DialogHeader>
+                    <DialogTitle className="flex flex-wrap items-center gap-2 text-[16px]">
+                      {viewing.name}
+                      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-normal text-ink-2">
+                        {tr(sharedSourceLabel(viewing.source_kind))}
+                      </span>
+                    </DialogTitle>
+                    <DialogDescription className="text-[12px] text-ink-3">
+                      {viewing.code} · {viewing.source_context ?? ''} · {formatDateTime(viewing.updated_at)} ·{' '}
+                      {tr('只读快照，不可修改或删除')}
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div
+                    data-shared-notebook-readonly=""
+                    className="max-h-[64vh] overflow-auto rounded-lg border border-line bg-surface px-4 py-3"
+                  >
+                    <RichContentView value={viewing.content} />
+                  </div>
+                </>
+              ) : null}
+            </DialogContent>
+          </Dialog>
         </PopoverContent>
       </Popover>
-
-      <Dialog
-        open={viewing !== null}
-        onOpenChange={(next) => {
-          if (!next) setViewing(null);
-        }}
-      >
-        <DialogContent
-          data-shared-notebook-viewer=""
-          className="max-h-[92vh] w-[min(880px,calc(100vw-24px))] max-w-none overflow-y-auto sm:max-w-none"
-        >
-          {viewing ? (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex flex-wrap items-center gap-2 text-[16px]">
-                  {viewing.name}
-                  <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-normal text-ink-2">
-                    {tr(sharedSourceLabel(viewing.source_kind))}
-                  </span>
-                </DialogTitle>
-                <DialogDescription className="text-[12px] text-ink-3">
-                  {viewing.code} · {viewing.source_context ?? ''} · {formatDateTime(viewing.updated_at)} ·{' '}
-                  {tr('只读快照，不可修改或删除')}
-                </DialogDescription>
-              </DialogHeader>
-              <div
-                data-shared-notebook-readonly=""
-                className="max-h-[64vh] overflow-auto rounded-lg border border-line bg-surface px-4 py-3"
-              >
-                <RichContentView value={viewing.content} />
-              </div>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

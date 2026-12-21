@@ -5,9 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
-  type SyntheticEvent,
 } from 'react';
-import { createPortal } from 'react-dom';
 import {
   Check,
   Copy,
@@ -51,6 +49,7 @@ const RichTextEditor = lazy(() =>
 );
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { FloatingLayer } from '@/components/ui/floating-layer';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,10 +124,6 @@ interface EditingState {
 
 function isBlank(value: string | null | undefined): boolean {
   return !value || !value.trim();
-}
-
-function stop(event: SyntheticEvent): void {
-  event.stopPropagation();
 }
 
 /* --------------------------------------------------------------- 展示型单元格 */
@@ -286,50 +281,37 @@ function RowActions({ prompt, onDetail, onEdit, onDelete }: RowActionsProps) {
         </DropdownMenu>
       </div>
 
-      {confirmOpen
-        ? createPortal(
-            <div
-              className="fixed inset-0 z-[80] flex items-center justify-center bg-black/30 p-3"
-              role="presentation"
-              onClick={(event) => {
-                if (event.target === event.currentTarget) setConfirmOpen(false);
-              }}
+      {confirmOpen ? (
+        <FloatingLayer
+          ariaLabel={tr('确认删除提示词')}
+          data-delete-code={prompt.code}
+          panelClassName="v-dialog-motion-center w-[min(320px,calc(100vw-24px))] p-4"
+          onOverlayClick={() => setConfirmOpen(false)}
+        >
+          <div className="text-[13px] font-medium text-ink-1">{tr('删除这条提示词？')}</div>
+          <div className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-ink-3">
+            {richToText(prompt.content).trim() || tr('（空内容）')}
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-line-strong bg-surface px-3 text-[12px] text-ink-1 hover:bg-hover"
+              onClick={() => setConfirmOpen(false)}
             >
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label={tr('确认删除提示词')}
-                data-delete-code={prompt.code}
-                className="v-dialog-motion-flow w-full max-w-[320px] rounded-xl border border-line bg-surface p-4 shadow-pop"
-                onClick={stop}
-              >
-                <div className="text-[13px] font-medium text-ink-1">{tr('删除这条提示词？')}</div>
-                <div className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-ink-3">
-                  {richToText(prompt.content).trim() || tr('（空内容）')}
-                </div>
-                <div className="mt-4 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    className="inline-flex h-8 items-center gap-1 rounded-md border border-line-strong bg-surface px-3 text-[12px] text-ink-1 hover:bg-hover"
-                    onClick={() => setConfirmOpen(false)}
-                  >
-                    <X size={12} /> {tr('取消')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deleting}
-                    className="inline-flex h-8 items-center gap-1 rounded-md bg-danger px-3 text-[12px] font-medium text-on-danger hover:opacity-90 disabled:opacity-60"
-                    onClick={() => void confirmDelete()}
-                  >
-                    {deleting ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-                    {tr('删除')}
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+              <X size={12} /> {tr('取消')}
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              className="inline-flex h-8 items-center gap-1 rounded-md bg-danger px-3 text-[12px] font-medium text-on-danger hover:opacity-90 disabled:opacity-60"
+              onClick={() => void confirmDelete()}
+            >
+              {deleting ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+              {tr('删除')}
+            </button>
+          </div>
+        </FloatingLayer>
+      ) : null}
     </>
   );
 }
@@ -722,20 +704,17 @@ function CellEditor({
   );
 
   if (expanded) {
-    return createPortal(
-      <div className="fixed inset-0 z-[90] bg-black/30" role="presentation">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr('编辑{column}', { column: tr(column.label) })}
-          data-cell-editor=""
-          className="fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
-          style={{ inset: EXPANDED_MARGIN }}
-        >
-          {panel}
-        </div>
-      </div>,
-      document.body,
+    /* 最大化：层级由所在嵌套深度决定（外壳自带），不写死 z */
+    return (
+      <FloatingLayer
+        layout="inset"
+        ariaLabel={tr('编辑{column}', { column: tr(column.label) })}
+        data-cell-editor=""
+        panelClassName="v-dialog-motion-flow"
+        panelStyle={{ inset: EXPANDED_MARGIN }}
+      >
+        {panel}
+      </FloatingLayer>
     );
   }
 
@@ -975,20 +954,13 @@ export function PromptDetailDialog({
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[80] overflow-y-auto bg-black/40 p-3 sm:p-6"
-      onClick={onClose}
+  return (
+    <FloatingLayer
+      ariaLabel={tr('提示词详情')}
+      data-prompt-detail-dialog=""
+      panelClassName="v-dialog-motion-center max-h-[calc(100dvh-24px)] overflow-y-auto w-[min(920px,calc(100vw-24px))]"
+      onOverlayClick={onClose}
     >
-      <div className="flex min-h-full items-center justify-center">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr('提示词详情')}
-          data-prompt-detail-dialog=""
-          className="v-dialog-motion-flow w-[min(920px,calc(100vw-24px))] rounded-xl border border-line bg-surface shadow-pop"
-          onClick={stop}
-        >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -1058,10 +1030,7 @@ export function PromptDetailDialog({
             <Meta label={tr('排序')} value={String(prompt.sort_order)} mono />
           </div>
         </div>
-        </div>
-      </div>
-    </div>,
-    document.body,
+    </FloatingLayer>
   );
 }
 
