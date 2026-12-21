@@ -21,7 +21,12 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const HOME = join(tmpdir(), `pd-public-verify-${Date.now()}`);
 const OUT = join(ROOT, 'docs', '验收', '验收结果-2026-12-20-线上实例形态.json');
 const PHONE = '16657165727';
-const PASSWORD = 'lw123456@';
+/**
+ * 种子管理员本身没有密码哈希（凭据属于账号自己，仓库里不留任何人的密码），
+ * 所以这里用**部署期配置**注入一次：既验证"账号隔离后仍能进后台"，
+ * 也顺带验证 `normalizeAccounts` 的"只补空"规则在生产入口上真的生效。
+ */
+const PASSWORD = process.env.PD_VERIFY_ADMIN_PASSWORD ?? 'verify-public-9';
 
 const results = { suite: 'public-host', startedAt: new Date().toISOString(), assertions: [], fatal: null };
 const assert = (id, desc, ok, detail) => {
@@ -34,7 +39,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 mkdirSync(join(HOME, 'data'), { recursive: true });
 const child = spawn(process.execPath, [join(ROOT, 'server', 'public-server.mjs')], {
   cwd: ROOT,
-  env: { ...process.env, PD_HOME: HOME, PORT: String(PORT), PD_NO_BROWSER: '1' },
+  env: { ...process.env, PD_HOME: HOME, PORT: String(PORT), PD_NO_BROWSER: '1', PD_ADMIN_PASSWORD: PASSWORD },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const logs = [];
@@ -125,9 +130,9 @@ try {
 
   assert(
     'P-08',
-    '页面由宿主自身提供（/api/* 与 dist 同源，不依赖 vite preview）',
-    rootHtml.includes('assets/index-') && projectsRes.status === 200,
-    { hasAssets: rootHtml.includes('assets/index-') },
+    '页面由宿主自身提供（/ 为官网落地页、/admin 为 SPA 壳，均与 /api/* 同源，不依赖 vite preview）',
+    rootHtml.includes('data-site="landing"') && adminHtml.includes('assets/index-') && projectsRes.status === 200,
+    { rootIsLanding: rootHtml.includes('data-site="landing"'), adminHasAssets: adminHtml.includes('assets/index-') },
   );
 } catch (error) {
   results.fatal = error instanceof Error ? error.stack ?? error.message : String(error);

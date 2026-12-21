@@ -354,6 +354,18 @@ export async function startLocalHost(options = {}) {
         await handleApi(req, res);
         return;
       }
+      /**
+       * 官网落地页只在**线上公开形态**承担根路径。
+       *
+       * 桌面客户端与「一键启动.bat」的本地浏览器宿主（非 publicMode）访问 `/` 必须仍是工作台 SPA ——
+       * 否则用户装完客户端打开看到的是一张官网。
+       * `/admin` 与其它业务路由在任何形态下都走 SPA，后台入口不受影响。
+       */
+      const isLandingPath = pathname === '/' || pathname === '/landing.html' || pathname === '/index.html';
+      if (publicMode && isLandingPath && existsSync(path.join(paths.distDir, 'landing.html'))) {
+        await serveStatic(res, req.method, paths.distDir, '/landing.html');
+        return;
+      }
       await serveStatic(res, req.method, paths.distDir, pathname);
     })().catch((error) => {
       console.error('[promptdesk] 请求处理失败', error);

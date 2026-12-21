@@ -100,6 +100,16 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      /**
+       * 两个入口：
+       *   · index.html   —— 工作台应用（桌面客户端与线上 /projects、/admin 等使用）；
+       *   · landing.html —— 官网单页，线上公开形态的根路径 `/`（见 server/local-server.mjs）。
+       * 官网是独立入口，不把 React 应用/状态/登录逻辑带进首屏。
+       */
+      input: {
+        index: path.resolve(__dirname, 'index.html'),
+        landing: path.resolve(__dirname, 'landing.html'),
+      },
       output: {
         // Routes are lazy-loaded in src/App.tsx; these groups keep the stable
         // vendor code in its own long-cacheable chunks so an app-code deploy

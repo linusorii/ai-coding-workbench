@@ -17,6 +17,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { resolveClientPaths, migrateLegacyData, SNAPSHOT_NAME } from './paths.mjs';
 import { createHostApi, revealFile } from './host-api.mjs';
+import { siteDownloads, DOWNLOAD_TARGETS } from './site-downloads.mjs';
 import { randomBytes, randomInt, createHash, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const PATHS = resolveClientPaths();
@@ -1278,6 +1279,36 @@ const route = (method, pattern, handler) => routes.push({ method, pattern, handl
 
 /** 健康检查：唯一无需启动密钥的接口，只暴露应用标识与版本（供单实例探测） */
 route('GET', /^\/api\/health$/, async () => [200, { ok: true, app: 'promptdesk', version: PATHS.version }]);
+
+/* ---------------------------------------------------------------- 官网下载（公开） */
+/**
+ * 官网落地页用的客户端下载信息：跟随 GitHub 最新 Release（最新 tag）。
+ * 与账号无关、无需登录；数据源解析与缓存在 server/site-downloads.mjs。
+ */
+route('GET', /^\/api\/site\/downloads$/, async () => {
+  try {
+    const data = await siteDownloads.getLatest();
+    return [200, { ok: true, ...data }];
+  } catch {
+    return [503, { ok: false, error: '暂时无法获取 GitHub 最新版本信息' }];
+  }
+});
+
+/**
+ * 点击下载 → 302 到 GitHub Release 资产直链。
+ * 最终响应带 Content-Disposition: attachment，浏览器直接保存文件，不会落到 GitHub 页面。
+ */
+route('GET', /^\/api\/site\/download\/([a-z0-9-]+)$/, async (match) => {
+  const target = match[1];
+  if (!DOWNLOAD_TARGETS.includes(target)) return [404, { ok: false, error: '未知的下载目标' }];
+  try {
+    const asset = await siteDownloads.resolve(target);
+    if (!asset) return [404, { ok: false, error: '最新版本中没有该平台的安装包' }];
+    return [302, undefined, { Location: asset.url }];
+  } catch {
+    return [503, { ok: false, error: '暂时无法获取 GitHub 最新版本信息' }];
+  }
+});
 
 /* ---------------------------------------------------------------- 登录（本机账号） */
 
@@ -3390,6 +3421,8 @@ export async function handle(req, res) {
   const publicApi =
     pathname === '/api/health' ||
     pathname.startsWith('/api/auth/') ||
+    pathname === '/api/site/downloads' ||
+    pathname.startsWith('/api/site/download/') ||
     pathname === '/api/shared-clients/session';
   if (!publicApi) {
     const account = accountFromRequest(req);
