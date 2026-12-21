@@ -434,6 +434,22 @@ export async function deleteWebsiteLink(id: number): Promise<void> {
   await api<void>(`/website-links/${id}`, { method: 'DELETE' });
 }
 
+/** 移动到其它集合（`null` = 常用网站链接）：编号与 did 不变，只换归属并落到目标末尾 */
+export async function moveWebsiteLink(id: number, targetCollectionId: number | null): Promise<WebsiteLink> {
+  return api<WebsiteLink>(`/website-links/${id}/move`, {
+    method: 'POST',
+    body: JSON.stringify({ collection_id: targetCollectionId }),
+  });
+}
+
+/** 复制到其它集合（`null` = 常用网站链接）：生成新的业务编号与 did，凭据与保活一并复制 */
+export async function duplicateWebsiteLink(id: number, targetCollectionId: number | null): Promise<WebsiteLink> {
+  return api<WebsiteLink>(`/website-links/${id}/duplicate`, {
+    method: 'POST',
+    body: JSON.stringify({ collection_id: targetCollectionId }),
+  });
+}
+
 /* ---------------------------------------------------------------- 账号快照 / 后台 */
 
 export async function fetchAccount(): Promise<AccountSnapshot> {

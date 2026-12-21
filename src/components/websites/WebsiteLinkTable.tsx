@@ -2,7 +2,9 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AppWindow,
   ChevronDown,
+  CopyPlus,
   ExternalLink,
+  FolderInput,
   Globe,
   GripVertical,
   Info,
@@ -23,6 +25,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -30,6 +35,7 @@ import { tr } from '@/lib/i18n';
 import { embeddedWebsiteBridge } from '@/lib/desktop';
 import { WEBSITE_LINK_CELL_PAD_Y, WEBSITE_LINK_GRID, WEBSITE_LINK_HEADERS } from './websiteLinkLayout';
 import { WebsiteLoginStatusBadge } from './WebsiteLoginStatusBadge';
+import type { WebsiteCollectionOption } from './useWebsiteCollectionOptions';
 import {
   PASSWORD_MASK,
   validWebsiteUrl,
@@ -70,6 +76,12 @@ export interface WebsiteLinkTableProps {
   onReorder?: (fromId: number, toIndex: number) => void;
   /** 搜索过滤时顺序与全量不一致，禁用拖拽避免串位 */
   reorderDisabled?: boolean;
+  /** 当前表格所属集合；`null` = 常用网站链接（此时不出现「回到常用」分组） */
+  currentCollectionId?: number | null;
+  /** 「移动到 / 复制到」的目标集合；组件内部会排除当前集合 */
+  collectionOptions?: WebsiteCollectionOption[];
+  onMove?: (link: WebsiteLink, targetCollectionId: number | null) => void;
+  onDuplicate?: (link: WebsiteLink, targetCollectionId: number | null) => void;
 }
 
 export function WebsiteLinkTable({
@@ -87,6 +99,10 @@ export function WebsiteLinkTable({
   rowNumber,
   onReorder,
   reorderDisabled = false,
+  currentCollectionId = null,
+  collectionOptions = [],
+  onMove,
+  onDuplicate,
 }: WebsiteLinkTableProps) {
   const [editing, setEditing] = useState<WebsiteEditingState | null>(null);
   const [dragId, setDragId] = useState<number | null>(null);
@@ -292,6 +308,10 @@ export function WebsiteLinkTable({
                       />
                       <MoreActionsMenu
                         link={link}
+                        currentCollectionId={currentCollectionId}
+                        collectionOptions={collectionOptions}
+                        onMove={onMove}
+                        onDuplicate={onDuplicate}
                         onDetail={() => onDetail(link)}
                         onEdit={() => onEdit(link)}
                         onShare={onShare ? () => onShare(link) : undefined}
@@ -484,17 +504,32 @@ function OpenWebsiteMenu({
 
 function MoreActionsMenu({
   link,
+  currentCollectionId,
+  collectionOptions,
+  onMove,
+  onDuplicate,
   onDetail,
   onEdit,
   onShare,
   onDelete,
 }: {
   link: WebsiteLink;
+  currentCollectionId: number | null;
+  collectionOptions: WebsiteCollectionOption[];
+  onMove?: (link: WebsiteLink, targetCollectionId: number | null) => void;
+  onDuplicate?: (link: WebsiteLink, targetCollectionId: number | null) => void;
   onDetail: () => void;
   onEdit: () => void;
   onShare?: () => void;
   onDelete: () => void;
 }) {
+  /* 目标集合排除当前集合：移动到自身没有意义 */
+  const targets = collectionOptions.filter((option) => option.id !== currentCollectionId);
+  const inCommon = currentCollectionId === null;
+  const canRelocate = Boolean(onMove) || Boolean(onDuplicate);
+  const moveLabel = inCommon ? tr('移动到集合') : tr('移动到其它集合');
+  const copyLabel = inCommon ? tr('复制到集合') : tr('复制到其它集合');
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -508,13 +543,77 @@ function MoreActionsMenu({
           <MoreHorizontal size={14} />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuItem data-link-action="detail" onSelect={() => onDetail()}>
           <Info size={14} className="mr-2" /> {tr('详情')}
         </DropdownMenuItem>
         <DropdownMenuItem data-link-action="edit" onSelect={() => onEdit()}>
           <Pencil size={14} className="mr-2" /> {tr('编辑')}
         </DropdownMenuItem>
+
+        {canRelocate ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger data-link-action="move" disabled={!onMove || targets.length === 0}>
+                <FolderInput size={14} className="mr-2" /> {moveLabel}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-[280px] w-52 overflow-y-auto">
+                {targets.length === 0 ? (
+                  <DropdownMenuItem disabled>{tr('没有其它集合')}</DropdownMenuItem>
+                ) : (
+                  targets.map((option) => (
+                    <DropdownMenuItem
+                      key={option.id}
+                      data-link-target={option.id}
+                      onSelect={() => onMove?.(link, option.id)}
+                    >
+                      <span className="truncate">{option.name}</span>
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger data-link-action="duplicate" disabled={!onDuplicate || targets.length === 0}>
+                <CopyPlus size={14} className="mr-2" /> {copyLabel}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-[280px] w-52 overflow-y-auto">
+                {targets.length === 0 ? (
+                  <DropdownMenuItem disabled>{tr('没有其它集合')}</DropdownMenuItem>
+                ) : (
+                  targets.map((option) => (
+                    <DropdownMenuItem
+                      key={option.id}
+                      data-link-target={option.id}
+                      onSelect={() => onDuplicate?.(link, option.id)}
+                    >
+                      <span className="truncate">{option.name}</span>
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            {/* 集合详情里才提供「回到常用网站链接」；常用链接页本身不出现这两项 */}
+            {inCommon ? null : (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem data-link-action="move-common" disabled={!onMove} onSelect={() => onMove?.(link, null)}>
+                  <FolderInput size={14} className="mr-2" /> {tr('移动到常用网站链接')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-link-action="duplicate-common"
+                  disabled={!onDuplicate}
+                  onSelect={() => onDuplicate?.(link, null)}
+                >
+                  <CopyPlus size={14} className="mr-2" /> {tr('复制到常用网站链接')}
+                </DropdownMenuItem>
+              </>
+            )}
+          </>
+        ) : null}
+
         {onShare ? (
           <>
             <DropdownMenuSeparator />

@@ -2315,6 +2315,67 @@ route('PATCH', /^\/api\/website-links\/(\d+)$/, async (m, req) => {
   return [200, link];
 });
 
+/**
+ * 移动到其它集合 / 到常用网站链接（collection_id = null）。
+ * 移动是「同一条内容换归属」：编号与 did 保持不变，只改归属与排序（落到目标末尾）。
+ */
+route('POST', /^\/api\/website-links\/(\d+)\/move$/, async (m, req) => {
+  const link = ownedWebsiteLink(req, Number(m[1]));
+  if (!link) return [404, { error: '网站链接不存在或无权移动' }];
+  const body = await readBody(req);
+  const target = body.collection_id === null || body.collection_id === undefined ? null : Number(body.collection_id);
+  if (target !== null && !Number.isFinite(target)) return [400, { error: '目标集合不合法' }];
+  if ((link.collection_id ?? null) === target) return [400, { error: '已经在目标位置' }];
+  if (target !== null && !ownedWebsiteCollection(req, target)) return [404, { error: '目标集合不存在或无权访问' }];
+  const siblings = db.website_links.filter(
+    (item) => item.owner_id === link.owner_id && (item.collection_id ?? null) === target,
+  );
+  const maxSort = siblings.reduce((max, item) => Math.max(max, item.sort_order || 0), 0);
+  const stamp = now();
+  const previous = link.collection_id ?? null;
+  link.collection_id = target;
+  link.sort_order = maxSort + 1;
+  link.updated_at = stamp;
+  for (const id of [previous, target]) {
+    if (id === null) continue;
+    const collection = db.website_collections.find((item) => item.id === id);
+    if (collection) collection.updated_at = stamp;
+  }
+  await persist();
+  return [200, link];
+});
+
+/**
+ * 复制到其它集合 / 常用网站链接。
+ * 复制是「新内容」：必须生成新的业务编号与 did（编号是身份，不能与原行共用）；
+ * 账号、密码与保活设置一并复制 —— 否则复制出来的是残缺条目。
+ */
+route('POST', /^\/api\/website-links\/(\d+)\/duplicate$/, async (m, req) => {
+  const link = ownedWebsiteLink(req, Number(m[1]));
+  if (!link) return [404, { error: '网站链接不存在或无权复制' }];
+  const body = await readBody(req);
+  const target = body.collection_id === null || body.collection_id === undefined ? null : Number(body.collection_id);
+  if (target !== null && !Number.isFinite(target)) return [400, { error: '目标集合不合法' }];
+  if (target !== null && !ownedWebsiteCollection(req, target)) return [404, { error: '目标集合不存在或无权访问' }];
+  const copy = insertWebsiteLink(req.account.id, target, {
+    login_status: link.login_status,
+    name: link.name,
+    url: link.url,
+    username: link.username,
+    password: link.password,
+    keepalive_enabled: link.keepalive_enabled,
+    keepalive_interval_minutes: link.keepalive_interval_minutes,
+    keepalive_last_at: link.keepalive_last_at,
+    keepalive_last_result: link.keepalive_last_result,
+  });
+  if (target !== null) {
+    const collection = db.website_collections.find((item) => item.id === target);
+    if (collection) collection.updated_at = now();
+  }
+  await persist();
+  return [200, copy];
+});
+
 route('DELETE', /^\/api\/website-links\/(\d+)$/, async (m, req) => {
   const id = Number(m[1]);
   const index = db.website_links.findIndex((link) => link.id === id && link.owner_id === req.account.id);
@@ -2367,10 +2428,10 @@ function insertWebsiteLink(ownerId, collectionId, fields = {}) {
     url: fields.url ?? null,
     username: fields.username ?? null,
     password: fields.password ?? null,
-    keepalive_enabled: false,
-    keepalive_interval_minutes: null,
-    keepalive_last_at: null,
-    keepalive_last_result: null,
+    keepalive_enabled: fields.keepalive_enabled ?? false,
+    keepalive_interval_minutes: fields.keepalive_interval_minutes ?? null,
+    keepalive_last_at: fields.keepalive_last_at ?? null,
+    keepalive_last_result: fields.keepalive_last_result ?? null,
     sort_order: Number.isFinite(requestedSort) && requestedSort > 0 ? requestedSort : maxSort + 1,
     created_at: stamp,
     updated_at: stamp,

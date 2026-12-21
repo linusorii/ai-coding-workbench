@@ -14,6 +14,8 @@ import {
 import type { WebsiteLinkPatch } from '@/cloud/data';
 import type { WebsiteLink } from '@/cloud/types';
 import { WebsiteLinkTable } from '@/components/websites/WebsiteLinkTable';
+import { useWebsiteCollectionOptions } from '@/components/websites/useWebsiteCollectionOptions';
+import { useWebsiteLinkRelocate } from '@/components/websites/useWebsiteLinkRelocate';
 import { WebsiteLinkEditDialog } from '@/components/websites/WebsiteLinkEditDialog';
 import { WebsiteLinkDetailDialog } from '@/components/websites/WebsiteLinkDetailDialog';
 import { WebsiteCredentialDialog } from '@/components/websites/WebsiteCredentialDialog';
@@ -50,6 +52,22 @@ export function CommonWebsiteLinksButton() {
   const [editing, setEditing] = useState<WebsiteLink | null>(null);
   const [credentials, setCredentials] = useState<WebsiteLink | null>(null);
   const [browserLink, setBrowserLink] = useState<WebsiteLink | null>(null);
+
+  /* 「移动到 / 复制到集合」的目标集合（与集合看板共用缓存） */
+  const collections = useWebsiteCollectionOptions();
+  const relocate = useWebsiteLinkRelocate({
+    collectionOptions: collections,
+    onMoved: async (link) => {
+      setRows((current) => current.filter((row) => row.id !== link.id));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['common-website-links'] }),
+        queryClient.invalidateQueries({ queryKey: ['website-collections'] }),
+      ]);
+    },
+    onCopied: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['website-collections'] });
+    },
+  });
 
   const listQuery = useQuery({
     queryKey: ['common-website-links', uid],
@@ -293,6 +311,10 @@ export function CommonWebsiteLinksButton() {
                   onFocusConsumed={() => setFocusId(null)}
                   onReorder={reorder}
                   reorderDisabled={keyword.trim().length > 0}
+                  currentCollectionId={null}
+                  collectionOptions={collections}
+                  onMove={relocate.move}
+                  onDuplicate={relocate.duplicate}
                 />
               )}
             </div>

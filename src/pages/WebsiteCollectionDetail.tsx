@@ -9,6 +9,8 @@ import { createWebsiteLink, deleteWebsiteLink, reorderWebsiteLinks, shareWebsite
 import type { WebsiteLinkPatch } from '@/cloud/data';
 import type { WebsiteLink } from '@/cloud/types';
 import { WebsiteLinkTable } from '@/components/websites/WebsiteLinkTable';
+import { useWebsiteCollectionOptions } from '@/components/websites/useWebsiteCollectionOptions';
+import { useWebsiteLinkRelocate } from '@/components/websites/useWebsiteLinkRelocate';
 import { WebsiteLinkEditDialog } from '@/components/websites/WebsiteLinkEditDialog';
 import { WebsiteLinkDetailDialog } from '@/components/websites/WebsiteLinkDetailDialog';
 import { WebsiteCredentialDialog } from '@/components/websites/WebsiteCredentialDialog';
@@ -35,6 +37,23 @@ export default function WebsiteCollectionDetail() {
   const collectionId = Number(params.id);
   const { session } = useAuth();
   const uid = session?.user.id ?? null;
+
+  /* 「移动到 / 复制到」的目标集合（组件内部会排除当前集合） */
+  const collectionOptions = useWebsiteCollectionOptions();
+  const relocate = useWebsiteLinkRelocate({
+    collectionOptions,
+    onMoved: async (link) => {
+      setRows((current) => current.filter((row) => row.id !== link.id));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['website-collections'] }),
+        queryClient.invalidateQueries({ queryKey: ['website-collection'] }),
+        queryClient.invalidateQueries({ queryKey: ['website-links'] }),
+      ]);
+    },
+    onCopied: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['website-collections'] });
+    },
+  });
 
   const collectionQuery = useWebsiteCollection(Number.isFinite(collectionId) ? collectionId : null, uid);
   const linksQuery = useWebsiteLinks(Number.isFinite(collectionId) ? collectionId : null, uid);
@@ -282,6 +301,10 @@ export default function WebsiteCollectionDetail() {
           onFocusConsumed={() => setFocusId(null)}
           onReorder={reorder}
           reorderDisabled={keyword.trim().length > 0}
+          currentCollectionId={collectionId}
+          collectionOptions={collectionOptions}
+          onMove={relocate.move}
+          onDuplicate={relocate.duplicate}
         />
       )}
 

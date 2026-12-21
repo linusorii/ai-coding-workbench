@@ -593,6 +593,60 @@ export async function deleteWebsiteLink(id: number): Promise<void> {
   if (rows.length === 0) throw new CloudDataError('网站链接不存在或无权删除');
 }
 
+/** 目标位置的排队序号：同集合内最大的 sort_order + 1（落到末尾） */
+async function nextWebsiteLinkSortOrder(collectionId: number | null): Promise<number> {
+  const ownerId = await currentOwnerId();
+  let query = cloud.database
+    .from('website_links')
+    .select('sort_order')
+    .eq('owner_id', ownerId)
+    .order('sort_order', { ascending: false })
+    .limit(1);
+  if (collectionId === null) query = query.is('collection_id', null);
+  else query = query.eq('collection_id', collectionId);
+  const result = await query;
+  const rows = unwrap(result) as unknown as Array<{ sort_order: number | null }>;
+  return (rows[0]?.sort_order ?? 0) + 1;
+}
+
+/** 移动到其它集合（`null` = 常用网站链接）：编号与 did 不变，只换归属并落到目标末尾 */
+export async function moveWebsiteLink(id: number, targetCollectionId: number | null): Promise<WebsiteLink> {
+  const sortOrder = await nextWebsiteLinkSortOrder(targetCollectionId);
+  const { data, error } = await cloud.database
+    .from('website_links')
+    .update({ collection_id: targetCollectionId, sort_order: sortOrder })
+    .eq('id', id)
+    .select('*');
+  if (error) throw friendly(error);
+  const rows = (data as WebsiteLink[] | null) ?? [];
+  if (rows.length === 0) throw new CloudDataError('网站链接不存在或无权移动');
+  return rows[0];
+}
+
+/** 复制到其它集合（`null` = 常用网站链接）：生成新的业务编号与 did，凭据与保活一并复制 */
+export async function duplicateWebsiteLink(id: number, targetCollectionId: number | null): Promise<WebsiteLink> {
+  const source = await cloud.database.from('website_links').select('*').eq('id', id).single();
+  const row = unwrap(source) as unknown as WebsiteLink;
+  const sortOrder = await nextWebsiteLinkSortOrder(targetCollectionId);
+  const { data, error } = await cloud.database
+    .from('website_links')
+    .insert({
+      collection_id: targetCollectionId,
+      sort_order: sortOrder,
+      login_status: row.login_status,
+      name: row.name,
+      url: row.url,
+      username: row.username,
+      password: row.password,
+      keepalive_enabled: row.keepalive_enabled,
+      keepalive_interval_minutes: row.keepalive_interval_minutes,
+    })
+    .select('*')
+    .single();
+  if (error) throw friendly(error);
+  return data as WebsiteLink;
+}
+
 export async function reorderWebsiteLinks(collectionId: number, ids: number[]): Promise<void> {
   const { error } = await cloud.database.rpc('reorder_website_links', {
     p_collection_id: collectionId,
