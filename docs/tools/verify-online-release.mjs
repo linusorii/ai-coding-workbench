@@ -12,7 +12,7 @@
  *   OL-06 /admin 返回 HTML（总后台入口未被打坏）
  *
  * 用法（凭据不写进代码，走环境变量）：
- *   PD_BASE=https://promptdesk-56215.app.workbuddy.host \
+ *   PD_BASE=https://ai-coding-workbench.app.workbuddy.host \
  *   PD_SHARECODE=xxxx PD_ADMIN_ACCOUNT=you@example.com PD_ADMIN_PASSWORD=*** \
  *   node docs/tools/verify-online-release.mjs
  *
@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 
-const BASE = (process.env.PD_BASE ?? 'https://promptdesk-56215.app.workbuddy.host').replace(/\/$/, '');
+const BASE = (process.env.PD_BASE ?? 'https://ai-coding-workbench.app.workbuddy.host').replace(/\/$/, '');
 const SHARECODE = process.env.PD_SHARECODE ?? 'UPK3TDTJT7';
 const ACCOUNT = process.env.PD_ADMIN_ACCOUNT ?? '';
 const PASSWORD = process.env.PD_ADMIN_PASSWORD ?? '';

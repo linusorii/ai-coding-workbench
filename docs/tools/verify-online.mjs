@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (name, fallback) => process.argv.slice(2).find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
-const BASE = arg('base', 'https://promptdesk-56215.app.workbuddy.host');
+const BASE = arg('base', 'https://ai-coding-workbench.app.workbuddy.host');
 const SHARECODE = arg('sharecode', 'UPK3TDTJT7');
 const PORT = Number(arg('cdp', '9705'));
 const SHOT_DIR = join(ROOT, 'docs', '验收');

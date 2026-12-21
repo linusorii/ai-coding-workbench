@@ -6,7 +6,7 @@
   "storageName": "PromptDesk",
   "executableName": "promptdesk",
   "cloud": {
-    "baseUrl": "https://promptdesk-56215.app.workbuddy.host",
+    "baseUrl": "https://ai-coding-workbench.app.workbuddy.host",
     "shareCode": "UPK3TDTJT7"
   },
   "github": {

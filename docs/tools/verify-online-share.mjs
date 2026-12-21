@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (name, fallback) => process.argv.slice(2).find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
-const BASE = arg('base', 'https://promptdesk-56215.app.workbuddy.host');
+const BASE = arg('base', 'https://ai-coding-workbench.app.workbuddy.host');
 const SHARECODE = arg('sharecode', 'UPK3TDTJT7');
 const OUT = join(ROOT, 'docs', '验收', '验收结果-2026-12-20-线上分享链路.json');
 const PHONE = '16657165727';
