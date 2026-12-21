@@ -30,6 +30,7 @@ import {
 import { useAuth } from '@/cloud/auth';
 import { errorText, getClientBridge } from '@/lib/native';
 import { fmt, tr, useI18n } from '@/lib/i18n';
+import { SignOutConfirmDialog } from '@/components/auth/SignOutConfirmDialog';
 import { UpdateReadyDialog } from '@/components/update/UpdateReadyDialog';
 import { useDesktopUpdate } from '@/components/update/useDesktopUpdate';
 import type { Messages } from '@/lib/i18n';
@@ -119,12 +120,14 @@ function SidebarBody({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, session, isAdmin, signOut } = useAuth();
+  const { profile, session, isAdmin } = useAuth();
   /* 自动更新入口只在桌面客户端出现；浏览器宿主没有 update 通道 */
   const update = useDesktopUpdate();
   const { t } = useI18n();
   const a = t.account;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => readOpen());
+  /* 退出登录的二次确认：两个入口（本机 / 在线）共用一个弹窗 */
+  const [signOutOpen, setSignOutOpen] = useState(false);
 
   const isOpen = (group: NavGroup): boolean => openGroups[group.key] ?? Boolean(group.defaultOpen);
 
@@ -376,6 +379,10 @@ function SidebarBody({
                     ) : null}
                   </DropdownMenuItem>
                 ) : null}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem data-signout="" onSelect={() => setSignOutOpen(true)}>
+                  <LogOut size={15} className="mr-2" /> {a.logout}
+                </DropdownMenuItem>
               </>
             ) : (
               <>
@@ -385,11 +392,7 @@ function SidebarBody({
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
-                    void signOut().then(() => navigate('/login', { replace: true }));
-                  }}
-                >
+                <DropdownMenuItem data-signout="" onSelect={() => setSignOutOpen(true)}>
                   <LogOut size={15} className="mr-2" /> {a.logout}
                 </DropdownMenuItem>
               </>
@@ -398,6 +401,7 @@ function SidebarBody({
         </DropdownMenu>
       </div>
     </div>
+    <SignOutConfirmDialog open={signOutOpen} onOpenChange={setSignOutOpen} email={email} />
     <UpdateReadyDialog
       open={update.open}
       version={update.state?.version || ''}

@@ -322,6 +322,16 @@ export const EN_PHRASES: Record<string, string> = {
   '这个项目还没有提示词': 'This project has no prompts yet',
   '这里不支持添加附件；请把文件放进提示词正文，图片仍可直接粘贴': 'Attachments are not supported here; put files inside the prompt body. Images can still be pasted.',
   '退出登录': 'Sign out',
+  '退出登录？': 'Sign out?',
+  '将要退出账号': 'Signing out of',
+  '当前账号': 'current account',
+  '正在退出…': 'Signing out…',
+  '退出不会删除任何数据：项目、提示词与网站链接仍保存在本机。':
+    'Nothing is deleted — projects, prompts and website links stay on this device.',
+  '需要用同一个账号重新登录，才能加载该账号的数据。':
+    'Sign in again with the same account to load its data.',
+  '换成其它账号登录，只会看到那个账号自己的内容。':
+    'Signing in with a different account shows only that account’s own content.',
   '选择之前导出的 JSON 备份，覆盖前会自动留安全副本。': 'Pick a JSON backup exported earlier; a safety copy is kept before overwriting.',
   '选择状态': 'Select status',
   '通常是版本更新后，浏览器还在用旧的分块文件。重新加载一次即可载入新版本。': 'Usually the browser is still holding old chunks after an update. Reload once to get the new version.',
