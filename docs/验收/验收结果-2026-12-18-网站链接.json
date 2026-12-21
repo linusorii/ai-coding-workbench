@@ -1,8 +1,8 @@
 {
-  "startedAt": "2026-12-21T07:25:31.082Z",
+  "startedAt": "2026-12-21T08:06:27.020Z",
   "environment": {
     "port": 42851,
-    "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-website-links-G7KqIU\\home",
+    "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-website-links-XWyqCb\\home",
     "seed": "D:\\my_projects\\ashboard01\\data\\backups\\db-2026-12-18.json",
     "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
   },
@@ -22,11 +22,11 @@
       "pass": true,
       "detail": {
         "g1": {
-          "did": "wgrp_88878f6df87644566a8ee5eb",
+          "did": "wgrp_94569126ee7b13917d271e81",
           "code": "WG-0001"
         },
         "g2": {
-          "did": "wgrp_2586ac97abd242929123fbc0",
+          "did": "wgrp_529faab026fce01b3450b516",
           "code": "WG-0002"
         },
         "empty": 400
@@ -49,7 +49,7 @@
       "pass": true,
       "detail": {
         "c1": {
-          "did": "wcol_14a87890aa1c7635ed7252f6",
+          "did": "wcol_36ba9109548460825af3c62c",
           "code": "WC-0001",
           "links": [
             {
@@ -86,7 +86,7 @@
       "detail": {
         "l1": {
           "code": "WL-0001",
-          "did": "wlnk_2128482e69cdb601fe0c5a6e",
+          "did": "wlnk_194b1507fabc903a93db9b94",
           "status": "not_logged_in",
           "keys": [
             "id",
@@ -120,7 +120,7 @@
       "detail": {
         "body": {
           "id": 1,
-          "did": "wlnk_2128482e69cdb601fe0c5a6e",
+          "did": "wlnk_194b1507fabc903a93db9b94",
           "code": "WL-0001",
           "owner_id": "u2",
           "collection_id": 1,
@@ -134,8 +134,8 @@
           "keepalive_last_at": null,
           "keepalive_last_result": null,
           "sort_order": 1,
-          "created_at": "2026-12-21T07:25:31.447Z",
-          "updated_at": "2026-12-21T07:25:31.469Z"
+          "created_at": "2026-12-21T08:06:27.376Z",
+          "updated_at": "2026-12-21T08:06:27.395Z"
         }
       }
     },
@@ -281,7 +281,7 @@
       "name": "新建集合成功：卡片显示名称/描述/0 个网站链接/更新时间，数据落库",
       "pass": true,
       "detail": {
-        "card1Text": "W\nWork Console\nTeam consoles\n0 个网站链接\n更新于 2026-12-20 23:25"
+        "card1Text": "W\nWork Console\nTeam consoles\n0 个网站链接\n更新于 2026-12-21 00:06"
       }
     },
     {
@@ -291,11 +291,11 @@
       "detail": [
         {
           "id": 3,
-          "text": "W\nWork Console\nTeam consoles\n0 个网站链接\n更新于 2026-12-20 23:25"
+          "text": "W\nWork Console\nTeam consoles\n0 个网站链接\n更新于 2026-12-21 00:06"
         },
         {
           "id": 4,
-          "text": "S\nStudy Tools\n暂无描述\n0 个网站链接\n更新于 2026-12-20 23:25"
+          "text": "S\nStudy Tools\n暂无描述\n0 个网站链接\n更新于 2026-12-21 00:06"
         }
       ]
     },
@@ -304,7 +304,7 @@
       "name": "集合信息/编辑/删除完整可用：信息含数量与分组；改名落库；居中确认删除",
       "pass": true,
       "detail": {
-        "infoSample": "Work Console | WC-0001 | 描述 | Team consoles | 网站链接 | 0 个 | 所属分组 | 未分组 | 创建于 | 2026-12-20 23:25 | 更新于 | 2026-12-20 23:25 | 关闭",
+        "infoSample": "Work Console | WC-0001 | 描述 | Team consoles | 网站链接 | 0 个 | 所属分组 | 未分组 | 创建于 | 2026-12-21 00:06 | 更新于 | 2026-12-21 00:06 | 关闭",
         "delDialogRect": {
           "label": null,
           "left": 590,
@@ -844,7 +844,7 @@
       "name": "删除后返回「我的网站链接」：卡片计数为 1 个网站链接",
       "pass": true,
       "detail": {
-        "backCardText": "W\nWork Console Pro\nTeam consoles\n1 个网站链接\n更新于 2026-12-20 23:26"
+        "backCardText": "W\nWork Console Pro\nTeam consoles\n1 个网站链接\n更新于 2026-12-21 00:07"
       }
     },
     {
@@ -1034,10 +1034,10 @@
       "pass": true,
       "detail": {
         "collections": [
-          "WC-0001/wcol_4d1eaafc1a5a867f80c43a0d"
+          "WC-0001/wcol_6c40d663393e8f9636d8594c"
         ],
         "links": [
-          "WL-0001/wlnk_c5daaee66204286bb3e18f71"
+          "WL-0001/wlnk_5f2b3ca4c76abf1c0bfcc7a6"
         ]
       }
     },
@@ -1096,7 +1096,7 @@
   "evidence": {},
   "fatal": null,
   "runtimeErrors": [],
-  "finishedAt": "2026-12-21T07:26:13.511Z",
+  "finishedAt": "2026-12-21T08:07:09.227Z",
   "summary": {
     "total": 59,
     "passed": 59,
