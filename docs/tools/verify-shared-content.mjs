@@ -356,6 +356,14 @@ try {
       window.__pdIntervals = [];
       const __origSetInterval = window.setInterval.bind(window);
       window.setInterval = (fn, delay, ...rest) => { window.__pdIntervals.push(Number(delay)); return __origSetInterval(fn, delay, ...rest); };
+      /* 共享同步请求计数：验证「每次打开弹窗同步一次」而不必观察网络面板 */
+      window.__pdSharedSyncCalls = 0;
+      const __origFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (url.includes('/shared-notebooks/sync') || url.includes('/shared-website-links/sync')) window.__pdSharedSyncCalls += 1;
+        return __origFetch(input, init);
+      };
       window.__errs = [];
       window.addEventListener('error', (e) => window.__errs.push('error: ' + (e.message || e.type)));
       window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + String(e.reason)));`,
@@ -382,16 +390,17 @@ try {
       !topProjects.sharedLinks && !topProjects.common,
     topProjects,
   );
+  /* 同步时机：不再有常驻定时器，改为「每次打开弹窗同步一次」——由 SYNC-02 在网络层验证 */
   const watcher = await evJson(`(() => {
     const el = document.querySelector('[data-shared-sync-watcher]');
-    return { exists: Boolean(el), interval: el?.getAttribute('data-shared-sync-interval'), intervals: window.__pdIntervals || [] };
+    return { exists: Boolean(el), intervals: window.__pdIntervals || [] };
   })()`);
-  results.evidence.hourly = watcher;
+  results.evidence.syncPolicy = watcher;
   assert(
     'SYNC-01',
-    '应用壳注册 3600000ms（每小时）共享同步定时器，并在页面上暴露同一周期常量',
-    watcher.exists && watcher.interval === '3600000' && watcher.intervals.includes(3600000),
-    { exists: watcher.exists, interval: watcher.interval, hasHourly: watcher.intervals.includes(3600000) },
+    '应用壳不再注册常驻同步定时器（同步时机改由弹窗打开触发）',
+    !watcher.exists && !watcher.intervals.includes(3600000),
+    { watcherExists: watcher.exists, hasHourly: watcher.intervals.includes(3600000) },
   );
   await goto(`/websites`, `!!document.querySelector('[data-shared-links-trigger]')`);
   const topWebsites = await evJson(`(() => {
@@ -404,6 +413,26 @@ try {
     topWebsites.shared && topWebsites.common && topWebsites.shared.right <= topWebsites.common.left + 1 && !topWebsites.global,
     topWebsites,
   );
+  /* SYNC-02：关-开弹窗各产生一次同步请求，关着的时候不产生 */
+  const syncBase = await ev(`window.__pdSharedSyncCalls || 0`);
+  await click('[data-shared-links-trigger]');
+  await sleep(1500);
+  const openCount = await ev(`window.__pdSharedSyncCalls || 0`);
+  await click('[data-shared-links-trigger]');
+  await sleep(1500);
+  const closedCount = await ev(`window.__pdSharedSyncCalls || 0`);
+  await click('[data-shared-links-trigger]');
+  await sleep(1500);
+  const reopenCount = await ev(`window.__pdSharedSyncCalls || 0`);
+  results.evidence.syncOnOpen = { syncBase, openCount, closedCount, reopenCount };
+  assert(
+    'SYNC-02',
+    '共享网站链接弹窗：每次打开触发一次同步，关闭期间不重复触发',
+    openCount > syncBase && closedCount === openCount && reopenCount > closedCount,
+    results.evidence.syncOnOpen,
+  );
+  await click('[data-shared-links-trigger]');
+  await sleep(600);
   await goto(`/settings`, `!!document.querySelector('[data-global-notes-trigger]')`);
   const topOther = await evJson(`({ global: !!document.querySelector('[data-global-notes-trigger]'), shared: !!document.querySelector('[data-shared-notebooks-trigger]'), common: !!document.querySelector('[data-common-links-trigger]') })`);
   assert('TOP-03', '其它页面（/settings）保留全局记事本按钮，不出现项目/网站域按钮', topOther.global && !topOther.shared && !topOther.common, topOther);
@@ -513,36 +542,58 @@ try {
   const adminNav = await evJson(`([...document.querySelectorAll('.padmin-root aside a')].map((a) => a.textContent.trim()))`);
   const navItems = adminNav;
   assert('A-01b', '总后台侧边栏新增「共享记事本」「共享网站链接」两项', navItems.includes('共享记事本') && navItems.includes('共享网站链接') && navItems.length === 5, navItems);
-  /* 首行默认待审核（新分享） */
-  const pendingRowStatus = await ev(`document.querySelector('[data-shared-review-select="${sharedGn.id}"]')?.value`);
-  const filterOptions = await evJson(`(async () => {
-    const status = [...document.querySelector('[data-admin-shared-status]').options].map((o) => o.textContent.trim());
-    const source = [...document.querySelector('[data-admin-shared-source]').options].map((o) => o.textContent.trim());
-    const reviewOpts = [...document.querySelector('[data-shared-review-select="${sharedGn.id}"]').options].map((o) => o.textContent.trim());
-    return { status, source, reviewOpts, hasSearch: !!document.querySelector('[data-admin-shared-search]') };
-  })()`);
+  /* 首行默认待审核（新分享）；下拉已改为自绘控件，读可见文字 */
+  const pendingRowStatus = await ev(`document.querySelector('[data-shared-review-select="${sharedGn.id}"] button .truncate')?.textContent.trim() ?? null`);
+  /* 后台浮层靠遮罩关闭：点 body 不会收起，必须点遮罩，否则多个面板同时打开会让选项串台 */
+  const closeCustom = async () => {
+    await ev(`document.querySelector('[data-ptc-floating="mask"]')?.click()`);
+    await sleep(250);
+  };
+  const customOptions = async (root) => {
+    await closeCustom();
+    await ev(`document.querySelector('${root} button')?.click()`);
+    await sleep(400);
+    const list = await evJson(`([...document.querySelectorAll('[data-ptc-floating="panel"] [role="option"]')].map((o) => o.textContent.trim()))`);
+    await closeCustom();
+    return list;
+  };
+  const customPick = async (root, labelText) => {
+    await closeCustom();
+    await ev(`document.querySelector('${root} button')?.click()`);
+    await sleep(400);
+    await ev(`(() => { const o = [...document.querySelectorAll('[data-ptc-floating="panel"] [role="option"]')].find((x) => x.textContent.trim() === ${JSON.stringify(labelText)}); if (o) o.click(); })()`);
+    await sleep(400);
+    await closeCustom();
+  };
+  const statusOptions = await customOptions('[data-admin-shared-status]');
+  const sourceOptions = await customOptions('[data-admin-shared-source]');
+  const reviewOptions = await customOptions(`[data-shared-review-select="${sharedGn.id}"]`);
+  const hasSearch = await ev(`!!document.querySelector('[data-admin-shared-search]')`);
+  const nativeSelects = await ev(`document.querySelectorAll('.padmin-root select').length`);
+  const filterOptions = { statusOptions, sourceOptions, reviewOptions, hasSearch, nativeSelects, pendingRowStatus };
   assert(
     'A-02',
-    '列表上方有搜索框、来源分类与审核状态筛选（状态筛选项不含删除），行内状态默认待审核且可选五种状态',
+    '列表上方有搜索框、来源分类与审核状态筛选（全部自绘下拉，无原生 select；状态不含删除），行内状态默认待审核且只可选四种审核状态',
     filterOptions.hasSearch &&
-      JSON.stringify(filterOptions.source) === JSON.stringify(['全部来源', '用户分享', '平台分享']) &&
-      JSON.stringify(filterOptions.status) === JSON.stringify(['全部状态', '待审核', '审核通过', '无效', '异议']) &&
-      pendingRowStatus === 'pending' &&
-      JSON.stringify(filterOptions.reviewOpts) === JSON.stringify(['待审核', '审核通过', '无效', '异议', '删除']),
+      filterOptions.nativeSelects === 0 &&
+      JSON.stringify(sourceOptions) === JSON.stringify(['全部来源', '用户分享', '平台分享']) &&
+      JSON.stringify(statusOptions) === JSON.stringify(['全部状态', '待审核', '审核通过', '无效', '异议']) &&
+      pendingRowStatus === '待审核' &&
+      JSON.stringify(reviewOptions) === JSON.stringify(['待审核', '审核通过', '无效', '异议']),
     filterOptions,
   );
   /* 筛选交互：状态 / 来源 / 搜索 */
-  await setNativeValue('[data-admin-shared-status]', 'approved');
-  await sleep(150);
+  await customPick('[data-admin-shared-status]', '审核通过');
+  await sleep(250);
   const approvedFilterRows = await ev(`document.querySelectorAll('[data-admin-shared-row]').length`);
-  await setNativeValue('[data-admin-shared-status]', 'all');
-  await setNativeValue('[data-admin-shared-source]', 'platform');
-  await sleep(150);
+  await customPick('[data-admin-shared-status]', '全部状态');
+  await customPick('[data-admin-shared-source]', '平台分享');
+  await sleep(250);
   const platformFilterRows = await ev(`document.querySelectorAll('[data-admin-shared-row]').length`);
-  await setNativeValue('[data-admin-shared-source]', 'user');
-  await sleep(150);
+  await customPick('[data-admin-shared-source]', '用户分享');
+  await sleep(250);
   const userFilterRows = await ev(`document.querySelectorAll('[data-admin-shared-row]').length`);
-  await setNativeValue('[data-admin-shared-source]', 'all');
+  await customPick('[data-admin-shared-source]', '全部来源');
   await setNativeValue('[data-admin-shared-search]', '验收项目记事本');
   await sleep(150);
   const searchRows = await ev(`document.querySelectorAll('[data-admin-shared-row]').length`);
@@ -559,7 +610,7 @@ try {
   );
 
   /* 审核通过（UI 状态下拉） */
-  await setNativeValue(`[data-shared-review-select="${sharedGn.id}"]`, 'approved');
+  await customPick(`[data-shared-review-select="${sharedGn.id}"]`, '审核通过');
   await waitFor(async () => {
     const rows = await adminSharedNotebooks();
     return rows.find((row) => row.id === sharedGn.id)?.review_status === 'approved';
@@ -608,9 +659,9 @@ try {
   /* ================================================================ 总后台：共享网站链接 */
   await click('.padmin-root aside a', { text: '共享网站链接' });
   await waitFor(() => ev(`location.pathname === '/admin/shared-website-links' && document.querySelectorAll('[data-admin-shared-website-row]').length >= 1`), 12000, 180, '后台共享网站链接页');
-  const sharedLinkRow = await ev(`document.querySelector('[data-shared-review-select="${sharedLink.id}"]')?.value`);
-  assert('A-05a', '共享网站链接管理页展示用户分享待审核快照（来源集合=验收集合）', sharedLinkRow === 'pending', { status: sharedLinkRow });
-  await setNativeValue(`[data-shared-review-select="${sharedLink.id}"]`, 'approved');
+  const sharedLinkRow = await ev(`document.querySelector('[data-shared-review-select="${sharedLink.id}"] button .truncate')?.textContent.trim() ?? null`);
+  assert('A-05a', '共享网站链接管理页展示用户分享待审核快照（来源集合=验收集合）', sharedLinkRow === '待审核', { status: sharedLinkRow });
+  await customPick(`[data-shared-review-select="${sharedLink.id}"]`, '审核通过');
   await waitFor(async () => (await adminSharedLinks()).find((row) => row.id === sharedLink.id)?.review_status === 'approved', 5000, 180, '共享网站链接审核通过');
   /* 平台新建 */
   await click('[data-admin-shared-website-create]');

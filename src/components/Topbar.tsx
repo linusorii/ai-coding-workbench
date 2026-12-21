@@ -7,7 +7,6 @@ import { GlobalNotebooksButton } from '@/components/GlobalNotebooksButton';
 import { SharedNotebooksButton } from '@/components/SharedNotebooksButton';
 import { CommonWebsiteLinksButton } from '@/components/CommonWebsiteLinksButton';
 import { SharedWebsiteLinksButton } from '@/components/SharedWebsiteLinksButton';
-import { SharedSyncWatcher } from '@/components/SharedSyncWatcher';
 import { useI18n } from '@/lib/i18n';
 import type { Messages } from '@/lib/i18n';
 import { hasPlatformAdminSurface } from '@/lib/surface';
@@ -140,7 +139,6 @@ export default function Topbar({
         })}
       </nav>
 
-      <SharedSyncWatcher />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {/* 顶栏全局动作按内容域区分：
             · 创作项目：共享记事本 + 全局记事本；

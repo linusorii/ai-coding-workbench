@@ -46,7 +46,7 @@ import { createCommonWebsiteLink, updateWebsiteLink } from '@/cloud/data';
  *     （直接复用 `WEBSITE_LINK_GRID` / `WEBSITE_LINK_HEADERS` / 状态徽标，保证视觉不漂移）；
  *   · 只读：无编辑、无删除入口；不展示账号密码（凭据只属于个人网站链接）；
  *   · 操作列：打开网站（直接打开 / 默认浏览器）、保存到我的常用网站链接；
- *   · 右上角「同步云端数据」增量同步，每小时自动同步由应用壳 watcher 负责。
+ *   · 右上角「同步云端数据」增量同步；弹窗每次打开时自动同步一次，不设常驻定时器。
  */
 export function SharedWebsiteLinksButton() {
   const { session } = useAuth();
@@ -58,7 +58,10 @@ export function SharedWebsiteLinksButton() {
   const [keyword, setKeyword] = useState('');
   const [savingId, setSavingId] = useState<number | null>(null);
   const [browserLink, setBrowserLink] = useState<WebsiteLink | null>(null);
-  const { items, syncedAt, syncing, error, sync } = useSharedResource<SharedWebsiteLink>('websiteLinks', uid);
+  /* 每次打开弹窗同步一次（不设常驻定时器） */
+  const { items, syncedAt, syncing, error, sync } = useSharedResource<SharedWebsiteLink>('websiteLinks', uid, {
+    syncOnOpen: open,
+  });
 
   const filtered = useMemo(() => {
     const key = keyword.trim().toLowerCase();
@@ -187,7 +190,7 @@ export function SharedWebsiteLinksButton() {
                   <span className="text-[11px] font-normal text-ink-3">· {items.length}</span>
                 </div>
                 <p className="mt-0.5 text-[11px] leading-4 text-ink-3">
-                  {tr('平台审核通过后展示；只读快照，不可修改或删除；可保存到我的常用网站链接。每小时自动更新。')}
+                  {tr('平台审核通过后展示；只读快照，不可修改或删除；可保存到我的常用网站链接。每次打开自动更新。')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">

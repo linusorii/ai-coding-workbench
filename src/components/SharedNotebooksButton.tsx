@@ -30,7 +30,7 @@ import { createGlobalNotebook, updateNotebookContent } from '@/cloud/data';
 /**
  * 顶栏「共享记事本」按钮与弹窗：
  *   · 只展示总后台审核通过（approved）的共享记事本；内容为分享时的独立快照，用户端只读；
- *   · 右上角「同步云端数据」做增量同步（与每小时自动同步共用同一同步层）；
+ *   · 右上角「同步云端数据」做增量同步（弹窗每次打开时自动同步一次，不设常驻定时器）；
  *   · 卡片操作只提供「保存到我的全局记事本」「查看内容」，不提供修改/删除共享内容。
  *   · 弹窗默认宽度 860px，明显大于全局记事本（560px）。
  */
@@ -43,7 +43,10 @@ export function SharedNotebooksButton() {
   const [open, setOpen] = useState(false);
   const [viewing, setViewing] = useState<SharedNotebook | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
-  const { items, syncedAt, syncing, error, sync } = useSharedResource<SharedNotebook>('notebooks', uid);
+  /* 每次打开弹窗同步一次（不设常驻定时器） */
+  const { items, syncedAt, syncing, error, sync } = useSharedResource<SharedNotebook>('notebooks', uid, {
+    syncOnOpen: open,
+  });
 
   const manualSync = async (): Promise<void> => {
     try {
@@ -122,7 +125,7 @@ export function SharedNotebooksButton() {
                   <span className="text-[11px] font-normal text-ink-3">· {items.length}</span>
                 </div>
                 <p className="mt-0.5 text-[11px] leading-4 text-ink-3">
-                  {tr('平台审核通过后展示；内容为分享时的快照，只读不可修改。每小时自动更新，也可手动同步云端数据。')}
+                  {tr('平台审核通过后展示；内容为分享时的快照，只读不可修改。每次打开自动更新，也可手动同步云端数据。')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">

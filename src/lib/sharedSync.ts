@@ -1,3 +1,15 @@
+/**
+ * 共享内容客户端同步层（共享记事本 / 共享网站链接共用）。
+ *
+ * 数据流：云端同步接口（`?since=cursor` 增量）→ 本地按用户缓存（localStorage）→ 页面订阅。
+ *  · 首次（无游标）全量只取 approved；
+ *  · 之后增量取 `updated_at >= since` 的变化行：approved 写入/更新，其余状态（pending/invalid/
+ *    disputed/deleted 墓碑）从本地移除；
+ *  · 游标用服务端返回的 `server_time`，避免客户端时钟漂移；
+ *  · **同步时机由「用户要看这份数据」决定**：弹窗每次打开时同步一次（`syncOnOpen`），
+ *    不设固定轮询 —— 共享池的变化频率远低于秒级，常驻定时器只会在用户不看的时候白跑。
+ *    弹窗里的「同步云端数据」按钮走同一个 `syncShared`。
+ */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { syncSharedNotebooks, syncSharedWebsiteLinks } from '@/cloud/data';
 import { syncSharedNotebooksRemote, syncSharedWebsiteLinksRemote } from './sharedCloud';
@@ -8,23 +20,7 @@ import type {
   SharedWebsiteLink,
 } from '@/cloud/types';
 
-/**
- * 共享内容客户端同步层（共享记事本 / 共享网站链接共用）。
- *
- * 数据流：云端同步接口（`?since=cursor` 增量）→ 本地按用户缓存（localStorage）→ 页面订阅。
- *  · 首次（无游标）全量只取 approved；
- *  · 之后增量取 `updated_at >= since` 的变化行：approved 写入/更新，其余状态（pending/invalid/
- *    disputed/deleted 墓碑）从本地移除；
- *  · 游标用服务端返回的 `server_time`，避免客户端时钟漂移；
- *  · 每小时自动同步一次（`SHARED_SYNC_INTERVAL_MS`），弹窗里的「同步云端数据」走同一个函数。
- */
-
 export type SharedKind = 'notebooks' | 'websiteLinks';
-
-/** 每小时从云端增量更新一次 */
-export const SHARED_SYNC_INTERVAL_MS = 60 * 60 * 1000;
-
-export const SHARED_KINDS: SharedKind[] = ['notebooks', 'websiteLinks'];
 
 export interface SharedSyncStats {
   added: number;
@@ -189,7 +185,7 @@ function mergeResult<T extends { id: number; updated_at: string; review_status: 
   return { added, updated, removed, total: items.length, full: result.full, syncedAt };
 }
 
-/** 增量同步（手动按钮与每小时自动同步共用同一入口；并发调用共享同一个请求） */
+/** 增量同步（弹窗打开时自动触发、手动按钮共用同一入口；并发调用共享同一个请求） */
 export function syncShared(kind: SharedKind, uid: string | null): Promise<SharedSyncStats> {
   if (!uid) return Promise.reject(new Error('未登录'));
   hydrateShared(kind, uid);
@@ -237,11 +233,25 @@ export interface SharedResource<T> {
   sync: () => Promise<SharedSyncStats>;
 }
 
-/** 组件读取某个共享资源：传入 uid（未登录传 null），返回列表与手动同步函数 */
-export function useSharedResource<T>(kind: SharedKind, uid: string | null): SharedResource<T> {
+/**
+ * 组件读取某个共享资源：传入 uid（未登录传 null），返回列表与手动同步函数。
+ *
+ * `syncOnOpen`：由宿主弹窗把自己的「打开」状态传进来。为 true 的那一刻做一次增量同步，
+ * 关闭后置回 false，下次打开即再次同步 —— 这样「数据新鲜」与「用户正在看」严格对齐，
+ * 不需要任何常驻定时器。
+ */
+export function useSharedResource<T>(
+  kind: SharedKind,
+  uid: string | null,
+  { syncOnOpen = false }: { syncOnOpen?: boolean } = {},
+): SharedResource<T> {
   useEffect(() => {
     hydrateShared(kind, uid);
   }, [kind, uid]);
+  useEffect(() => {
+    if (!uid || !syncOnOpen) return;
+    void syncShared(kind, uid).catch(() => undefined);
+  }, [kind, uid, syncOnOpen]);
   const state = useSyncExternalStore(
     useCallback((listener: () => void) => subscribeShared(kind, listener), [kind]),
     () => states[kind] as SharedState<T>,
@@ -255,31 +265,4 @@ export function useSharedResource<T>(kind: SharedKind, uid: string | null): Shar
     error: state.uid === uid ? state.error : null,
     sync,
   };
-}
-
-/**
- * 应用壳里的同步观察者：
- *   · 挂载 / 切换账号时按需补齐本地缓存，缓存过期（>1 小时）或没有缓存时立刻做一次增量同步；
- *   · 之后每 `SHARED_SYNC_INTERVAL_MS` 同步一次（两个共享资源）。
- * 常量暴露在 data 属性上，供端到端验收断言定时器真实注册。
- */
-export function useHourlySharedSync(uid: string | null): void {
-  useEffect(() => {
-    if (!uid) return;
-    const run = (): void => {
-      for (const kind of SHARED_KINDS) {
-        hydrateShared(kind, uid);
-        void syncShared(kind, uid).catch(() => undefined);
-      }
-    };
-    const due = SHARED_KINDS.some((kind) => {
-      hydrateShared(kind, uid);
-      const state = states[kind];
-      if (!state.syncedAt) return true;
-      return Date.now() - new Date(state.syncedAt).getTime() >= SHARED_SYNC_INTERVAL_MS;
-    });
-    if (due) run();
-    const timer = window.setInterval(run, SHARED_SYNC_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [uid]);
 }

@@ -8,7 +8,7 @@ import {
   updateAdminSharedWebsiteLink,
 } from '@/cloud/data';
 import type { SharedReviewStatus, SharedWebsiteLink } from '@/cloud/types';
-import { formatDateTime } from '@/lib/datetime';
+import { formatDate, formatDateTime } from '@/lib/datetime';
 import { tr } from '@/lib/i18n';
 import { EMPTY_SHARED_FILTERS, type SharedFilterState } from '@/lib/sharedContent';
 import { WEBSITE_LOGIN_STATUS_OPTIONS, normalizeWebsiteLoginStatus, parseWebsiteUrl } from '@/lib/websiteMeta';
@@ -16,6 +16,7 @@ import { Empty, Loading, Modal, PageHead } from '../ui';
 import {
   SharedAdminFilters,
   SharedReviewSelect,
+  SharedRowActions,
   SharedSourceBadge,
 } from '../shared';
 import { errorText } from '../errorText';
@@ -38,9 +39,9 @@ export default function AdminSharedWebsiteLinks() {
   const review = useMutation({
     mutationFn: ({ id, status }: { id: number; status: SharedReviewStatus }) =>
       updateAdminSharedWebsiteLink(id, { review_status: status }),
-    onSuccess: async () => {
+    onSuccess: async (_data, variables) => {
       await queryClient.invalidateQueries({ queryKey: ['admin', 'shared-website-links'] });
-      toast.success(tr('审核状态已更新'));
+      toast.success(variables.status === 'deleted' ? tr('已删除') : tr('审核状态已更新'));
     },
     onError: (cause: unknown) => {
       toast.error(errorText(cause, tr('操作失败')));
@@ -113,16 +114,16 @@ export default function AdminSharedWebsiteLinks() {
 
       <div className="card !p-0 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px]">
+          <table className="w-full table-fixed min-w-[700px]">
             <thead>
               <tr>
-                <th className="th w-[86px]">{tr('编号')}</th>
-                <th className="th w-[170px]">{tr('名称')}</th>
+                <th className="th w-[84px]">{tr('编号')}</th>
+                <th className="th w-[128px]">{tr('名称')}</th>
                 <th className="th">{tr('网站链接')}</th>
-                <th className="th w-[190px]">{tr('来源')}</th>
-                <th className="th w-[128px]">{tr('审核状态')}</th>
-                <th className="th w-[132px]">{tr('更新时间')}</th>
-                <th className="th th-ops w-[104px]">{tr('操作')}</th>
+                <th className="th w-[100px]">{tr('来源')}</th>
+                <th className="th w-[104px]">{tr('审核状态')}</th>
+                <th className="th w-[96px]">{tr('更新时间')}</th>
+                <th className="th th-ops w-[136px]">{tr('操作')}</th>
               </tr>
             </thead>
             <tbody>
@@ -130,7 +131,7 @@ export default function AdminSharedWebsiteLinks() {
                 <tr key={row.id} data-admin-shared-website-row={row.id} className="align-top hover:bg-gray-50/60">
                   <td className="td font-mono text-[11px] text-ink-2">{row.code}</td>
                   <td className="td">
-                    <div className="max-w-[170px] truncate text-[12.5px] font-medium text-ink" title={row.name ?? ''}>
+                    <div className="w-full truncate text-[12.5px] font-medium text-ink" title={row.name ?? ''}>
                       {row.name || tr('未命名网站')}
                     </div>
                     <div className="max-w-[170px] truncate font-mono text-[10px] text-ink-3">{row.did}</div>
@@ -159,9 +160,12 @@ export default function AdminSharedWebsiteLinks() {
                       <div className="mt-1 whitespace-nowrap text-[10px] text-ink-3">{formatDateTime(row.reviewed_at)}</div>
                     ) : null}
                   </td>
-                  <td className="td whitespace-nowrap text-[11.5px] text-ink-2">{formatDateTime(row.updated_at)}</td>
+                  <td className="td whitespace-nowrap text-[11.5px] leading-4 text-ink-2">
+                    <div>{formatDate(row.updated_at)}</div>
+                    <div className="text-[10px] text-ink-3">{formatDateTime(row.updated_at).slice(11)}</div>
+                  </td>
                   <td className="td">
-                    <div className="flex justify-end">
+                    <div className="flex items-center justify-end gap-1.5">
                       <button
                         type="button"
                         data-admin-shared-website-edit={row.id}
@@ -170,6 +174,10 @@ export default function AdminSharedWebsiteLinks() {
                       >
                         {tr('查看 / 编辑')}
                       </button>
+                      <SharedRowActions
+                        itemId={row.id}
+                        onDelete={() => review.mutate({ id: row.id, status: 'deleted' })}
+                      />
                     </div>
                   </td>
                 </tr>

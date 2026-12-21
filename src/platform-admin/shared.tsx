@@ -10,12 +10,12 @@ import {
   type SharedFilterState,
 } from '@/lib/sharedContent';
 import type { SharedReviewStatus, SharedSourceKind } from '@/cloud/types';
-import { StatusBadge } from './ui';
+import { ColorSelect, Kebab, StatusBadge } from './ui';
 
 /**
  * 共享内容管理页的公共筛选与展示件（共享记事本 / 共享网站链接两页共用）：
  * 列表上方的搜索框、来源分类（全部 / 用户分享 / 平台分享）、审核状态
- * （全部状态 / 待审核 / 审核通过 / 无效 / 异议），以及状态展示与状态下拉。
+ * （全部状态 / 待审核 / 审核通过 / 无效 / 异议），以及状态展示、状态下拉与操作列「更多」菜单。
  */
 
 export function SharedAdminFilters({
@@ -37,32 +37,23 @@ export function SharedAdminFilters({
           className="input input-icon-left h-9 !w-[260px]"
         />
       </div>
-      <select
-        value={value.source}
-        onChange={(event) => onChange({ ...value, source: event.target.value as SharedSourceKind | 'all' })}
-        data-admin-shared-source=""
-        aria-label={tr('来源分类')}
-        className="input h-9 !w-[128px]"
-      >
-        {SHARED_SOURCE_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {tr(option.label)}
-          </option>
-        ))}
-      </select>
-      <select
-        value={value.status}
-        onChange={(event) => onChange({ ...value, status: event.target.value as SharedReviewStatus | 'all' })}
-        data-admin-shared-status=""
-        aria-label={tr('审核状态')}
-        className="input h-9 !w-[128px]"
-      >
-        {SHARED_REVIEW_FILTER_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {tr(option.label)}
-          </option>
-        ))}
-      </select>
+      {/* 筛选下拉与后台其它下拉同一套自绘控件（原生 select 的展开项样式不可控、与设计语言不一致） */}
+      <span data-admin-shared-source="" className="inline-flex">
+        <ColorSelect
+          value={value.source}
+          title={tr('来源分类')}
+          options={SHARED_SOURCE_OPTIONS.map((option) => ({ value: option.value, label: tr(option.label) }))}
+          onChange={(next) => onChange({ ...value, source: next as SharedSourceKind | 'all' })}
+        />
+      </span>
+      <span data-admin-shared-status="" className="inline-flex">
+        <ColorSelect
+          value={value.status}
+          title={tr('审核状态')}
+          options={SHARED_REVIEW_FILTER_OPTIONS.map((option) => ({ value: option.value, label: tr(option.label) }))}
+          onChange={(next) => onChange({ ...value, status: next as SharedReviewStatus | 'all' })}
+        />
+      </span>
     </>
   );
 }
@@ -88,7 +79,7 @@ export function SharedReviewBadge({ status }: { status: SharedReviewStatus }) {
   return <StatusBadge status={status} label={tr(sharedReviewLabel(status))} tone={sharedReviewTone(status)} />;
 }
 
-/** 审核状态下拉：默认待审核，可选 待审核 / 审核通过 / 无效 / 异议 / 删除 */
+/** 审核状态下拉：待审核 / 审核通过 / 无效 / 异议。删除不在这里，走操作列的「更多」菜单 */
 export function SharedReviewSelect({
   value,
   onChange,
@@ -98,19 +89,49 @@ export function SharedReviewSelect({
   onChange: (next: SharedReviewStatus) => void;
   itemId: number;
 }) {
+  /* 历史行可能已是「已删除」：仍要能显示出来，但不能被主动选回来 */
+  const options = [
+    ...(value === 'deleted' ? [{ value: 'deleted', label: tr('已删除'), tone: 'gray' }] : []),
+    ...SHARED_REVIEW_STATUS_OPTIONS.map((option) => ({
+      value: option.value,
+      label: tr(option.label),
+      tone: sharedReviewTone(option.value),
+    })),
+  ];
   return (
-    <select
-      value={value}
-      data-shared-review-select={itemId}
-      aria-label={tr('审核状态')}
-      onChange={(event) => onChange(event.target.value as SharedReviewStatus)}
-      className="input h-8 w-[106px] !py-0 text-[12px]"
-    >
-      {SHARED_REVIEW_STATUS_OPTIONS.map((option) => (
-        <option key={option.value} value={option.value}>
-          {tr(option.label)}
-        </option>
-      ))}
-    </select>
+    <span data-shared-review-select={itemId} className="inline-flex">
+      <ColorSelect
+        value={value}
+        title={tr('审核状态')}
+        options={options}
+        onChange={(next) => onChange(next as SharedReviewStatus)}
+      />
+    </span>
+  );
+}
+
+/**
+ * 行内「更多」菜单（操作列最右的三竖点）：删除这类不可恢复动作只放在这里，
+ * 与状态下拉分开 —— 状态下拉是日常审核动作，删除是破坏性动作，混在一起容易误选。
+ */
+export function SharedRowActions({ itemId, onDelete }: { itemId: number; onDelete: () => void }) {
+  return (
+    <span data-admin-shared-actions={itemId} className="inline-flex">
+      <Kebab
+        title={tr('更多操作')}
+        items={[
+          {
+            label: tr('删除'),
+            danger: true,
+            confirm: {
+              title: tr('删除这条共享内容？'),
+              message: tr('删除后它会立即从列表与所有用户端消失，且无法恢复。'),
+              okText: tr('删除'),
+            },
+            onClick: onDelete,
+          },
+        ]}
+      />
+    </span>
   );
 }
