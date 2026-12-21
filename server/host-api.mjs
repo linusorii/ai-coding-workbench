@@ -1,5 +1,5 @@
 /**
- * 客户端宿主原生能力（对照 openfilm 的 `/host/invoke` 契约）。
+ * 客户端宿主原生能力（`/host/invoke` 契约）。
  *
  * 浏览器页面通过预加载桥 `window.promptdeskNative` 调用这里的通道；
  * 通道实现与传输无关，客户端宿主（server/local-server.mjs）和开发模式下的

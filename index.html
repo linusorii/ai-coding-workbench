@@ -8,7 +8,7 @@
     <!-- 本地单机版不引用外网字体：断网时字体请求会超时并拖慢首屏。
          通过系统字体栈保证中英文观感（见 tailwind.config.js 的 fontFamily）。 -->
     <script>
-      // 首屏绘制前同步主题（class + data-theme，与 openfilm 的 data-theme 约定一致），避免闪白/闪黑
+      // 首屏绘制前同步主题（class + data-theme 统一约定），避免闪白/闪黑
       (function () {
         var root = document.documentElement;
         try {
@@ -24,7 +24,7 @@
   </head>
   <body>
     <div id="root"></div>
-    <!-- 客户端预加载桥（openfilm native-web.js 同构）：页面面向 window.promptdeskNative 编程 -->
+    <!-- 客户端预加载桥（与 native-web.js 同构）：页面面向 window.promptdeskNative 编程 -->
     <script src="/native-web.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

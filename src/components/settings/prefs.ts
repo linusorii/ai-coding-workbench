@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 /**
  * 外观偏好引擎：密度 / 动效 / 实时指示器。
  *
- * 颜色令牌由 `src/index.css` 的 openfilm 设计令牌唯一提供（明暗各一套），
+ * 颜色令牌由 `src/index.css` 的设计令牌唯一提供（明暗各一套），
  * 本模块不再向根节点写入 `--accent` 等颜色变量 —— 令牌只有一个真源，
  * 即使浏览器里残留旧版本存下的 `vantage-accent` 也不会改变配色。
  */

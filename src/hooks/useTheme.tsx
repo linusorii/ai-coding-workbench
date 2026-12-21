@@ -46,7 +46,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setResolvedTheme(resolved);
     const root = document.documentElement;
     root.classList.toggle('dark', resolved === 'dark');
-    // data-theme 与 class 同步（openfilm 的主题约定；两者都是令牌选择器）
+    // data-theme 与 class 同步（主题约定：两者都是令牌选择器）
     root.dataset.theme = resolved;
   }, []);
 

@@ -1206,7 +1206,7 @@ try {
   await click('[data-theme-toggle]');
   await sleep(450);
   const lightBg = await evJson(`getComputedStyle(document.querySelector('[data-app-content]')).backgroundColor`);
-  assert('T6.7', '深色模式下地面/侧栏/内容卡片使用 openfilm 深色令牌（panel / raised），浅色内容卡仍为 raised', (
+  assert('T6.7', '深色模式下地面/侧栏/内容卡片使用深色令牌（panel / raised），浅色内容卡仍为 raised', (
     dark.isDark === true && dark.contentBg === 'rgb(32, 32, 32)' && dark.sidebarBg === 'rgb(25, 25, 25)' && lightBg === 'rgb(255, 255, 255)'
   ), { dark, lightBg });
 

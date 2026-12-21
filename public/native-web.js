@@ -1,5 +1,5 @@
 /**
- * 客户端预加载桥（对照 openfilm 的 apps/web/shell/native-web.js）。
+ * 客户端预加载桥（页面面向 window.promptdeskNative 编程）。
  *
  * 在页面主模块之前加载，把宿主的 `/host/invoke` 包装成 `window.promptdeskNative`；
  * 页面只依赖这套契约，不直接感知宿主实现（客户端宿主 / 开发代理）。

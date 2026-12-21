@@ -3,13 +3,12 @@
 @tailwind utilities;
 
 /*
- * 设计令牌（唯一来源）—— 取自 OpenFilm 的色彩风格体系：
- *   packages/openfilm/studio/ui/src/globals.css（:root / [data-theme]）
+ * 设计令牌（唯一来源）：明暗各一套，选择器为 :root / [data-theme]。
  *
  * 规则：
  *   · 灰阶表面承载层级，颜色只表达含义；地面 → 侧栏(panel) → 内容/弹窗(raised) 三级表面；
  *   · 主操作 = 墨色（浅色近黑 / 深色近白），强调色只有一支青绿，仅用于选中 / 当前 / 聚焦；
- *   · 成功 / 警告 / 危险沿用 OpenFilm 的 ok / warn / err，信息色与画布选中蓝同源；
+ *   · 成功 / 警告 / 危险沿用 ok / warn / err 命名，信息色与画布选中蓝同源；
  *   · 字段、悬停、按下用半透明层，叠在任何表面上都成立；
  *   · 半透明浅底由 color-mix 在令牌层生成（Tailwind 3 对 var() 颜色加 /xx 透明度不生效，禁止在组件里写 bg-xxx/xx）。
  */
@@ -95,7 +94,7 @@
     --border-strong: rgba(240, 240, 255, 0.15);
     --border-soft: rgba(240, 240, 255, 0.055);
 
-    /* ── 文字（三级；三级由 OpenFilm 的 #717177 提亮至 #8c8c94 以满足 4.5:1） ── */
+    /* ── 文字（三级；三级由 #717177 提亮至 #8c8c94 以满足 4.5:1） ── */
     --text-1: #f0f0f0;
     --text-2: #a3a3a3;
     --text-3: #8c8c94;
@@ -185,7 +184,7 @@
 }
 
 @layer components {
-  /* 卡片表面：raised + 细线 + 轻阴影（OpenFilm 只有浮层才用大阴影） */
+  /* 卡片表面：raised + 细线 + 轻阴影（只有浮层才用大阴影） */
   .v-card {
     @apply rounded-xl border border-line bg-surface shadow-card;
   }
@@ -255,7 +254,7 @@
     animation: v-dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  /* Brand wind gradient（OpenFilm --brand-wind-*） */
+  /* Brand wind gradient（--brand-wind-*） */
   .v-brand-gradient {
     background-image: linear-gradient(135deg, var(--brand-wind-from), var(--brand-wind-mid) 55%, var(--brand-wind-to));
   }

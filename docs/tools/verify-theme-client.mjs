@@ -248,7 +248,7 @@ function assertTheme(snapshot, mode) {
   const tokenMismatch = Object.entries(expectTokens).filter(([k, v]) => t[k].toLowerCase() !== v);
   assert(
     light ? 'T-01' : 'T-02',
-    `${light ? '浅色' : '深色'}根令牌符合 openfilm 体系口径`,
+    `${light ? '浅色' : '深色'}根令牌符合设计令牌体系口径`,
     tokenMismatch.length === 0,
     { mismatch: tokenMismatch, tokens: Object.fromEntries(Object.keys(expectTokens).map((k) => [k, t[k]])) },
   );

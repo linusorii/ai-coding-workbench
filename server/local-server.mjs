@@ -1,5 +1,5 @@
 /**
- * AI创作工作栈 客户端宿主（与 openfilm 的本地 Node 宿主同构）。
+ * AI创作工作栈 客户端宿主（本地 Node 宿主）。
  *
  * 既可作为独立进程启动（`node server/local-server.mjs` / 一键启动.bat / 浏览器模式），
  * 也可被桌面客户端（Electron 主进程 `desktop/main.mjs`）直接 import 后在进程内启动

@@ -1,7 +1,7 @@
 /**
  * AI创作工作栈 桌面客户端（Electron 主进程）。
  *
- * 与 OpenFilm 桌面端同一形态：Electron 提供原生窗口与系统集成，业务页面仍是同一套 React 产物，
+ * Electron 提供原生窗口与系统集成，业务页面仍是同一套 React 产物，
  * 本地宿主（server/local-server.mjs）直接在主进程内启动，不依赖用户机器上另装 Node，
  * 也不打开系统浏览器。数据目录与浏览器宿主完全共用 `~/.promptdesk`（PD_HOME 可覆盖）。
  *
@@ -371,7 +371,7 @@ function createWindow(entryUrl) {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#141414' : '#ededed',
     autoHideMenuBar: !isMac,
     icon: path.join(here, 'icon.png'),
-    /* OpenFilm 同款：隐藏系统标题栏，页面自绘 36px 顶栏；Windows/Linux 的系统窗口按钮按主题着色叠加 */
+    /* 隐藏系统标题栏，页面自绘 36px 顶栏；Windows/Linux 的系统窗口按钮按主题着色叠加 */
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac
       ? { trafficLightPosition: { x: 12, y: 11 } }
