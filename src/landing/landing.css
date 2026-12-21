@@ -704,7 +704,6 @@ html[data-os="mac"][data-arch="x64"] .dl-card[data-platform="mac-x64"] .dl-badge
 
 .site-footer {
   padding: 44px 24px 56px;
-  border-top: 1px solid var(--ld-line);
 }
 
 .footer-inner {
@@ -748,14 +747,7 @@ html[data-os="mac"][data-arch="x64"] .dl-card[data-platform="mac-x64"] .dl-badge
 }
 
 .footer-note {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 24px;
-  width: 100%;
-  margin: 6px 0 0;
-  padding-top: 20px;
-  border-top: 1px solid var(--ld-line);
+  margin: 0;
   font-size: 12px;
   color: var(--ld-ink-3);
 }
