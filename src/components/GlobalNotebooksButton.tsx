@@ -200,8 +200,8 @@ export function GlobalNotebooksButton() {
         onPointerUp={finishResize}
         onPointerCancel={finishResize}
       >
-        <div className="h-full overflow-auto p-2">
-          <NotebooksBar projectId={null} onEditorOpenChange={setNotebookEditing} />
+        <div className="h-full overflow-auto">
+          <NotebooksBar projectId={null} embedded onEditorOpenChange={setNotebookEditing} />
         </div>
         {/* 透明拖拽热区：左边缘 / 下边缘 / 左下角 / 右下角（右下角只调高度：右边缘被锚点固定） */}
         <div

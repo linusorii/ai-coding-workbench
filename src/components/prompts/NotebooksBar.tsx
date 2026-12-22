@@ -66,10 +66,13 @@ type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 export function NotebooksBar({
   projectId,
   onEditorOpenChange,
+  embedded = false,
 }: {
   projectId: number | null;
   /** 供外层容器（如全局记事本弹窗）判断是否需要阻止"点击外部关闭" */
   onEditorOpenChange?: (open: boolean) => void;
+  /** 嵌入已有浮层（全局记事本 Popover）时不画独立卡片的外框/底色与内部分割线 */
+  embedded?: boolean;
 }) {
   const tr = usePhrase();  /** null = 全局记事本（不属于任何项目） */
   /* 卡片菜单的就地层级：与所在浮层同源，遮罩用当前层、菜单高一层 */
@@ -186,9 +189,9 @@ export function NotebooksBar({
   }, [openNotebook, onEditorOpenChange]);
 
   return (
-    <div data-notebooks-bar className="rounded-xl border border-line bg-surface">
-      {/* 标题栏：与项目页分组容器同款 */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
+    <div data-notebooks-bar className={cn(!embedded && 'rounded-xl border border-line bg-surface')}>
+      {/* 标题栏：与项目页分组容器同款；嵌入 Popover 时按浮层内边距排版 */}
+      <div className={cn('flex items-center justify-between gap-2', embedded ? 'px-4 pb-1.5 pt-3' : 'px-3 py-2')}>
         <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-ink-2">
           <NotebookPen size={13} className="text-ink-3" />
           {isGlobal ? tr('全局记事本') : tr('项目记事本')}
@@ -209,7 +212,7 @@ export function NotebooksBar({
         </button>
       </div>
 
-      <div className="border-t border-line-soft px-3 py-2">
+      <div className={cn(embedded ? 'px-4 pb-3 pt-1' : 'border-t border-line-soft px-3 py-2')}>
         {listQuery.isPending ? (
           <div className="py-1 text-[12px] text-ink-3">{tr('正在加载记事本…')}</div>
         ) : listQuery.error ? (

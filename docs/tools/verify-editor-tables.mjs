@@ -583,6 +583,30 @@ try {
   );
   const ROW_READY = `!!document.querySelector('[data-cell="${tempPrompt.id}-content"]')`;
   await waitForPage(`/projects/${PROJECT_ID}`, ROW_READY);
+  const projectNotebookCard = await evJson(`(() => {
+    const bar = document.querySelector('[data-notebooks-bar]');
+    if (!bar) return null;
+    const cs = getComputedStyle(bar);
+    return {
+      borderTopWidth: cs.borderTopWidth,
+      borderTopLeftRadius: cs.borderTopLeftRadius,
+      backgroundColor: cs.backgroundColor,
+      bodyBorderTopWidth: bar.firstElementChild?.nextElementSibling
+        ? getComputedStyle(bar.firstElementChild.nextElementSibling).borderTopWidth
+        : null,
+    };
+  })()`);
+  results.evidence.u03 = projectNotebookCard;
+  assert(
+    'U-03',
+    '项目详情页独立记事本卡片仍保留 1px 边框、圆角与 surface 底色（内嵌变体不影响卡片形态）',
+    Boolean(projectNotebookCard) &&
+      projectNotebookCard.borderTopWidth === '1px' &&
+      projectNotebookCard.borderTopLeftRadius !== '0px' &&
+      projectNotebookCard.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+      projectNotebookCard.bodyBorderTopWidth === '1px',
+    projectNotebookCard,
+  );
 
   /* ================================================================ B：粘贴外部表格 */
   await openCellEditor();

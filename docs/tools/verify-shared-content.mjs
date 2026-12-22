@@ -441,6 +441,34 @@ try {
   await goto(`/projects`, `!!document.querySelector('[data-shared-notebooks-trigger]')`);
   await click('[data-global-notes-trigger]');
   await waitFor(() => ev(`!!document.querySelector('[data-global-notes-popover]')`), 5000, 100, '全局记事本弹窗');
+  const globalNotesChrome = await evJson(`(() => {
+    const pop = document.querySelector('[data-global-notes-popover]');
+    const bar = pop?.querySelector('[data-notebooks-bar]');
+    if (!pop || !bar) return null;
+    const cs = getComputedStyle(bar);
+    const header = bar.firstElementChild;
+    const body = header?.nextElementSibling;
+    return {
+      borderTopWidth: cs.borderTopWidth,
+      borderTopLeftRadius: cs.borderTopLeftRadius,
+      backgroundColor: cs.backgroundColor,
+      headerBorderBottomWidth: header ? getComputedStyle(header).borderBottomWidth : null,
+      bodyBorderTopWidth: body ? getComputedStyle(body).borderTopWidth : null,
+      hasWrapper: !!bar.parentElement,
+    };
+  })()`);
+  results.evidence.globalNotesChrome = globalNotesChrome;
+  assert(
+    'U-01',
+    '全局记事本弹窗内嵌记事本栏：不再有内层边框/圆角/底色与多余分隔线（去掉框中框）',
+    Boolean(globalNotesChrome) &&
+      globalNotesChrome.borderTopWidth === '0px' &&
+      globalNotesChrome.borderTopLeftRadius === '0px' &&
+      (globalNotesChrome.backgroundColor === 'rgba(0, 0, 0, 0)' || globalNotesChrome.backgroundColor === 'transparent') &&
+      globalNotesChrome.headerBorderBottomWidth === '0px' &&
+      globalNotesChrome.bodyBorderTopWidth === '0px',
+    globalNotesChrome,
+  );
   await click('[data-global-notes-popover] button[aria-label="记事本菜单：验收全局记事本"]');
   await waitFor(() => ev(`!!document.querySelector('[data-notebook-action="share"]')`), 3000, 80, '记事本分享菜单项');
   const shareMenuText = await ev(`document.querySelector('[data-notebook-action="share"]')?.textContent.trim()`);
@@ -929,6 +957,19 @@ try {
       commonPanel.rowText.includes('验收站点') && !commonPanel.rowText.includes('secret-pw') &&
       commonPanel.hasMore && commonPanel.hasOpen && commonPanel.hasAdd,
     commonPanel,
+  );
+  const commonHeaderChrome = await evJson(`(() => {
+    const header = document.querySelector('[data-common-links-popover] [data-common-links-header]');
+    if (!header) return null;
+    const cs = getComputedStyle(header);
+    return { borderBottomWidth: cs.borderBottomWidth, borderBottomStyle: cs.borderBottomStyle };
+  })()`);
+  results.evidence.commonHeaderChrome = commonHeaderChrome;
+  assert(
+    'U-04',
+    '常用网站链接弹窗头部与列表之间不再有分割线（border-bottom 为 0）',
+    Boolean(commonHeaderChrome) && commonHeaderChrome.borderBottomWidth === '0px',
+    commonHeaderChrome,
   );
   await sleep(400);
   await shot('共享-04-常用网站链接弹窗.png');
