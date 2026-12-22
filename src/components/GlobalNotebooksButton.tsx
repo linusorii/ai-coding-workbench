@@ -17,17 +17,18 @@ import { useI18n } from '@/lib/i18n';
  * 右下角只改高度（右边界被锚点固定，水平方向没有可增长的空间）。
  */
 const SIZE_KEY = 'promptdesk.global-notes-size';
-const DEFAULT_WIDTH = 560;
+const DEFAULT_WIDTH = 600;
+const DEFAULT_HEIGHT = 164;
 const MIN_WIDTH = 360;
 const MAX_WIDTH = 1400;
-const MIN_HEIGHT = 220;
+const MIN_HEIGHT = 140;
 const MAX_HEIGHT = 1600;
 
 type Edge = 'w' | 's' | 'sw' | 'se';
 
 interface PopoverSize {
   width: number;
-  height: number | null;
+  height: number;
 }
 
 interface ResizeSession {
@@ -52,13 +53,13 @@ function readSize(): PopoverSize {
       const height =
         raw.height != null && Number.isFinite(Number(raw.height))
           ? clamp(Math.round(Number(raw.height)), MIN_HEIGHT, viewportMaxHeight())
-          : null;
+          : DEFAULT_HEIGHT;
       return { width: clamp(Math.round(Number(raw.width)), MIN_WIDTH, viewportMaxWidth()), height };
     }
   } catch {
     /* 存储损坏时回退默认尺寸 */
   }
-  return { width: DEFAULT_WIDTH, height: null };
+  return { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
 }
 
 /** 拖动期间锁住文本选择并给全局指针光标；传空串恢复（与记事本面板同一做法） */
@@ -82,7 +83,7 @@ export function GlobalNotebooksButton() {
   const [open, setOpen] = useState(false);
   const [notebookEditing, setNotebookEditing] = useState(false);
   const [size, setSize] = useState<PopoverSize>(() =>
-    typeof window === 'undefined' ? { width: DEFAULT_WIDTH, height: null } : readSize(),
+    typeof window === 'undefined' ? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT } : readSize(),
   );
   const [resizing, setResizing] = useState<{ width: number; height: number } | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
@@ -189,7 +190,7 @@ export function GlobalNotebooksButton() {
         collisionPadding={12}
         style={{
           width: `min(${shownWidth}px, calc(100vw - 24px))`,
-          ...(shownHeight !== null ? { height: `min(${shownHeight}px, calc(100vh - 140px))` } : {}),
+          height: `min(${shownHeight}px, calc(100vh - 140px))`,
         }}
         className="overflow-hidden p-0"
         onInteractOutside={(event) => {

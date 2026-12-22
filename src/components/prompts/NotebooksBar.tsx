@@ -44,6 +44,12 @@ import { AUTOSAVE_INTERVAL_MS, EXPANDED_MARGIN, SAVE_DEBOUNCE_MS } from '@/lib/a
 import { normalizeRich, toEditorHtml } from '@/lib/richtext';
 import { isAttachmentPreviewActive } from '@/components/editor/attachmentPreviewState';
 import { FloatingLayer } from '@/components/ui/floating-layer';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { usePhrase, tr } from '@/lib/i18n';
 import { LayerScope, useLayerZIndex } from '@/lib/layerDepth';
@@ -75,8 +81,6 @@ export function NotebooksBar({
   embedded?: boolean;
 }) {
   const tr = usePhrase();  /** null = 全局记事本（不属于任何项目） */
-  /* 卡片菜单的就地层级：与所在浮层同源，遮罩用当前层、菜单高一层 */
-  const layerZ = useLayerZIndex();
   const isGlobal = projectId === null;
   const { session } = useAuth();
   const uid = session?.user.id ?? null;
@@ -92,7 +96,6 @@ export function NotebooksBar({
   const notebooks = listQuery.data ?? [];
 
   const [openId, setOpenId] = useState<number | null>(null);
-  const [menuId, setMenuId] = useState<number | null>(null);
   const [renaming, setRenaming] = useState<ProjectNotebook | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<ProjectNotebook | null>(null);
@@ -279,108 +282,87 @@ export function NotebooksBar({
                     {notebook.name}
                     {notebook.content ? '' : <span className="ml-1 text-ink-3">{tr('（空）')}</span>}
                   </button>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      aria-label={tr('记事本菜单：{name}', { name: notebook.name })}
-                      aria-expanded={menuId === notebook.id}
-                      onClick={() => setMenuId(menuId === notebook.id ? null : notebook.id)}
-                      className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
-                    >
-                      <ChevronDown size={12} />
-                    </button>
-                    {menuId === notebook.id ? (
-                      <>
-                        {/* 面板内相对层级：遮罩用当前层，菜单高一层（与 Dialog 的遮罩/内容同构） */}
-                        <div className="fixed inset-0" style={{ zIndex: layerZ }} onClick={() => setMenuId(null)} />
-                        <div
-                          role="menu"
-                          className="absolute right-0 top-7 w-32 rounded-xl border border-line bg-surface py-1.5 shadow-pop"
-                          style={{ zIndex: layerZ + 1 }}
-                        >
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
-                            onClick={() => {
-                              setMenuId(null);
-                              setRenaming(notebook);
-                              setRenameValue(notebook.name);
-                            }}
-                          >
-                            {tr('重命名')}
-                          </button>
-                          {isGlobal ? null : (
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
-                              onClick={() => {
-                                setMenuId(null);
-                                void (async () => {
-                                  try {
-                                    await moveNotebook(notebook.id, null);
-                                    cache(notebooks.filter((n) => n.id !== notebook.id));
-                                    await queryClient.invalidateQueries({
-                                      queryKey: ['notebooks', uid, 'global'],
-                                    });
-                                    if (openId === notebook.id) setOpenId(null);
-                                    toast.success(tr('「{name}」已转为全局记事本', { name: notebook.name }));
-                                  } catch (cause) {
-                                    toast.error(cause instanceof Error ? cause.message : tr('转换失败'));
-                                  }
-                                })();
-                              }}
-                            >
-                              {tr('转为全局记事本')}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            role="menuitem"
-                            data-notebook-action="share"
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-ink-1 hover:bg-hover"
-                            onClick={() => {
-                              setMenuId(null);
-                              /* 共享池在云端：桌面客户端提交自包含快照，浏览器提交本站记事本 id */
-                              const task = isDesktopClient()
-                                ? publishSharedNotebook({
-                                    name: notebook.name,
-                                    content: notebook.content ?? '',
-                                    scope: notebook.project_id ? 'project' : 'global',
-                                    context: isGlobal ? tr('全局记事本') : tr('项目记事本'),
-                                    notebookId: notebook.id,
-                                    projectId: notebook.project_id ?? null,
-                                    updatedAt: notebook.updated_at,
-                                  })
-                                : shareNotebook(notebook.id);
-                              void task
-                                .then(() => {
-                                  toast.success(tr('已提交分享，平台审核通过后将在共享记事本中展示'));
-                                })
-                                .catch((cause: unknown) => {
-                                  toast.error(cause instanceof Error ? cause.message : tr('分享失败'));
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        data-notebook-menu={notebook.id}
+                        aria-label={tr('记事本菜单：{name}', { name: notebook.name })}
+                        className="grid h-6 w-6 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink-1"
+                      >
+                        <ChevronDown size={12} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40" data-notebook-menu-content="">
+                      <DropdownMenuItem
+                        data-notebook-action="rename"
+                        onSelect={() => {
+                          setRenaming(notebook);
+                          setRenameValue(notebook.name);
+                        }}
+                      >
+                        {tr('重命名')}
+                      </DropdownMenuItem>
+                      {isGlobal ? null : (
+                        <DropdownMenuItem
+                          data-notebook-action="to-global"
+                          onSelect={() => {
+                            void (async () => {
+                              try {
+                                await moveNotebook(notebook.id, null);
+                                cache(notebooks.filter((n) => n.id !== notebook.id));
+                                await queryClient.invalidateQueries({
+                                  queryKey: ['notebooks', uid, 'global'],
                                 });
-                            }}
-                          >
-                            {tr('分享到共享记事本')}
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-danger hover:bg-danger-soft"
-                            onClick={() => {
-                              setMenuId(null);
-                              setDeleteTarget(notebook);
-                              setDeleteStep(1);
-                            }}
-                          >
-                            {tr('删除')}
-                          </button>
-                        </div>
-                      </>
-                    ) : null}
-                  </div>
+                                if (openId === notebook.id) setOpenId(null);
+                                toast.success(tr('「{name}」已转为全局记事本', { name: notebook.name }));
+                              } catch (cause) {
+                                toast.error(cause instanceof Error ? cause.message : tr('转换失败'));
+                              }
+                            })();
+                          }}
+                        >
+                          {tr('转为全局记事本')}
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        data-notebook-action="share"
+                        onSelect={() => {
+                          /* 共享池在云端：桌面客户端提交自包含快照，浏览器提交本站记事本 id */
+                          const task = isDesktopClient()
+                            ? publishSharedNotebook({
+                                name: notebook.name,
+                                content: notebook.content ?? '',
+                                scope: notebook.project_id ? 'project' : 'global',
+                                context: isGlobal ? tr('全局记事本') : tr('项目记事本'),
+                                notebookId: notebook.id,
+                                projectId: notebook.project_id ?? null,
+                                updatedAt: notebook.updated_at,
+                              })
+                            : shareNotebook(notebook.id);
+                          void task
+                            .then(() => {
+                              toast.success(tr('已提交分享，平台审核通过后将在共享记事本中展示'));
+                            })
+                            .catch((cause: unknown) => {
+                              toast.error(cause instanceof Error ? cause.message : tr('分享失败'));
+                            });
+                        }}
+                      >
+                        {tr('分享到共享记事本')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        data-notebook-action="delete"
+                        onSelect={() => {
+                          setDeleteTarget(notebook);
+                          setDeleteStep(1);
+                        }}
+                      >
+                        {tr('删除')}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
             ))}

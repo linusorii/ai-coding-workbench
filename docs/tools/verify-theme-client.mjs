@@ -515,10 +515,10 @@ try {
   await waitFor(() => ev(`!!document.querySelector('[data-global-notes-popover]')`), 5000, 120, '全局记事本弹窗重开');
   await sleep(220);
   const popReopened = await popRect();
-  assert('T-03g', '全局记事本弹窗可拖左下角/右下角调整尺寸（宽向左扩、高度向下），关闭重开后尺寸保持',
-    popBefore !== null && popBefore.width === 560 &&
+  assert('T-03g', '全局记事本弹窗默认 600×164，可拖左下角/右下角调整尺寸（宽向左扩、高度向下），关闭重开后尺寸保持',
+    popBefore !== null && popBefore.width === 600 && popBefore.height === 164 &&
     Math.abs(popAfterSw.width - (popBefore.width + 120)) <= 4 &&
-    Math.abs(popAfterSw.height - (Math.max(popBefore.height, 220) + 80)) <= 4 &&
+    Math.abs(popAfterSw.height - (popBefore.height + 80)) <= 4 &&
     Math.abs(popAfterSe.height - (popAfterSw.height + 40)) <= 4 &&
     Math.abs(popReopened.width - popAfterSe.width) <= 2 &&
     Math.abs(popReopened.height - popAfterSe.height) <= 2,

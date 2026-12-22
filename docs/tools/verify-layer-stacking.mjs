@@ -170,22 +170,109 @@ try {
   await sleep(500);
   const popover = await probe('[data-global-notes-popover]');
 
-  /* ---------------- Z-08：先测容器里的重命名（业务自建浮层），再开编辑器 ---------------- */
-  /* 卡片菜单是就地渲染的普通按钮（非 Radix trigger），直接派发 click 更稳 */
-  const menuOpen = await ev(`(() => {
-    const btn = document.querySelector('[data-global-notes-popover] button[aria-label^="记事本菜单"]');
-    if (!btn) return false;
-    btn.click();
-    return true;
+  /* ---------------- Z-08 / GM：全局弹窗内记事本标签菜单（统一 DropdownMenu，不被弹窗裁剪） ---------------- */
+  const defRect = await ev(`(() => {
+    const el = document.querySelector('[data-global-notes-popover]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { width: Math.round(r.width), height: Math.round(r.height) };
   })()`);
-  await sleep(600);
-  const menuItems = await ev(`[...document.querySelectorAll('[data-global-notes-popover] [role="menuitem"]')].map((item) => item.textContent.trim())`);
-  const renameClicked = await ev(`(() => {
-    const item = document.querySelector('[data-global-notes-popover] [role="menuitem"]');
-    if (!item) return false;
-    item.click();
-    return true;
+  assert('GM-01', '全局记事本弹窗默认初始尺寸 600×164（无尺寸偏好时）', Boolean(defRect) && defRect.width === 600 && defRect.height === 164, defRect);
+
+  const menuOpen = await radixClick('[data-global-notes-popover] button[aria-label^="记事本菜单"]');
+  await waitFor(() => ev(`!!document.querySelector('[data-notebook-menu-content] [role="menuitem"]')`), 4000, 80, '全局记事本标签菜单');
+  await sleep(250);
+  const menuProbe = await ev(`(() => {
+    const menu = document.querySelector('[data-notebook-menu-content]');
+    const pop = document.querySelector('[data-global-notes-popover]');
+    const trigger = pop?.querySelector('button[aria-label^="记事本菜单"]');
+    if (!menu || !pop || !trigger) return null;
+    const mr = menu.getBoundingClientRect();
+    const tr = trigger.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    const items = [...menu.querySelectorAll('[role="menuitem"]')];
+    const itemHits = items.map((item) => {
+      const r = item.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return Boolean(hit && (item === hit || item.contains(hit)));
+    });
+    let z = 0;
+    let node = menu;
+    while (node) {
+      const v = Number(getComputedStyle(node).zIndex);
+      if (!Number.isNaN(v) && v) { z = v; break; }
+      node = node.parentElement;
+    }
+    return {
+      inPopoverDom: pop.contains(menu),
+      rect: { x: Math.round(mr.left), y: Math.round(mr.top), w: Math.round(mr.width), h: Math.round(mr.height) },
+      triggerBottom: Math.round(tr.bottom),
+      rightDelta: Math.round(mr.right - tr.right),
+      z,
+      popoverZ: Number(getComputedStyle(pop).zIndex) || 0,
+      itemCount: items.length,
+      itemHits,
+      scrollHeight: menu.scrollHeight,
+      clientHeight: menu.clientHeight,
+      withinViewport: mr.left >= 0 && mr.top >= 0 && mr.right <= innerWidth && mr.bottom <= innerHeight,
+      texts: items.map((item) => item.textContent.trim()),
+    };
   })()`);
+  const menuItems = menuProbe?.texts ?? [];
+  results.evidence.globalNotebookMenu = { menuOpen, menuProbe };
+  assert(
+    'GM-03',
+    '全局弹窗里的记事本菜单 Portal 到 body，不被弹窗 overflow 裁剪：全部菜单项可命中、完整高度、在视口内、层级高于弹窗',
+    Boolean(menuProbe) &&
+      menuProbe.inPopoverDom === false &&
+      menuProbe.itemCount === 3 &&
+      menuProbe.itemHits.every(Boolean) &&
+      menuProbe.scrollHeight <= menuProbe.clientHeight + 1 &&
+      menuProbe.withinViewport &&
+      menuProbe.z > menuProbe.popoverZ,
+    menuProbe,
+  );
+  assert(
+    'GM-04',
+    '菜单右缘与触发按钮对齐并展开在按钮下方（align=end / side=bottom）',
+    Boolean(menuProbe) && Math.abs(menuProbe.rightDelta) <= 2 && menuProbe.rect.y >= menuProbe.triggerBottom,
+    { rightDelta: menuProbe?.rightDelta, menuY: menuProbe?.rect?.y, triggerBottom: menuProbe?.triggerBottom },
+  );
+  assert(
+    'GM-05',
+    '全局记事本菜单项完整且顺序正确：重命名 / 分享到共享记事本 / 删除',
+    JSON.stringify(menuItems) === JSON.stringify(['重命名', '分享到共享记事本', '删除']),
+    { menuItems },
+  );
+
+  /* Esc：只关菜单，不关弹窗 */
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await sleep(400);
+  const escMenu = await ev(`({ menu: !!document.querySelector('[data-notebook-menu-content]'), popover: !!document.querySelector('[data-global-notes-popover]') })`);
+  assert('GM-06a', '按 Esc 先关闭标签菜单，全局弹窗保持打开', escMenu.menu === false && escMenu.popover === true, escMenu);
+
+  /* 外部点击（弹窗内空白）：只关菜单，不关弹窗 */
+  await radixClick('[data-global-notes-popover] button[aria-label^="记事本菜单"]');
+  await waitFor(() => ev(`!!document.querySelector('[data-notebook-menu-content]')`), 3000, 80, '重开标签菜单');
+  await sleep(200);
+  const popBox = await ev(`(() => {
+    const el = document.querySelector('[data-global-notes-popover]');
+    const r = el.getBoundingClientRect();
+    return { x: Math.round(r.left + 20), y: Math.round(r.top + 14) };
+  })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: popBox.x, y: popBox.y });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: popBox.x, y: popBox.y, button: 'left', buttons: 1, clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: popBox.x, y: popBox.y, button: 'left', buttons: 0, clickCount: 1 });
+  await sleep(400);
+  const outsideState = await ev(`({ menu: !!document.querySelector('[data-notebook-menu-content]'), popover: !!document.querySelector('[data-global-notes-popover]') })`);
+  assert('GM-06b', '点击弹窗内菜单外区域只关闭菜单，全局弹窗保持打开', outsideState.menu === false && outsideState.popover === true, outsideState);
+
+  /* 重命名入口 */
+  await radixClick('[data-global-notes-popover] button[aria-label^="记事本菜单"]');
+  await waitFor(() => ev(`!!document.querySelector('[data-notebook-menu-content] [role="menuitem"]')`), 3000, 80, '重开标签菜单（重命名）');
+  await sleep(200);
+  const renameClicked = await radixClick('[data-notebook-menu-content] [data-notebook-action="rename"]');
   await waitFor(() => ev(`!!document.querySelector('[role="dialog"][aria-label^="重命名记事本"]')`), 8000, 200, '重命名弹窗');
   await sleep(300);
   const renameLayer = await probe('[role="dialog"][aria-label^="重命名记事本"]');
@@ -195,6 +282,12 @@ try {
     '全局记事本弹窗里的重命名弹窗在容器之上且可点',
     Boolean(popover && renameLayer) && renameLayer.z > popover.z && renameLayer.hitSelf === true,
     { popover: popover?.z, rename: renameLayer, menuItems },
+  );
+  assert(
+    'GM-07',
+    '标签菜单「重命名」打开重命名弹窗，弹窗在全局弹窗之上且可点',
+    Boolean(popover && renameLayer) && renameLayer.z > popover.z && renameLayer.hitSelf === true,
+    { popover: popover?.z, renameZ: renameLayer?.z, hitSelf: renameLayer?.hitSelf },
   );
   /* 用「取消」关闭重命名，容器保持打开 */
   await clickAt('[role="dialog"][aria-label^="重命名记事本"] button');
@@ -290,23 +383,21 @@ try {
   await sleep(600);
 
   /* ---------------- Z-09：项目记事本的删除确认（业务自建浮层） ---------------- */
-  const deleteItem = await ev(`(() => {
-    const trigger = document.querySelector('button[aria-label^="记事本菜单"]');
-    if (!trigger) return null;
-    trigger.click();
-    return true;
-  })()`);
-  await sleep(500);
-  const removeItem = await ev(`(() => {
-    const items = [...document.querySelectorAll('[role="menuitem"]')];
-    const target = items.find((item) => item.textContent.includes('删除'));
-    if (!target) return null;
-    target.click();
-    return true;
-  })()`);
-  await sleep(600);
+  const deleteItem = await radixClick('button[aria-label^="记事本菜单"]');
+  await waitFor(() => ev(`!!document.querySelector('[data-notebook-menu-content] [role="menuitem"]')`), 4000, 80, '项目记事本标签菜单');
+  await sleep(200);
+  const projectMenuItems = await ev(`[...document.querySelectorAll('[data-notebook-menu-content] [role="menuitem"]')].map((item) => item.textContent.trim())`);
+  assert(
+    'GM-10',
+    '项目记事本的标签菜单同样走统一 DropdownMenu，且包含「转为全局记事本」',
+    Array.isArray(projectMenuItems) && projectMenuItems.includes('重命名') && projectMenuItems.includes('转为全局记事本') && projectMenuItems.includes('删除'),
+    { projectMenuItems },
+  );
+  const removeItem = await radixClick('[data-notebook-menu-content] [data-notebook-action="delete"]');
+  await waitFor(() => ev(`!!document.querySelector('[role="alertdialog"][aria-label^="删除记事本"]')`), 6000, 150, '删除记事本确认');
+  await sleep(300);
   const deleteLayer = await probe('[role="alertdialog"][aria-label^="删除记事本"]');
-  results.evidence.notebookDelete = { deleteItem, removeItem, deleteLayer };
+  results.evidence.notebookDelete = { deleteItem, removeItem, deleteLayer, projectMenuItems };
   assert(
     'Z-09',
     '项目记事本的删除确认在页面之上且可点',

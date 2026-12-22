@@ -11,6 +11,87 @@
       }
     },
     {
+      "id": "GM-01",
+      "desc": "全局记事本弹窗默认初始尺寸 600×164（无尺寸偏好时）",
+      "ok": true,
+      "detail": {
+        "width": 600,
+        "height": 164
+      }
+    },
+    {
+      "id": "GM-03",
+      "desc": "全局弹窗里的记事本菜单 Portal 到 body，不被弹窗 overflow 裁剪：全部菜单项可命中、完整高度、在视口内、层级高于弹窗",
+      "ok": true,
+      "detail": {
+        "inPopoverDom": false,
+        "rect": {
+          "x": 678,
+          "y": 176,
+          "w": 160,
+          "h": 109
+        },
+        "triggerBottom": 172,
+        "rightDelta": 0,
+        "z": 170,
+        "popoverZ": 160,
+        "itemCount": 3,
+        "itemHits": [
+          true,
+          true,
+          true
+        ],
+        "scrollHeight": 108,
+        "clientHeight": 108,
+        "withinViewport": true,
+        "texts": [
+          "重命名",
+          "分享到共享记事本",
+          "删除"
+        ]
+      }
+    },
+    {
+      "id": "GM-04",
+      "desc": "菜单右缘与触发按钮对齐并展开在按钮下方（align=end / side=bottom）",
+      "ok": true,
+      "detail": {
+        "rightDelta": 0,
+        "menuY": 176,
+        "triggerBottom": 172
+      }
+    },
+    {
+      "id": "GM-05",
+      "desc": "全局记事本菜单项完整且顺序正确：重命名 / 分享到共享记事本 / 删除",
+      "ok": true,
+      "detail": {
+        "menuItems": [
+          "重命名",
+          "分享到共享记事本",
+          "删除"
+        ]
+      }
+    },
+    {
+      "id": "GM-06a",
+      "desc": "按 Esc 先关闭标签菜单，全局弹窗保持打开",
+      "ok": true,
+      "detail": {
+        "menu": false,
+        "popover": true
+      }
+    },
+    {
+      "id": "GM-06b",
+      "desc": "点击弹窗内菜单外区域只关闭菜单，全局弹窗保持打开",
+      "ok": true,
+      "detail": {
+        "menu": false,
+        "popover": true
+      }
+    },
+    {
       "id": "Z-08",
       "desc": "全局记事本弹窗里的重命名弹窗在容器之上且可点",
       "ok": true,
@@ -36,6 +117,16 @@
       }
     },
     {
+      "id": "GM-07",
+      "desc": "标签菜单「重命名」打开重命名弹窗，弹窗在全局弹窗之上且可点",
+      "ok": true,
+      "detail": {
+        "popover": 160,
+        "renameZ": 170,
+        "hitSelf": true
+      }
+    },
+    {
       "id": "L-01",
       "desc": "全局记事本弹窗（Popover）里打开记事本编辑器，编辑器在容器之上且可点击",
       "ok": true,
@@ -46,10 +137,10 @@
           "hitSelf": true,
           "tag": "DIV",
           "rect": {
-            "x": 681,
+            "x": 641,
             "y": 93,
-            "w": 560,
-            "h": 97
+            "w": 600,
+            "h": 164
           }
         },
         "editor": {
@@ -152,6 +243,19 @@
       }
     },
     {
+      "id": "GM-10",
+      "desc": "项目记事本的标签菜单同样走统一 DropdownMenu，且包含「转为全局记事本」",
+      "ok": true,
+      "detail": {
+        "projectMenuItems": [
+          "重命名",
+          "转为全局记事本",
+          "分享到共享记事本",
+          "删除"
+        ]
+      }
+    },
+    {
       "id": "Z-09",
       "desc": "项目记事本的删除确认在页面之上且可点",
       "ok": true,
@@ -169,7 +273,13 @@
             "w": 400,
             "h": 139
           }
-        }
+        },
+        "projectMenuItems": [
+          "重命名",
+          "转为全局记事本",
+          "分享到共享记事本",
+          "删除"
+        ]
       }
     },
     {
@@ -299,6 +409,36 @@
     }
   ],
   "evidence": {
+    "globalNotebookMenu": {
+      "menuOpen": true,
+      "menuProbe": {
+        "inPopoverDom": false,
+        "rect": {
+          "x": 678,
+          "y": 176,
+          "w": 160,
+          "h": 109
+        },
+        "triggerBottom": 172,
+        "rightDelta": 0,
+        "z": 170,
+        "popoverZ": 160,
+        "itemCount": 3,
+        "itemHits": [
+          true,
+          true,
+          true
+        ],
+        "scrollHeight": 108,
+        "clientHeight": 108,
+        "withinViewport": true,
+        "texts": [
+          "重命名",
+          "分享到共享记事本",
+          "删除"
+        ]
+      }
+    },
     "rename": {
       "menuOpen": true,
       "menuItems": [
@@ -313,10 +453,10 @@
         "hitSelf": true,
         "tag": "DIV",
         "rect": {
-          "x": 681,
+          "x": 641,
           "y": 93,
-          "w": 560,
-          "h": 97
+          "w": 600,
+          "h": 164
         }
       },
       "renameLayer": {
@@ -339,10 +479,10 @@
         "hitSelf": true,
         "tag": "DIV",
         "rect": {
-          "x": 681,
+          "x": 641,
           "y": 93,
-          "w": 560,
-          "h": 97
+          "w": 600,
+          "h": 164
         }
       },
       "editor": {
@@ -414,7 +554,13 @@
           "w": 400,
           "h": 139
         }
-      }
+      },
+      "projectMenuItems": [
+        "重命名",
+        "转为全局记事本",
+        "分享到共享记事本",
+        "删除"
+      ]
     },
     "nameDialog": {
       "dblName": true,
@@ -446,10 +592,10 @@
   },
   "fatal": null,
   "summary": {
-    "total": 15,
-    "passed": 15,
+    "total": 23,
+    "passed": 23,
     "failed": 0,
     "fatal": false
   },
-  "logsTail": "\r\n[43700:1222/054559.821:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9397/devtools/browser/04c9e997-9bfa-4c85-8199-55942c15310f\r\n"
+  "logsTail": "\r\n[51296:1222/074623.001:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9397/devtools/browser/b32195e5-1494-4209-ac90-fd0f6647c7bb\r\n"
 }
