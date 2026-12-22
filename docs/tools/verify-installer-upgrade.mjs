@@ -18,7 +18,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const INSTALLER = process.argv[2] ? join(ROOT, process.argv[2]) : join(ROOT, 'release', 'ai-coding-workbench-setup-0.14.17-x64.exe');
+const INSTALLER = process.argv[2] ? join(ROOT, process.argv[2]) : join(ROOT, 'release', 'ai-coding-workbench-setup-0.14.18-x64.exe');
 const APP_EXE = 'AI创作工作栈.exe';
 const OUT = join(ROOT, 'docs', '验收', '验收结果-2026-12-22-安装器自动关闭运行中客户端.json');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -53,7 +53,7 @@ const backup = {
 let appProcess = null;
 
 try {
-  assert('I-01', '安装包存在且为 v0.14.17 构建', existsSync(INSTALLER) && statSync(INSTALLER).size > 40 * 1024 * 1024, {
+  assert('I-01', '安装包存在且为 v0.14.18 构建', existsSync(INSTALLER) && statSync(INSTALLER).size > 40 * 1024 * 1024, {
     sizeMb: existsSync(INSTALLER) ? Number((statSync(INSTALLER).size / 1024 / 1024).toFixed(1)) : null,
   });
 
@@ -104,15 +104,18 @@ try {
   }
   assert('I-04', '静默卸载移除隔离目录的客户端 exe', un.status === 0 && !existsSync(exePath), { status: un.status, exeGone: !existsSync(exePath), uninstaller: Boolean(uninstaller) });
 
-  /* 5. 旧版 v0.14.15 → 新版 v0.14.17 的真实升级路径（旧客户端运行中） */
+  /* 5. 旧版 v0.14.15 → 新版 v0.14.18 的真实升级路径（旧客户端运行中） */
   const oldInstaller = join(ROOT, 'release', 'ai-coding-workbench-setup-0.14.15-x64.exe');
   if (existsSync(oldInstaller)) {
     const oldDir = join(tmp, 'old-installed');
     const oldFirst = run(oldInstaller, ['/S', '/currentuser', `/D=${oldDir}`]);
     const oldExe = join(oldDir, APP_EXE);
+    const canary = join(oldDir, 'old-uninstaller-canary.txt');
     let oldProc = null;
     try {
       if (oldFirst.status === 0 && existsSync(oldExe)) {
+        /* 金丝雀：旧版卸载器一旦被调用（atomicRMDir + 清空目录），该文件会被移除；新版跳过旧卸载器后应保留 */
+        writeFileSync(canary, 'old-uninstaller-canary', 'utf8');
         oldProc = spawn(oldExe, [], { env, stdio: 'ignore' });
         await sleep(4500);
         const oldRunning = appProcessLines();
@@ -128,12 +131,21 @@ try {
           const asar = require('../../desktop/node_modules/@electron/asar');
           version = JSON.parse(asar.extractFile(asarPath, 'package.json').toString('utf8')).version;
         } catch {}
-        results.evidence.upgradeFrom01415 = { oldRunning: oldRunning.length, status: upgraded.status, upgradeMs, afterCount: left.length, version, stderr: (upgraded.stderr || '').slice(-300) };
+        const canaryExists = existsSync(canary);
+        const hkuReg = run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\888cd94f-830a-5889-9535-8d48685ac8dc', '/v', 'DisplayVersion']);
+        const hkuText = `${hkuReg.stdout || ''}`;
+        results.evidence.upgradeFrom01415 = { oldRunning: oldRunning.length, status: upgraded.status, upgradeMs, afterCount: left.length, version, canaryExists, hkuHasNewVersion: hkuText.includes('0.14.18'), stderr: (upgraded.stderr || '').slice(-300) };
         assert(
           'I-05',
-          '旧版 v0.14.15 运行中直接安装 v0.14.17：自动结束旧进程并升级成功到 0.14.17（不再卡 Retry）',
-          oldRunning.length > 0 && upgraded.status === 0 && left.length === 0 && version === '0.14.17',
+          '旧版 v0.14.15 运行中直接安装新版：自动结束旧进程并升级成功到 0.14.18（旧卸载器被跳过，不卡 Retry）',
+          oldRunning.length > 0 && upgraded.status === 0 && left.length === 0 && version === '0.14.18' && canaryExists,
           results.evidence.upgradeFrom01415,
+        );
+        assert(
+          'I-06',
+          '旧版卸载注册项由新版接管：HKCU DisplayVersion 重建为 0.14.18，旧卸载器未运行（金丝雀保留）',
+          hkuText.includes('0.14.18') && canaryExists,
+          { canaryExists, hkuReg: hkuText.trim().slice(0, 300) },
         );
         const oldUninstaller = existsSync(oldDir)
           ? (readdirSync(oldDir).find((n) => /^Uninstall.*\.exe$/i.test(n)) ?? null)
