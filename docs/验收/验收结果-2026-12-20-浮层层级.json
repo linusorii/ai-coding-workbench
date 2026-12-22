@@ -451,5 +451,5 @@
     "failed": 0,
     "fatal": false
   },
-  "logsTail": "\r\n[28764:1221/015607.334:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9397/devtools/browser/68af9dbd-ca5f-4e32-a9d0-4e1c92405e53\r\n"
+  "logsTail": "\r\n[2588:1222/041504.610:ERROR:net\\base\\network_change_notifier_win.cc:224] WSALookupServiceBegin failed with: 10108\r\n\r\nDevTools listening on ws://127.0.0.1:9397/devtools/browser/97c9519d-46b1-4ed4-800a-8945070adcf7\r\n"
 }

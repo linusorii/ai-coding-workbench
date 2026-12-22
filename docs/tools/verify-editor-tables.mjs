@@ -108,6 +108,8 @@ let ACCOUNT_TOKEN = '';
 let AUTH_HEADERS = {};
 let tempPrompt = null;
 let tempNotebook = null;
+let tempNotebookB = null;
+let tempGlobalNotebook = null;
 
 async function ev(expression) {
   const result = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -235,7 +237,45 @@ const CELL_EDITOR = `${CELL_DIALOG} .rt-content`;
 const CELL_TRIGGER = `${CELL_DIALOG} [data-table-menu-trigger]`;
 const EDIT_DIALOG = '[data-slot="dialog-content"]:has([data-prompt-field="content"])';
 const NOTEBOOK_DIALOG = '[role="dialog"][aria-modal="false"][aria-label^="编辑"]';
+/** 记事本编辑弹窗：普通（非模态）与最大化（FloatingLayer aria-modal=true）共用同一 aria-label 前缀 */
+const NB_ANY = '[role="dialog"][aria-label^="编辑"]:not([data-cell-editor]):not([data-prompt-detail-dialog])';
 const DETAIL_DIALOG = '[role="dialog"][data-prompt-detail-dialog]';
+
+async function runCase(id, name, body) {
+  try {
+    const outcome = await body();
+    assert(id, name, Boolean(outcome?.pass), outcome?.detail);
+    return outcome;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    assert(id, name, false, { error: message });
+    return { pass: false, error: message };
+  }
+}
+
+async function closeNotebookIfOpen() {
+  if (await ev(`!!document.querySelector('[data-table-popover]')`).catch(() => false)) {
+    await escKey();
+    await sleep(180);
+  }
+  if (await ev(`!!document.querySelector(${JSON.stringify(NB_ANY)})`).catch(() => false)) {
+    await click(`${NB_ANY} button[aria-label="关闭"]`);
+    await waitFor(() => ev(`!document.querySelector(${JSON.stringify(NB_ANY)})`), 6000, 120, '记事本弹窗关闭');
+    await sleep(180);
+  }
+}
+
+async function openNotebook(name) {
+  await closeNotebookIfOpen();
+  await click('[data-notebooks-bar] button', { text: name });
+  await waitFor(
+    () => ev(`!!document.querySelector(${JSON.stringify(NB_ANY)}) && !!document.querySelector(${JSON.stringify(`${NB_ANY} .rt-content`)})`),
+    6000,
+    100,
+    '记事本弹窗及编辑器就绪',
+  );
+  await sleep(380);
+}
 
 async function openCellEditor() {
   await dblclick(`[data-cell="${tempPrompt.id}-content"]`);
@@ -486,6 +526,10 @@ try {
   await api(`/prompts/${tempPrompt.id}`, { method: 'PATCH', body: { content: '<p>起点</p>' } });
   tempNotebook = (await api(`/projects/${PROJECT_ID}/notebooks`, { method: 'POST', body: { name: '验收临时记事本-表格', content: '<p>记事本起点</p>' } })).body;
   if (!tempNotebook?.id) throw new Error('创建临时记事本失败');
+  tempNotebookB = (await api(`/projects/${PROJECT_ID}/notebooks`, { method: 'POST', body: { name: '验收临时记事本-切换目标', content: '<p>切换目标起点</p>' } })).body;
+  if (!tempNotebookB?.id) throw new Error('创建第二个临时记事本失败');
+  tempGlobalNotebook = (await api('/notebooks/global', { method: 'POST', body: { name: '验收临时全局记事本-表格', content: '<p>全局记事本起点</p>' } })).body;
+  if (!tempGlobalNotebook?.id) throw new Error('创建临时全局记事本失败');
 
   /* 4. 启动无头 Chrome + CDP */
   const profile = mkdtempSync(join(tmpdir(), 'cdp-pd-tables-'));
@@ -1049,6 +1093,303 @@ try {
       notebookReopen.count === 1 && notebookReopen.rowCount === 2 && notebookReopen.colCount === 2,
     { notebookInfoRows: notebookInfo.rowCount, reopenRows: notebookReopen.rowCount },
   );
+
+  /* ================================================================ N：记事本弹窗表格菜单与浮层关闭
+   * 回归用户报告：单击记事本打开的富文本弹窗（非最大化）里，表格下拉菜单的拖选方格与自定义「插入」
+   * 点击后下拉与编辑弹窗同时消失、表格未插入；而单元格双击弹窗（Radix Dialog）正常。
+   * 每条用例独立记录，失败不中断后续用例（便于红→绿对照）。 */
+  {
+    const N_EDITOR = `${NB_ANY} .rt-content`;
+    const N_TRIGGER = `${NB_ANY} [data-table-menu-trigger]`;
+    const N_POPOVER = '[data-table-popover]';
+    const isPopoverOpen = () => ev(`!!document.querySelector(${JSON.stringify(N_POPOVER)})`);
+    const isNotebookOpen = () => ev(`!!document.querySelector(${JSON.stringify(NB_ANY)})`);
+    const notebookLabel = () => ev(`document.querySelector(${JSON.stringify(NB_ANY)})?.getAttribute('aria-label') || ''`);
+    const insertTwoByTwo = async () => {
+      await insertTableByGrid(N_TRIGGER, 2, 2);
+      await waitFor(async () => (await tableInfo(N_EDITOR))?.count === 1, 3000, 100, '记事本插入 2×2 表格');
+    };
+
+    await runCase(
+      'N-01',
+      '单击记事本弹窗：表格菜单拖选网格（悬停 2 行 × 3 列 → 点击）插入 2 行 3 列表格，菜单关闭但编辑弹窗保持打开',
+      async () => {
+        await openNotebook(tempNotebook.name);
+        await clearEditor(N_EDITOR);
+        await openTableMenu(N_TRIGGER);
+        const gridCount = await ev(`document.querySelectorAll('[data-table-popover] [data-table-cell]').length`);
+        const cell = await locate('[data-table-popover] [data-table-cell="2-3"]');
+        if (!cell) throw new Error('找不到 2-3 网格');
+        await moveMouse(cell.x, cell.y);
+        await sleep(150);
+        const label = await ev(`document.querySelector('[data-table-size-label]')?.textContent || ''`);
+        const style = await evJson(`(() => {
+          const pop = document.querySelector('[data-table-popover]');
+          const dialog = document.querySelector(${JSON.stringify(NB_ANY)});
+          if (!pop || !dialog) return null;
+          const active = pop.querySelector('[data-table-cell="2-3"]');
+          const inactive = pop.querySelector('[data-table-cell="4-6"]');
+          const r = pop.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 60);
+          return {
+            popZ: Number(getComputedStyle(pop).zIndex),
+            dialogZ: Number(getComputedStyle(dialog).zIndex),
+            hitInside: Boolean(hit && pop.contains(hit)),
+            activeBorder: getComputedStyle(active).borderTopColor,
+            inactiveBorder: getComputedStyle(inactive).borderTopColor,
+          };
+        })()`);
+        await mouseClick(cell.x, cell.y);
+        await sleep(600);
+        const menuClosed = !(await isPopoverOpen());
+        const editorStillOpen = await isNotebookOpen();
+        const info = await tableInfo(N_EDITOR);
+        return {
+          pass: gridCount === 40 && label.includes('2 行') && label.includes('3 列') &&
+            Boolean(style) && style.popZ > style.dialogZ && style.hitInside &&
+            style.activeBorder !== style.inactiveBorder &&
+            menuClosed && editorStillOpen &&
+            info?.count === 1 && info.rowCount === 2 && info.colCount === 3,
+          detail: { gridCount, label, style, menuClosed, editorStillOpen, info: info && { count: info.count, rows: info.rowCount, cols: info.colCount } },
+        };
+      },
+    );
+
+    await runCase(
+      'N-02',
+      '单击记事本弹窗：表格菜单自定义行列数（2 行 × 4 列）点击「插入」生效，菜单关闭且编辑弹窗保持打开',
+      async () => {
+        await openNotebook(tempNotebook.name);
+        await clearEditor(N_EDITOR);
+        await openTableMenu(N_TRIGGER);
+        await setNativeValue('[data-table-popover] [data-table-custom-rows]', '2');
+        await setNativeValue('[data-table-popover] [data-table-custom-cols]', '4');
+        const disabled = await ev(`document.querySelector('[data-table-popover] [data-table-custom-insert]')?.disabled`);
+        await click('[data-table-popover] [data-table-custom-insert]');
+        await sleep(600);
+        const menuClosed = !(await isPopoverOpen());
+        const editorStillOpen = await isNotebookOpen();
+        const info = await tableInfo(N_EDITOR);
+        return {
+          pass: disabled === false && menuClosed && editorStillOpen &&
+            info?.count === 1 && info.rowCount === 2 && info.colCount === 4,
+          detail: { disabled, menuClosed, editorStillOpen, info: info && { count: info.count, rows: info.rowCount, cols: info.colCount } },
+        };
+      },
+    );
+
+    await runCase(
+      'N-03',
+      '单击记事本弹窗：自定义列数输入框按 Enter 插入 1 行 × 2 列表格，编辑弹窗保持打开',
+      async () => {
+        await openNotebook(tempNotebook.name);
+        await clearEditor(N_EDITOR);
+        await openTableMenu(N_TRIGGER);
+        await setNativeValue('[data-table-popover] [data-table-custom-rows]', '1');
+        await setNativeValue('[data-table-popover] [data-table-custom-cols]', '2');
+        await ev(`document.querySelector('[data-table-popover] [data-table-custom-cols]')?.focus()`);
+        await sleep(80);
+        await dispatchKey({ key: 'Enter', code: 'Enter', vk: 13 });
+        await sleep(600);
+        const menuClosed = !(await isPopoverOpen());
+        const editorStillOpen = await isNotebookOpen();
+        const info = await tableInfo(N_EDITOR);
+        return {
+          pass: menuClosed && editorStillOpen &&
+            info?.count === 1 && info.rowCount === 1 && info.colCount === 2,
+          detail: { menuClosed, editorStillOpen, info: info && { count: info.count, rows: info.rowCount, cols: info.colCount } },
+        };
+      },
+    );
+
+    await runCase(
+      'N-04',
+      '单击记事本弹窗：表格菜单打开时 Esc 只关闭菜单不关闭编辑弹窗；再按 Esc 才关闭编辑弹窗',
+      async () => {
+        await openNotebook(tempNotebook.name);
+        await openTableMenu(N_TRIGGER);
+        await escKey();
+        await sleep(320);
+        const menuAfterFirst = await isPopoverOpen();
+        const editorAfterFirst = await isNotebookOpen();
+        await escKey();
+        await waitFor(() => ev(`!document.querySelector(${JSON.stringify(NB_ANY)})`), 4000, 120, '第二次 Esc 关闭记事本弹窗').catch(() => false);
+        const editorAfterSecond = await isNotebookOpen();
+        return {
+          pass: menuAfterFirst === false && editorAfterFirst === true && editorAfterSecond === false,
+          detail: { menuAfterFirst, editorAfterFirst, editorAfterSecond },
+        };
+      },
+    );
+
+    await runCase(
+      'N-05',
+      '单击记事本弹窗：表格菜单内增删行/列、切换表头、删除表格逐项生效且每次菜单关闭后编辑弹窗保持打开',
+      async () => {
+        await openNotebook(tempNotebook.name);
+        await clearEditor(N_EDITOR);
+        await insertTwoByTwo();
+        const steps = {};
+        const action = async (key, actionId, row, col) => {
+          if (row !== undefined) await clickCell(N_EDITOR, row, col ?? 0);
+          const disabled = await clickTableAction(N_TRIGGER, actionId);
+          await sleep(220);
+          const info = await tableInfo(N_EDITOR);
+          steps[key] = {
+            disabled,
+            open: await isNotebookOpen(),
+            tables: info?.count ?? 0,
+            rows: info?.rowCount ?? 0,
+            cols: info?.colCount ?? 0,
+            th: info?.th ?? 0,
+          };
+        };
+        await action('addRowAfter', 'addRowAfter', 0, 0);
+        await action('addColumnAfter', 'addColumnAfter', 0, 0);
+        await action('toggleHeaderRowOff', 'toggleHeaderRow', 0, 0);
+        await action('toggleHeaderRowOn', 'toggleHeaderRow', 0, 0);
+        await action('deleteRow', 'deleteRow', 1, 0);
+        await action('deleteColumn', 'deleteColumn', 0, 1);
+        await action('deleteTable', 'deleteTable', 0, 0);
+        const pass =
+          steps.addRowAfter?.open && steps.addRowAfter.rows === 3 && steps.addRowAfter.cols === 2 &&
+          steps.addColumnAfter?.open && steps.addColumnAfter.rows === 3 && steps.addColumnAfter.cols === 3 &&
+          steps.toggleHeaderRowOff?.open && steps.toggleHeaderRowOff.th === 0 &&
+          steps.toggleHeaderRowOn?.open && steps.toggleHeaderRowOn.th === 3 &&
+          steps.deleteRow?.open && steps.deleteRow.rows === 2 && steps.deleteRow.cols === 3 &&
+          steps.deleteColumn?.open && steps.deleteColumn.rows === 2 && steps.deleteColumn.cols === 2 &&
+          steps.deleteTable?.open && steps.deleteTable.tables === 0;
+        return { pass, detail: steps };
+      },
+    );
+
+    await runCase(
+      'N-06',
+      '单击记事本弹窗：点击弹窗外部空白处仍能关闭弹窗并触发保存，重新打开后网格插入的表格仍在（2×2）',
+      async () => {
+        await openNotebook(tempNotebook.name);
+        await clearEditor(N_EDITOR);
+        await insertTwoByTwo();
+        const point = await evJson(`(() => {
+          const panel = document.querySelector(${JSON.stringify(NB_ANY)});
+          if (!panel) return null;
+          const r = panel.getBoundingClientRect();
+          const x = r.left > 48 ? r.left - 28 : Math.min(window.innerWidth - 12, r.right + 28);
+          const y = r.top + Math.min(r.height / 2, 140);
+          return { x, y };
+        })()`);
+        if (!point) throw new Error('无法计算弹窗外坐标');
+        await mouseClick(point.x, point.y);
+        await waitFor(() => ev(`!document.querySelector(${JSON.stringify(NB_ANY)})`), 6000, 120, '点击外部关闭记事本弹窗');
+        const saved = await waitFor(async () => {
+          const res = await api(`/projects/${PROJECT_ID}/notebooks`);
+          const row = (res.body || []).find((item) => item.id === tempNotebook.id);
+          return row && String(row.content ?? '').includes('<table') ? row : null;
+        }, 8000, 250, '关闭后自动保存表格');
+        await openNotebook(tempNotebook.name);
+        const reopened = await tableInfo(N_EDITOR);
+        return {
+          pass: String(saved.content).includes('<table') &&
+            reopened?.count === 1 && reopened.rowCount === 2 && reopened.colCount === 2,
+          detail: { savedHasTable: String(saved.content).includes('<table'), reopened: reopened && { rows: reopened.rowCount, cols: reopened.colCount, count: reopened.count } },
+        };
+      },
+    );
+
+    await runCase(
+      'N-07',
+      '单击记事本弹窗：点击记事本栏内另一个标签直接切换编辑对象（目标记事本内容加载、弹窗保持打开）；切回后表格仍在',
+      async () => {
+        await openNotebook(tempNotebook.name);
+        await click('[data-notebooks-bar] button', { text: tempNotebookB.name });
+        await waitFor(async () => (await notebookLabel()).includes(tempNotebookB.name), 4000, 120, '切换到第二个记事本');
+        await sleep(420);
+        const switchedOpen = await isNotebookOpen();
+        const switchedLabel = await notebookLabel();
+        const switchedInfo = await tableInfo(N_EDITOR);
+        await click('[data-notebooks-bar] button', { text: tempNotebook.name });
+        await waitFor(async () => (await notebookLabel()).includes(tempNotebook.name), 4000, 120, '切回第一个记事本');
+        await sleep(420);
+        const switchedBackOpen = await isNotebookOpen();
+        const backInfo = await tableInfo(N_EDITOR);
+        return {
+          pass: switchedOpen && switchedLabel.includes(tempNotebookB.name) && switchedInfo?.count === 0 &&
+            switchedBackOpen && backInfo?.count === 1 && backInfo.rowCount === 2 && backInfo.colCount === 2,
+          detail: { switchedOpen, switchedLabel, switchedTables: switchedInfo?.count, switchedBackOpen, backTables: backInfo?.count, backRows: backInfo?.rowCount },
+        };
+      },
+    );
+
+    await runCase(
+      'N-08',
+      '单击记事本弹窗：最大化后表格菜单网格插入 2 行 × 2 列表格正常且保持最大化；还原后表格仍在',
+      async () => {
+        await openNotebook(tempNotebook.name);
+        await click(`${NB_ANY} button[aria-label="最大化"]`);
+        await waitFor(
+          () => ev(`!!document.querySelector('[role="dialog"][aria-modal="true"][aria-label^="编辑"] .rt-content')`),
+          4000,
+          120,
+          '记事本弹窗最大化',
+        );
+        await sleep(350);
+        await clearEditor(N_EDITOR);
+        await insertTwoByTwo();
+        const expandedOpen = await ev(`!!document.querySelector('[role="dialog"][aria-modal="true"][aria-label^="编辑"]')`);
+        const expandedInfo = await tableInfo(N_EDITOR);
+        await click(`${NB_ANY} button[aria-label="还原"]`);
+        await waitFor(
+          () => ev(`!!document.querySelector('[role="dialog"][aria-modal="false"][aria-label^="编辑"] .rt-content')`),
+          4000,
+          120,
+          '记事本弹窗还原',
+        );
+        await sleep(350);
+        const normalInfo = await tableInfo(N_EDITOR);
+        return {
+          pass: expandedOpen && expandedInfo?.count === 1 && expandedInfo.rowCount === 2 && expandedInfo.colCount === 2 &&
+            normalInfo?.count === 1 && normalInfo.rowCount === 2 && normalInfo.colCount === 2,
+          detail: { expandedOpen, expanded: expandedInfo && { count: expandedInfo.count, rows: expandedInfo.rowCount, cols: expandedInfo.colCount }, normal: normalInfo && { count: normalInfo.count, rows: normalInfo.rowCount, cols: normalInfo.colCount } },
+        };
+      },
+    );
+
+    await runCase(
+      'N-09',
+      '顶栏全局记事本弹窗 → 单击全局记事本 → 表格菜单网格插入 2 行 × 2 列正常，编辑器与外层 Popover 均保持打开',
+      async () => {
+        await closeNotebookIfOpen();
+        await click('[data-global-notes-trigger]');
+        await waitFor(() => ev(`!!document.querySelector('[data-global-notes-popover]')`), 4000, 120, '全局记事本弹窗打开');
+        await sleep(280);
+        await click('[data-global-notes-popover] button', { text: tempGlobalNotebook.name });
+        await waitFor(
+          () => ev(`!!document.querySelector(${JSON.stringify(NB_ANY)}) && !!document.querySelector(${JSON.stringify(`${NB_ANY} .rt-content`)})`),
+          6000,
+          120,
+          '全局记事本编辑器打开',
+        );
+        await sleep(400);
+        await clearEditor(N_EDITOR);
+        await insertTwoByTwo();
+        const editorOpen = await isNotebookOpen();
+        const outerOpen = await ev(`!!document.querySelector('[data-global-notes-popover]')`);
+        const info = await tableInfo(N_EDITOR);
+        await click(`${NB_ANY} button[aria-label="关闭"]`);
+        await waitFor(() => ev(`!document.querySelector(${JSON.stringify(NB_ANY)})`), 6000, 120, '全局记事本编辑器关闭');
+        await sleep(200);
+        const outerAfterEditorClose = await ev(`!!document.querySelector('[data-global-notes-popover]')`);
+        await escKey();
+        await waitFor(() => ev(`!document.querySelector('[data-global-notes-popover]')`), 4000, 120, '全局记事本外层弹窗关闭').catch(() => false);
+        const outerAfterEsc = await ev(`!!document.querySelector('[data-global-notes-popover]')`);
+        return {
+          pass: editorOpen && outerOpen && info?.count === 1 && info.rowCount === 2 && info.colCount === 2 &&
+            outerAfterEditorClose === true && outerAfterEsc === false,
+          detail: { editorOpen, outerOpen, tables: info?.count, rows: info?.rowCount, cols: info?.colCount, outerAfterEditorClose, outerAfterEsc },
+        };
+      },
+    );
+  }
 
   /* ================================================================ D-04 只读详情渲染表格 */
   await click(`[data-prompt-row="${tempPrompt.id}"] [data-prompt-more]`);

@@ -1,8 +1,8 @@
 {
-  "startedAt": "2026-12-18T19:59:37.842Z",
+  "startedAt": "2026-12-22T12:17:11.578Z",
   "environment": {
     "port": 42841,
-    "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-modal-files-Oh8uOH\\home",
+    "home": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-modal-files-tXx90D\\home",
     "seed": "D:\\my_projects\\ashboard01\\data\\backups\\db-2026-12-18.json",
     "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
   },
@@ -66,16 +66,16 @@
     },
     {
       "id": "M-01-tool",
-      "name": "双击「使用工具」单元格：弹窗在页面中上下左右居中且宽度 880px",
+      "name": "双击「使用工具」单元格：弹窗在页面中上下左右居中且宽度 293px",
       "pass": true,
       "detail": {
         "role": "dialog",
         "label": "编辑使用工具",
-        "left": 360,
+        "left": 653.5,
         "top": 400,
-        "right": 1240,
+        "right": 946.5,
         "bottom": 500,
-        "width": 880,
+        "width": 293,
         "height": 100,
         "dx": 0,
         "dy": 0,
@@ -85,16 +85,16 @@
     },
     {
       "id": "M-01-model",
-      "name": "双击「使用模型」单元格：弹窗在页面中上下左右居中且宽度 880px",
+      "name": "双击「使用模型」单元格：弹窗在页面中上下左右居中且宽度 293px",
       "pass": true,
       "detail": {
         "role": "dialog",
         "label": "编辑使用模型",
-        "left": 360,
+        "left": 653.5,
         "top": 400,
-        "right": 1240,
+        "right": 946.5,
         "bottom": 500,
-        "width": 880,
+        "width": 293,
         "height": 100,
         "dx": 0,
         "dy": 0,
@@ -185,11 +185,11 @@
       "detail": {
         "role": "dialog",
         "label": null,
-        "left": 340,
+        "left": 360,
         "top": 114.5,
-        "right": 1260,
+        "right": 1240,
         "bottom": 785.5,
-        "width": 920,
+        "width": 880,
         "height": 671,
         "dx": 0,
         "dy": 0,
@@ -260,13 +260,13 @@
       "pass": true,
       "detail": {
         "role": "dialog",
-        "label": "账号详情 · owner",
+        "label": "账号详情 · 平台管理员",
         "left": 480,
-        "top": 108.5,
+        "top": 244.5,
         "right": 1120,
-        "bottom": 791.5,
+        "bottom": 655.5,
         "width": 640,
-        "height": 683,
+        "height": 411,
         "dx": 0,
         "dy": 0,
         "vw": 1600,
@@ -281,20 +281,20 @@
         "method": "real-ctrl-v",
         "record": {
           "id": 1,
-          "did": "fil_d980eae19a18eef12fb9888a",
+          "did": "fil_26cb8aecc3995ea10821e377",
           "code": "PF-000001",
-          "owner_id": "u1",
+          "owner_id": "u2",
           "project_id": 12,
           "prompt_id": 45,
           "notebook_id": null,
-          "name": "截图-20261218-115951.png",
+          "name": "截图-20261222-041726.png",
           "mime": "image/png",
           "size": 970,
           "kind": "image",
           "folder": "projects/12/files",
-          "storage_path": "projects/12/files/截图-20261218-115951.png",
-          "created_at": "2026-12-18T19:59:51.979Z",
-          "updated_at": "2026-12-18T19:59:51.979Z"
+          "storage_path": "projects/12/files/截图-20261222-041726.png",
+          "created_at": "2026-12-22T12:17:26.829Z",
+          "updated_at": "2026-12-22T12:17:26.829Z"
         },
         "diskExists": true,
         "diskSize": 970,
@@ -309,26 +309,44 @@
       "detail": {
         "tag": {
           "tag": "a",
-          "text": "截图-20261218-115951.png",
+          "text": "截图-20261222-041726.png",
           "href": "/api/files/1/raw",
           "dataUrl": "/api/files/1/raw",
           "file": 1,
           "kind": "image",
-          "name": "截图-20261218-115951.png",
+          "name": "截图-20261222-041726.png",
           "mime": "image/png",
-          "path": "projects/12/files/截图-20261218-115951.png",
+          "path": "projects/12/files/截图-20261222-041726.png",
           "code": "PF-000001",
-          "x": 471.078125,
+          "x": 465.078125,
           "y": 347.5,
           "left": 392,
           "top": 335.5,
-          "right": 550.15625,
+          "right": 538.15625,
           "bottom": 359.5,
-          "width": 158.15625,
+          "width": 146.15625,
           "height": 24
         },
         "inlineImages": 0,
-        "recordName": "截图-20261218-115951.png"
+        "recordName": "截图-20261222-041726.png"
+      }
+    },
+    {
+      "id": "P-01-style",
+      "name": "标签内边距四周均为 2px；vertical-align:text-bottom 让标签底边与同行文字底部对齐（不再偏上）",
+      "pass": true,
+      "detail": {
+        "paddingTop": "2px",
+        "paddingRight": "2px",
+        "paddingBottom": "2px",
+        "paddingLeft": "2px",
+        "verticalAlign": "text-bottom",
+        "height": 24,
+        "width": 146.2,
+        "parentLineHeight": "21.45px",
+        "parentFontSize": "13px",
+        "top": 335.5,
+        "bottom": 359.5
       }
     },
     {
@@ -336,7 +354,7 @@
       "name": "自动保存后提示词 content 含 <a data-attachment> 标签与 /api/files/:id/raw 链接（不再内联 base64）",
       "pass": true,
       "detail": {
-        "snippet": "<p><a data-attachment=\"\" data-file=\"1\" data-name=\"截图-20261218-115951.png\" data-size=\"970\" data-mime=\"image/png\" data-kind=\"image\" data-url=\"/api/files/1/raw\" data-path=\"projects/12/files/截图-20261218-115951.png\" data-code=\"PF-000001\" href=\"/api/files/1/raw\">截图-"
+        "snippet": "<p><a data-attachment=\"\" data-file=\"1\" data-name=\"截图-20261222-041726.png\" data-size=\"970\" data-mime=\"image/png\" data-kind=\"image\" data-url=\"/api/files/1/raw\" data-path=\"projects/12/files/截图-20261222-041726.png\" data-code=\"PF-000001\" href=\"/api/files/1/raw\">截图-"
       }
     },
     {
@@ -351,9 +369,9 @@
         },
         "record": {
           "id": 2,
-          "did": "fil_968627e1a96ea0baabc09705",
+          "did": "fil_7b38411aea010e7af82b0928",
           "code": "PF-000002",
-          "owner_id": "u1",
+          "owner_id": "u2",
           "project_id": 12,
           "prompt_id": 45,
           "notebook_id": null,
@@ -363,8 +381,8 @@
           "kind": "image",
           "folder": "projects/12/files",
           "storage_path": "projects/12/files/右键粘贴.png",
-          "created_at": "2026-12-18T19:59:53.049Z",
-          "updated_at": "2026-12-18T19:59:53.049Z"
+          "created_at": "2026-12-22T12:17:27.874Z",
+          "updated_at": "2026-12-22T12:17:27.874Z"
         },
         "tagText": "右键粘贴.png"
       }
@@ -376,9 +394,9 @@
       "detail": {
         "record": {
           "id": 3,
-          "did": "fil_a07e793924062d0f32ab6c4a",
+          "did": "fil_608a9a472bd61f1b2fae339a",
           "code": "PF-000003",
-          "owner_id": "u1",
+          "owner_id": "u2",
           "project_id": 12,
           "prompt_id": 45,
           "notebook_id": null,
@@ -388,8 +406,8 @@
           "kind": "file",
           "folder": "projects/12/files",
           "storage_path": "projects/12/files/验收说明.txt",
-          "created_at": "2026-12-18T19:59:53.665Z",
-          "updated_at": "2026-12-18T19:59:53.665Z"
+          "created_at": "2026-12-22T12:17:28.494Z",
+          "updated_at": "2026-12-22T12:17:28.494Z"
         },
         "tag": {
           "tag": "a",
@@ -402,13 +420,13 @@
           "mime": "text/plain",
           "path": "projects/12/files/验收说明.txt",
           "code": "PF-000003",
-          "x": 695.9921875,
+          "x": 665.9921875,
           "y": 347.5,
-          "left": 655.328125,
+          "left": 631.328125,
           "top": 335.5,
-          "right": 736.65625,
+          "right": 700.65625,
           "bottom": 359.5,
-          "width": 81.328125,
+          "width": 69.328125,
           "height": 24
         }
       }
@@ -422,7 +440,7 @@
         "second": "验收说明 (2).txt",
         "diskFiles": [
           "右键粘贴.png",
-          "截图-20261218-115951.png",
+          "截图-20261222-041726.png",
           "验收说明 (2).txt",
           "验收说明.txt"
         ]
@@ -443,7 +461,7 @@
       "pass": true,
       "detail": {
         "names": [
-          "截图-20261218-115951.png",
+          "截图-20261222-041726.png",
           "右键粘贴.png",
           "验收说明.txt",
           "验收说明 (2).txt",
@@ -480,9 +498,9 @@
       "name": "图片标签 hover：在标签旁显示缩略图（已加载、不遮挡标签、在视口内、不拦截鼠标）",
       "pass": true,
       "detail": {
-        "left": 560.15625,
+        "left": 548.15625,
         "top": 252.5,
-        "right": 808.15625,
+        "right": 796.15625,
         "bottom": 442.5,
         "width": 248,
         "height": 190,
@@ -494,11 +512,11 @@
         "naturalWidth": 160,
         "naturalHeight": 90,
         "src": "blob:",
-        "text": "截图-20261218-115951.png\n970 B",
+        "text": "截图-20261222-041726.png\n970 B",
         "tagRect": {
           "left": 392,
           "top": 335.5,
-          "right": 550.15625,
+          "right": 538.15625,
           "bottom": 359.5
         }
       }
@@ -518,13 +536,15 @@
         "height": 211,
         "vw": 1600,
         "vh": 900,
-        "z": "200",
+        "z": "171",
+        "dialogZ": "161",
+        "hitSelf": true,
         "naturalWidth": 160,
         "naturalHeight": 90,
         "src": "blob:",
         "url": "http://127.0.0.1:42841/projects/12",
         "editorOpen": true,
-        "text": "截图-20261218-115951.png\n\n查看原图",
+        "text": "截图-20261222-041726.png\n\n查看原图",
         "dialogCount": 2
       }
     },
@@ -564,9 +584,9 @@
       "name": "文件标签 hover：显示名称、类型、大小、业务编号与存储位置，并提示可点击定位，浮层在视口内",
       "pass": true,
       "detail": {
-        "left": 746.65625,
+        "left": 710.65625,
         "top": 263.5,
-        "right": 1026.65625,
+        "right": 990.65625,
         "bottom": 424.5,
         "withinViewport": true,
         "pointerEvents": "none",
@@ -579,7 +599,7 @@
       "pass": true,
       "detail": {
         "labelNames": [
-          "截图-20261218-115951.png",
+          "截图-20261222-041726.png",
           "右键粘贴.png",
           "验收说明.txt",
           "验收说明 (2).txt",
@@ -587,7 +607,7 @@
           "乙.bin"
         ],
         "dbNames": [
-          "截图-20261218-115951.png",
+          "截图-20261222-041726.png",
           "右键粘贴.png",
           "验收说明.txt",
           "验收说明 (2).txt",
@@ -626,7 +646,7 @@
       "pass": true,
       "detail": {
         "status": 200,
-        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-modal-files-Oh8uOH\\home\\data\\projects\\12\\files\\验收说明.txt",
+        "path": "C:\\Users\\PC\\AppData\\Local\\Temp\\pd-modal-files-tXx90D\\home\\data\\projects\\12\\files\\验收说明.txt",
         "ghostStatus": 404
       }
     },
@@ -636,7 +656,7 @@
       "pass": true,
       "detail": {
         "tags": [
-          "截图-20261218-115951.png",
+          "截图-20261222-041726.png",
           "右键粘贴.png",
           "验收说明.txt",
           "验收说明 (2).txt",
@@ -644,7 +664,7 @@
           "乙.bin"
         ],
         "diskFiles": [
-          "截图-20261218-115951.png",
+          "截图-20261222-041726.png",
           "右键粘贴.png",
           "验收说明.txt",
           "验收说明 (2).txt",
@@ -690,9 +710,9 @@
       "detail": {
         "record": {
           "id": 8,
-          "did": "fil_b074e9e730ac0f3a85ab4b6f",
+          "did": "fil_706b8f682566808d58c6078b",
           "code": "PF-000008",
-          "owner_id": "u1",
+          "owner_id": "u2",
           "project_id": 12,
           "prompt_id": null,
           "notebook_id": 25,
@@ -702,8 +722,8 @@
           "kind": "image",
           "folder": "projects/12/files",
           "storage_path": "projects/12/files/记事本截图.png",
-          "created_at": "2026-12-18T20:00:05.248Z",
-          "updated_at": "2026-12-18T20:00:05.248Z"
+          "created_at": "2026-12-22T12:17:40.129Z",
+          "updated_at": "2026-12-22T12:17:40.129Z"
         },
         "savedSnippet": "<p><a data-attachment=\"\" data-file=\"8\" data-name=\"记事本截图.png\" data-size=\"866\" data-mime=\"image/png\" data-kind=\"image\" data-url=\"/api/files/8/raw\" data-path=\"projects/12/files/记事本截图.png\" data-code=\"PF-0"
       }
@@ -716,9 +736,9 @@
         "status": 200,
         "record": {
           "id": 9,
-          "did": "fil_6695e0eb9f6b66b5f712ff7b",
+          "did": "fil_d5f1f654d2e534d76d64fe18",
           "code": "PF-000009",
-          "owner_id": "u1",
+          "owner_id": "u2",
           "project_id": null,
           "prompt_id": null,
           "notebook_id": 26,
@@ -729,8 +749,8 @@
           "folder": "global/files",
           "storage_path": "global/files/全局记事本附件.txt",
           "url": "/api/files/9/raw",
-          "created_at": "2026-12-18T20:00:06.287Z",
-          "updated_at": "2026-12-18T20:00:06.287Z"
+          "created_at": "2026-12-22T12:17:41.167Z",
+          "updated_at": "2026-12-22T12:17:41.167Z"
         }
       }
     },
@@ -754,9 +774,9 @@
         "status": 200,
         "record": {
           "id": 10,
-          "did": "fil_5293c08cf7453c3b0745a22e",
+          "did": "fil_d4819bec2dcfc9b8ba5d48cb",
           "code": "PF-000010",
-          "owner_id": "u1",
+          "owner_id": "u2",
           "project_id": 23,
           "prompt_id": null,
           "notebook_id": null,
@@ -767,8 +787,8 @@
           "folder": "projects/23/files",
           "storage_path": "projects/23/files/二进制样本.bin",
           "url": "/api/files/10/raw",
-          "created_at": "2026-12-18T20:00:06.302Z",
-          "updated_at": "2026-12-18T20:00:06.302Z"
+          "created_at": "2026-12-22T12:17:41.184Z",
+          "updated_at": "2026-12-22T12:17:41.184Z"
         },
         "sha": "962b3be6d3f97d77e2e1a2842b4162ad44f1300f9fba3cbb052808c78f018620"
       }
@@ -780,18 +800,18 @@
       "detail": {
         "ids": [
           11,
-          13,
-          12
+          12,
+          13
         ],
         "codes": [
           "PF-000011",
-          "PF-000013",
-          "PF-000012"
+          "PF-000012",
+          "PF-000013"
         ],
         "dids": [
-          "fil_bd1274afb6870845dad960b0",
-          "fil_b54237c2880778f5315406b5",
-          "fil_171b822eb34241bd53df4b46"
+          "fil_6df9b51acd659dbb8291686f",
+          "fil_5edda725757ed58397fb34f8",
+          "fil_587385980b925cb129a05613"
         ]
       }
     },
@@ -850,11 +870,11 @@
         "role": "dialog",
         "label": "提示词详情",
         "left": 340,
-        "top": 251.9,
+        "top": 261.4,
         "right": 1260,
-        "bottom": 648.1,
+        "bottom": 638.6,
         "width": 920,
-        "height": 396.2,
+        "height": 377.2,
         "dx": 0,
         "dy": 0,
         "vw": 1600,
@@ -868,14 +888,14 @@
       "detail": {
         "count": 9,
         "types": [
-          "a:截图-20261218-115951.png",
+          "a:截图-20261222-041726.png",
           "a:右键粘贴.png",
           "a:验收说明.txt",
           "a:验收说明 (2).txt",
           "a:甲.md",
           "a:乙.bin",
           "a:拖入说明.md",
-          "span:截图-20261218-115951.png",
+          "span:截图-20261222-041726.png",
           "span:验收说明.txt"
         ]
       }
@@ -915,13 +935,13 @@
       "pass": true,
       "detail": {
         "role": "dialog",
-        "label": "编辑提示词内容",
-        "left": 12,
-        "top": 197.5,
-        "right": 378,
-        "bottom": 646.5,
-        "width": 366,
-        "height": 449,
+        "label": "编辑使用工具",
+        "left": 48.5,
+        "top": 372,
+        "right": 341.5,
+        "bottom": 472,
+        "width": 293,
+        "height": 100,
         "dx": 0,
         "dy": 0,
         "vw": 390,
@@ -993,17 +1013,17 @@
       "detail": {
         "legacyRecord": {
           "id": 1018,
-          "owner_id": "u1",
+          "owner_id": "u2",
           "prompt_id": 45,
           "name": "旧版附件.txt",
           "mime": "text/plain",
           "size": 26,
-          "created_at": "2026-12-18T20:00:15.885Z",
-          "updated_at": "2026-12-18T20:00:15.885Z",
+          "created_at": "2026-12-22T12:17:51.338Z",
+          "updated_at": "2026-12-22T12:17:51.338Z",
           "kind": "file",
           "notebook_id": null,
           "project_id": 12,
-          "did": "fil_f970e1e82fb232f11cb0f800",
+          "did": "fil_bced2b525e19271144947918",
           "code": "PF-001018",
           "folder": "projects/12/files",
           "storage_path": "projects/12/files/旧版附件.txt"
@@ -1015,7 +1035,7 @@
       "name": "按天快照备份与恢复：快照保持轻量（不含 base64），恢复后附件记录与磁盘文件仍可读取",
       "pass": true,
       "detail": {
-        "backupName": "db-2026-12-18.json",
+        "backupName": "db-2026-12-22.json",
         "restoreStatus": 200,
         "hasDataField": false,
         "rawStatus": 200
@@ -1086,10 +1106,10 @@
   },
   "fatal": null,
   "runtimeErrors": [],
-  "finishedAt": "2026-12-18T20:00:16.628Z",
+  "finishedAt": "2026-12-22T12:17:52.071Z",
   "summary": {
-    "total": 59,
-    "passed": 59,
+    "total": 60,
+    "passed": 60,
     "failed": [],
     "fatal": null
   }

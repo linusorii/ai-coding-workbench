@@ -4,10 +4,12 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { DismissableLayer } from '@radix-ui/react-dismissable-layer';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -865,38 +867,52 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
   const saveStateRef = useRef(saveState);
   saveStateRef.current = saveState;
 
+  /**
+   * Esc 关闭：
+   *   · 非最大化分支由面板的 `DismissableLayer` 按全局层栈处理（子浮层打开时 Esc 只关子层）；
+   *   · 最大化分支是 `FloatingLayer` 遮罩面板，沿用 window 监听。
+   * 原图预览在最上层时由其捕获阶段监听独占 Esc，这里不连带关闭记事本。
+   */
   useEffect(() => {
+    if (!expanded) return;
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || saveStateRef.current === 'saving') return;
-      // 原图预览弹窗在最上层：Esc 先关闭预览，不连带关闭记事本
       if (document.querySelector('[data-attachment-lightbox]')) return;
       event.preventDefault();
       void closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [expanded]);
 
   /**
-   * 点击弹窗外部关闭。两条排除：
-   *   · 点在面板内 → 不关；
-   *   · 点在记事本容器（标签区）内 → 不关：那是切换另一个记事本，交给 setOpenId 处理，
-   *     否则 mousedown 先触发 close()，会把刚打开的新标签又关掉。
+   * 非最大化面板的「点击外部关闭 / Esc」由 `DismissableLayer` 统一判定：
+   * 它按 React 嵌套树识别通过 Portal 渲染的子浮层（表格菜单 Popover、嵌套对话框等），
+   * 不再用 DOM `contains` 手写判定（那样会把子浮层内的点击误判为点击外部）。
+   * 仍需保留两条业务排除：
+   *   · 点在记事本容器（标签区）内 → 不关：那是切换另一个记事本；
+   *   · 原图预览打开（或刚被遮罩 pointerdown 关闭）时 → 不关。
    */
-  useEffect(() => {
-    if (expanded) return;
-    const onDown = (event: MouseEvent): void => {
-      const target = event.target as HTMLElement | null;
-      if (!target) return;
-      if (panelRef.current?.contains(target)) return;
-      if (target.closest('[data-notebooks-bar]')) return;
-      // 原图预览弹窗打开（或刚被遮罩 pointerdown 关闭）时，不关闭记事本
-      if (isAttachmentPreviewActive()) return;
-      void closeRef.current();
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [expanded]);
+  const handlePointerDownOutside: NonNullable<ComponentProps<typeof DismissableLayer>['onPointerDownOutside']> = (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('[data-notebooks-bar]')) {
+      event.preventDefault();
+      return;
+    }
+    if (isAttachmentPreviewActive()) {
+      event.preventDefault();
+      return;
+    }
+    event.preventDefault();
+    void closeRef.current();
+  };
+
+  const handleEscapeKeyDown = (event: KeyboardEvent): void => {
+    if (saveStateRef.current === 'saving') return;
+    if (document.querySelector('[data-attachment-lightbox]')) return;
+    event.preventDefault();
+    void closeRef.current();
+  };
 
   const status =
     busy
@@ -1047,13 +1063,15 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
   };
 
   return createPortal(
-    <div
+    <DismissableLayer
       ref={panelRef}
       role="dialog"
       aria-modal="false"
       aria-label={tr('编辑{name}', { name: notebook.name })}
       className="v-dialog-motion-center fixed flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-pop"
       style={{ ...panelStyle, zIndex: layerZ }}
+      onPointerDownOutside={handlePointerDownOutside}
+      onEscapeKeyDown={handleEscapeKeyDown}
       onPointerMove={moveResize}
       onPointerUp={finishResize}
       onPointerCancel={finishResize}
@@ -1078,7 +1096,7 @@ function NotebookEditor({ notebook, projectId, onClose, onSaved, onRenamed, onRe
         aria-hidden
         className="absolute bottom-0 right-0 z-30 h-3.5 w-3.5 cursor-nwse-resize touch-none"
       />
-    </div>,
+    </DismissableLayer>,
     document.body,
   );
 }

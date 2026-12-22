@@ -999,12 +999,16 @@ try {
     const r = dlg.getBoundingClientRect();
     const img = dlg.querySelector('img[data-lightbox-image]');
     const overlap = document.querySelectorAll('[data-slot="dialog-content"]').length;
+    const dialog = document.querySelector('${CELL_DIALOG}');
+    const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
     return {
       dx: Math.abs((r.left + r.right) / 2 - innerWidth / 2),
       dy: Math.abs((r.top + r.bottom) / 2 - innerHeight / 2),
       left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height,
       vw: innerWidth, vh: innerHeight,
       z: getComputedStyle(dlg).zIndex,
+      dialogZ: dialog ? getComputedStyle(dialog).zIndex : null,
+      hitSelf: Boolean(hit && dlg.contains(hit)),
       naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, src: img.src.slice(0, 5),
       url: location.href,
       editorOpen: !!document.querySelector('${CELL_DIALOG}'),
@@ -1016,7 +1020,8 @@ try {
   assert(
     'H-02',
     '点击图片标签：居中弹窗显示原图（160×90、Blob URL），不跳转、下层编辑弹窗保持打开',
-    lightbox.dx <= 1 && lightbox.dy <= 1 && lightbox.z === '200' &&
+    lightbox.dx <= 1 && lightbox.dy <= 1 &&
+      Number(lightbox.z) > 160 && Number(lightbox.z) > Number(lightbox.dialogZ) && lightbox.hitSelf === true &&
       lightbox.naturalWidth === 160 && lightbox.naturalHeight === 90 && lightbox.src === 'blob:' &&
       lightbox.url === beforeUrl && lightbox.editorOpen === true &&
       lightbox.text.includes(imageRecord.name) &&
